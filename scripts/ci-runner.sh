@@ -33,7 +33,7 @@ case "$(hostname -s)" in
   *)     COMPOSE_FILE="$SCRIPT_DIR/../docker/ci-runner/docker-compose.yml" ;;
 esac
 REPO="x3kcl/process-inspector"
-SLOT_NAME_PATTERN='^(hp0[0-9]+|mag[0-9]+)-docker-s[0-9]+$'
+SLOT_NAME_PATTERN='^(hp0[0-9]+(vm)?|mag[0-9]+)-docker-s[0-9]+$'
 LOCAL_SLOT_PREFIX="$(hostname -s)-docker-s"
 
 die() { echo "ci-runner: $*" >&2; exit 1; }
