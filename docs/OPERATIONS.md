@@ -456,7 +456,7 @@ then calls `release.yml`; the ruleset targets `refs/heads/main` only, so a tag p
 blocked. It is not re-dispatched here: a dispatch cuts a real release and publishes images.
 
 **Merge queue (ci-lib, bodo/ci-lib#177).** `ci.yml` calls the ci-lib gate (`gate.sh ci-light|ci-heavy`; contract in
-`ci/manifest.env` + `ci/contract.sh`, library pinned by `CI_LIB_TAG` (v0.19), fetched from the operator's Gitea with the
+`ci/manifest.env` + `ci/contract.sh`, library pinned by `CI_LIB_TAG` in `ci.yml` and `nightly.yml`, fetched from the operator's Gitea with the
 `CI_LIB_TOKEN` secret, also under Dependabot secrets). The job ids are the ruleset's check names, unchanged. A pull
 request runs `lint`, `unit`, `frontend`, `e2e` (ci-light); a push to `mq/**` runs those plus `docker` and the
 `integration` legs (ci-heavy), and there is no push trigger for `main` (the queue fast-forwards a batch that already
