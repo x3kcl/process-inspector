@@ -540,7 +540,7 @@ exceptions cover the same lockfile advisories via two different tools, and
 Renew both together.
 
 **Current exceptions (2026-11-12, #442).** `backend/.trivyignore.yaml`: none. `backend/pom.xml`:
-no CVE version pins — Boot 4.1.2 manages the fixed Tomcat/Jackson/Framework lines. Frontend:
+no CVE version pins — Boot 4.1.4 manages the fixed Tomcat/Jackson/Framework lines. Frontend:
 `npm-audit-allowlist.json` and `frontend/.trivyignore.yaml` empty; no `package.json` `overrides`
 (#442: every parent now resolves the patched version on its own).
 
