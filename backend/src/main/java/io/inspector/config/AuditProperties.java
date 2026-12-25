@@ -2,6 +2,7 @@ package io.inspector.config;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -108,5 +109,7 @@ public record AuditProperties(
         if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
             throw new IllegalArgumentException("inspector.audit.ticket-url-template must be an http(s) URL");
         }
+        // The shared link-template rail on top: a fixed host, no credentials (P-73a).
+        UrlTemplateValidator.validate("inspector.audit.ticket-url-template", template, Set.of("ticketId"), true);
     }
 }

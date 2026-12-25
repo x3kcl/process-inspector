@@ -202,7 +202,7 @@ export function InspectPage() {
               className="open-logs"
               href={vitals.data.telemetryUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
               open logs ↗
             </a>

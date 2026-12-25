@@ -214,6 +214,8 @@ inspector:
       telemetry-url-template: ""     # OPTIONAL: APM/logs deep-link, e.g.
                                      # "https://kibana/app/discover#/?_a=(query:'{processInstanceId}')"
                                      # placeholders: {processInstanceId} {executionId} {businessKey} {failureTime}
+                                     # checked at boot and on registry add/edit: https (http only outside
+                                     # prod), a fixed host without credentials, no other {placeholder}
       forward-user-header: false     # OPTIONAL: send X-Forwarded-User for engine-side attribution (§6)
       auth:
         type: basic                  # basic | bearer | none

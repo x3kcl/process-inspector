@@ -477,7 +477,7 @@ function JobRow({
             <span className="value-muted">none</span>
           )}
           {telemetryUrl !== undefined && (
-            <a className="open-logs" href={telemetryUrl} target="_blank" rel="noreferrer">
+            <a className="open-logs" href={telemetryUrl} target="_blank" rel="noopener noreferrer">
               open logs ↗
             </a>
           )}

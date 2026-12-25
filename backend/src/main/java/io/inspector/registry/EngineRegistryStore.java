@@ -8,6 +8,7 @@ import io.inspector.config.InspectorProperties.Auth;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.config.InspectorProperties.EngineEnvironment;
 import io.inspector.config.RegistryProperties;
+import io.inspector.config.UrlTemplateValidator;
 import io.inspector.registry.RegistryDrift.DriftReport;
 import io.inspector.registry.RegistryUrlValidator.Rejected;
 import io.inspector.registry.RegistryUrlValidator.Result;
@@ -231,6 +232,7 @@ public class EngineRegistryStore {
         }
         validateUrl(w.baseUrl(), w.environment());
         validateAuth(w);
+        validateTemplate(w);
 
         AuditEntry entry =
                 audit.beginPending(actorName, id, w.tenantId(), id, ACTION_ADD, reason, null, writePayload(null, w));
@@ -254,6 +256,7 @@ public class EngineRegistryStore {
         EngineRegistryRow row = requireRow(id);
         validateUrl(w.baseUrl(), w.environment());
         validateAuth(w);
+        validateTemplate(w);
 
         Map<String, Object> before = rowPayload(row);
         AuditEntry entry =
@@ -634,6 +637,15 @@ public class EngineRegistryStore {
         }
         if (Auth.Type.fromWire(w.authType()) == Auth.Type.oauth2_client_credentials) {
             validateUrl(w.oauthTokenUrl(), w.environment());
+        }
+    }
+
+    /** The telemetry link ends in an href: refuse an unsafe template BEFORE any audit/write (P-73a). */
+    private void validateTemplate(RegistryWrite w) {
+        try {
+            UrlTemplateValidator.validateTelemetry("telemetry-url-template", w.telemetryUrlTemplate(), w.environment());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 

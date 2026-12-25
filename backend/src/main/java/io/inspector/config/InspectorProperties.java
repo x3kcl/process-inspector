@@ -739,9 +739,7 @@ public record InspectorProperties(
             boolean enabled,
             // No constraint: optional tenant pin; blank means unscoped.
             String tenantId,
-            // No constraint: optional free-form template; absent means no link.
-            // OPTIONAL APM/logs deep-link template (SPEC §4): {processInstanceId},
-            // {executionId}, {businessKey}, {failureTime} placeholders. Absent → no link.
+            // OPTIONAL APM/logs deep-link template (SPEC §4); absent → no link. Checked in the constructor.
             String telemetryUrlTemplate,
             @Valid Auth auth,
             // No constraint: enum; null defaults to READ_WRITE.
@@ -779,7 +777,9 @@ public record InspectorProperties(
         // @ConfigurationProperties binding is ambiguous once a record has >1 constructor — pin the
         // canonical (18-arg) one as the bind target so the convenience ctors below are ignored.
         @ConstructorBinding
-        public EngineConfig {}
+        public EngineConfig {
+            UrlTemplateValidator.forEngine(id, telemetryUrlTemplate, environment);
+        }
 
         /**
          * Pre-lifecycle 17-arg shape (no {@code lifecycle}) → derived from {@code enabled} via
