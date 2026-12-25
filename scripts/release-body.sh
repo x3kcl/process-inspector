@@ -10,10 +10,10 @@ TAG="$1" REPO="$2" BFF_DIGEST="$3" WEB_DIGEST="$4"
 VERSION="${TAG#v}"
 
 cat <<BODY
-Pull the images (set the version you want, or omit \`PI_VERSION\` for \`latest\`):
+Pull the images (set the version you want, or omit \`PI_VERSION\` for \`latest\`; \`INSPECTOR_DEV_PASSWORD\` is the sign-in password and has no default):
 \`\`\`bash
 curl -LO https://github.com/$REPO/releases/download/$TAG/docker-compose.release.yml
-PI_VERSION=$VERSION docker compose -f docker-compose.release.yml up -d
+PI_VERSION=$VERSION INSPECTOR_DEV_PASSWORD=pick-one docker compose -f docker-compose.release.yml up -d
 \`\`\`
 Images (published to both registries — compose defaults to Docker Hub, override with \`PI_REGISTRY\`):
 - Docker Hub: \`docker.io/x3kcl/process-inspector-bff\` · \`docker.io/x3kcl/process-inspector-web\`
