@@ -52,6 +52,9 @@ lint() {
   bash scripts/release-attest-selftest.sh
   bash scripts/prod-compose-selftest.sh
   bash scripts/prod-keycloak-selftest.sh
+  bash scripts/audit-grants-selftest.sh
+  bash scripts/prod-bundle-selftest.sh
+  bash scripts/install-smoke-prod-selftest.sh
 }
 
 unit() {

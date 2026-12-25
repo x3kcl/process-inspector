@@ -1024,9 +1024,13 @@ so history survives DLQ drains:
 
 ### Definitions and deployments (#483)
 
-`/definitions` is the cross-engine catalog: key, name, latest-only, per-version running
-counts (count-only, ≥ when a leg is capped or failed), suspended state, and a 20-second
-cache. A row opens `/definitions/{engineId}/{definitionId}` — read-only diagram and BPMN
+`/definitions` is the cross-engine catalog: one row per engine and key (latest version),
+name, running count (count-only, ≥ when a leg is capped or failed), suspended state, and a
+20-second cache. Failed and Oldest failure come from the Stage-0 dead-letter scan
+(`definitionFailures`, a lower bound when the scan is capped); the default sort is failed
+first, and the Failed cell links to the filtered search. Filters and sort live in the URL
+(#910, #912, #913). A row opens `/definitions/{engineId}/{definitionId}` (the open tab is
+`?tab=`, #911) — read-only diagram and BPMN
 XML, start and instance event subscriptions, the four job lanes filtered by definition
 (lower bound when a lane fails), and a version selector. Compare renders an element diff
 on bpmn-js (added `+`, changed `~`, removed listed). It is a BFF structural diff, not an
