@@ -2135,6 +2135,10 @@ button.primary:disabled {
 .definition-key-picks .rail-hint {
   flex-basis: 100%;
 }
+.definition-key-as-typed {
+  display: block;
+  margin-bottom: 6px;
+}
 .omnibox-reachability {
   margin: 6px 0 0;
   font-size: 11px;

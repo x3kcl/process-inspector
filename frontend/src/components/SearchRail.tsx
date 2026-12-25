@@ -198,11 +198,16 @@ function RailForm({
     // #871: the engine filter is exact, so the request always carries a real key: the typed
     // value when it is one (or nothing matches, or the catalog has not answered — the submit
     // never waits), the only match when there is exactly one; several ask instead of guessing.
+    // An incomplete catalog (capped, or an engine did not answer) proves nothing about a value
+    // it does not list: the typed value may be a real key, so even one match only asks.
     // Read from the cache, not from the last render: the answer may have landed since.
     const catalog = queryClient.getQueryData(definitionCatalogQuery.queryKey)
-    const options = matchDefinitionKeys(request.processDefinitionKey, catalog?.definitions ?? [])
-    if (options.length > 1) {
-      setKeyPicks({ options, partial: catalogIncomplete(catalog) })
+    const typed = request.processDefinitionKey.trim()
+    const options = matchDefinitionKeys(typed, catalog?.definitions ?? [])
+    const partial = catalogIncomplete(catalog)
+    const exact = options.length === 1 && options[0].key === typed
+    if (options.length > 1 || (options.length === 1 && partial && !exact)) {
+      setKeyPicks({ options, partial })
       return
     }
     submitWithKey(request, options[0]?.key ?? request.processDefinitionKey)
@@ -300,33 +305,47 @@ function RailForm({
           />
         </label>
         {keyPicks !== undefined && (
-          <div
-            ref={picksRef}
-            className="definition-key-picks"
-            role="group"
-            aria-label="Matching definitions"
-          >
-            <p className="rail-hint">
-              “{definitionKey.trim()}” matches {String(keyPicks.options.length)} definitions — pick
-              one
-              {keyPicks.options.length > MAX_DEFINITION_OPTIONS &&
-                ` (first ${String(MAX_DEFINITION_OPTIONS)} shown, type more to narrow)`}
-              {keyPicks.partial &&
-                '; these are the first matches only, the definition list was capped'}
-              :
-            </p>
-            {keyPicks.options.slice(0, MAX_DEFINITION_OPTIONS).map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => {
-                  submitWithKey(buildRequest(), option.key)
-                }}
-              >
-                {option.name === undefined ? option.key : `${option.key} — ${option.name}`}
-              </button>
-            ))}
-          </div>
+          <>
+            <div
+              ref={picksRef}
+              className="definition-key-picks"
+              role="group"
+              aria-label="Matching definitions"
+            >
+              <p className="rail-hint">
+                “{definitionKey.trim()}” matches{' '}
+                {keyPicks.options.length === 1
+                  ? '1 definition — pick it or use the value as typed'
+                  : `${String(keyPicks.options.length)} definitions — pick one`}
+                {keyPicks.options.length > MAX_DEFINITION_OPTIONS &&
+                  ` (first ${String(MAX_DEFINITION_OPTIONS)} shown, type more to narrow)`}
+                {keyPicks.partial &&
+                  '; these are the first matches only, the definition list was capped'}
+                :
+              </p>
+              {keyPicks.options.slice(0, MAX_DEFINITION_OPTIONS).map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  onClick={() => {
+                    submitWithKey(buildRequest(), option.key)
+                  }}
+                >
+                  {option.name === undefined ? option.key : `${option.key} — ${option.name}`}
+                </button>
+              ))}
+            </div>
+            {/* Outside the group: this is not one of the matching definitions. */}
+            <button
+              type="button"
+              className="definition-key-as-typed"
+              onClick={() => {
+                submitWithKey(buildRequest(), definitionKey.trim())
+              }}
+            >
+              Use “{definitionKey.trim()}” as typed
+            </button>
+          </>
         )}
         <label>
           Definition version
