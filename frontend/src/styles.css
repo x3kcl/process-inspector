@@ -477,6 +477,14 @@ body {
   background: var(--color-text-body);
   color: var(--color-text-on-dark);
 }
+/* A lane chip that links to the Jobs page (#904) keeps the chip look. */
+a.lane {
+  text-decoration: none;
+}
+a.lane:hover,
+a.lane:focus-visible {
+  text-decoration: underline;
+}
 .lane-alarm {
   background: #7b2d21;
   color: #ffd7d0;

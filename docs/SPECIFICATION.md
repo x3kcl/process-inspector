@@ -263,7 +263,7 @@ incident time is spent, and landed users on an empty search form (IBM's document
 Replaced by:
 
 **Main navigation (#870):** the topbar holds one `<nav aria-label="Main">` with the entries
-grouped as Operate (Ops log, Find tasks, Task browser, Incidents), Browse (Definitions,
+grouped as Operate (Ops log, Find tasks, Task browser, Jobs, Incidents), Browse (Definitions,
 Deployments) and Admin (Housekeeping, Engines, Access, Demand check). The link of the current
 page, sub-routes included, carries `aria-current="page"`. An entry the user may not open stays
 visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTRY_ADMIN",
@@ -880,6 +880,15 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
 - **Non-goal (still unscheduled):** group-membership-aware candidate resolution beyond what the
   engine's own `candidateUser` query answers, and a saved/pinned "my team" roster — this ships as
   a plain one-person-at-a-time lookup.
+- **Jobs** (`/jobs`, `GET /api/jobs`, #515) lists jobs across engines, one page per engine (a
+  capped or unread engine is named as a lower bound). The filters live in the URL:
+  `lane` (`executable` default, `timer`, `suspended`, `deadletter`, `history`), `older`
+  (created more than N minutes ago), `engine` (one engine id), `dueWithin` (due within N
+  minutes), `definition` (a process definition id) and `sort` (`created:asc`). Columns: engine,
+  job, instance, definition, element, retries, due, exception (first line), lock owner,
+  created. Three views are links: timers due in the next hour, executable older than 15 min,
+  dead-letter. The lane chips of the engine health strip open
+  `/jobs?engine={engineId}&lane={lane}`. Read-only; VIEWER floor.
 - **Task browser** (`/task-browser`, `GET /api/tasks/browse`) is additive. It filters open tasks
   (definition, assignee, owner, candidate group, unassigned, overdue, created range) and bulk
   reassigns the selection. It does not replace this person search.

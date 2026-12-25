@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { EngineDto, ThroughputTile } from '../api/model'
 import { useEngines } from '../api/useEngines'
 import { isInactiveLifecycle, lifecycleGloss } from '../lib/enginePolicy'
@@ -98,16 +98,22 @@ function EngineCard({ engine }: { engine: EngineDto }) {
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime sends null despite the type
         (lanes !== undefined && lanes !== null ? (
           <span className="lanes">
-            <Lane label="exec" value={lanes.executable} />
-            <Lane label="timer" value={lanes.timer} />
-            <Lane label="susp" value={lanes.suspended} />
-            <Lane label="DLQ" value={lanes.deadletter} alarm={(lanes.deadletter ?? 0) > 0} />
+            <Lane label="exec" lane="executable" engineId={engine.id} value={lanes.executable} />
+            <Lane label="timer" lane="timer" engineId={engine.id} value={lanes.timer} />
+            <Lane label="susp" lane="suspended" engineId={engine.id} value={lanes.suspended} />
+            <Lane
+              label="DLQ"
+              lane="deadletter"
+              engineId={engine.id}
+              value={lanes.deadletter}
+              alarm={(lanes.deadletter ?? 0) > 0}
+            />
             {lanes.history == null ? (
               <span className="lane" title="history jobs are not available on this engine">
                 hist n/a
               </span>
             ) : (
-              <Lane label="hist" value={lanes.history} />
+              <Lane label="hist" lane="history" engineId={engine.id} value={lanes.history} />
             )}
             {/* W2 #7 (T9): unit token — the lane numbers count JOBS; the triage tiles
                 below count INSTANCES. Never let the two read as the same family. */}
@@ -204,18 +210,36 @@ function Tile({ tile }: { tile: ThroughputTile | undefined }) {
   )
 }
 
+/** One lane chip. It opens the Jobs page for that engine and lane (#904). */
 function Lane({
   label,
+  lane,
+  engineId,
   value,
   alarm,
 }: {
   label: string
+  lane: string
+  engineId: string | undefined
   value: number | undefined
   alarm?: boolean
 }) {
+  const className = `lane${alarm === true ? ' lane-alarm' : ''}`
+  const text = `${label} ${formatCount(value ?? 0)}`
+  if (engineId === undefined) {
+    return (
+      <span className={className} title={LANE_TITLES[label]}>
+        {text}
+      </span>
+    )
+  }
   return (
-    <span className={`lane${alarm === true ? ' lane-alarm' : ''}`} title={LANE_TITLES[label]}>
-      {label} {formatCount(value ?? 0)}
-    </span>
+    <Link
+      className={className}
+      title={LANE_TITLES[label]}
+      to={`/jobs?engine=${encodeURIComponent(engineId)}&lane=${lane}`}
+    >
+      {text}
+    </Link>
   )
 }

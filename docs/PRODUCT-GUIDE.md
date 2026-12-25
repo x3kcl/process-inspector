@@ -73,7 +73,8 @@ auto-excludes them as `skipped (protected)`.
 **Answers:** "what is broken, how much, where" — in zero keystrokes. The default route.
 
 - **Engine health strip** (header, every page): per engine an environment-colored badge,
-  version, reachability, and the four **job-lane counts** — exec / timer / susp / DLQ — with
+  version, reachability, and the four **job-lane counts** — exec / timer / susp / DLQ, each
+  a link to the Jobs page (§8a) for that engine and lane — with
   two derived alarms: *oldest executable job age* and *overdue timers* (both are
   executor-starvation signals: escalate to the engine owner, don't hunt in instances). The
   lane IS the diagnosis — see the table in [OPERATOR-QUICK-START.md](OPERATOR-QUICK-START.md).
@@ -283,6 +284,19 @@ via a candidate link (deduplicated), with engine, process, created/due. Row acti
 existing verbs unchanged: **Reassign** (to a named user) and **Return to team** (clear the
 assignee so the candidate group picks it up) — OPERATOR+, active tasks only. Unreachable
 engines degrade to a labeled partial envelope, same as search.
+
+## 8a. Jobs (`/jobs`, "Jobs")
+
+**Answers:** "which jobs sit in this lane, on which engine, and why" without opening an
+instance first. VIEWER floor, read-only. Pick a **lane** (executable, timer, suspended,
+deadletter, history), optionally one **engine** and a minimum age in minutes; all of it,
+and the sort, is in the URL, so a reload or a shared link shows the same list. Each row has
+the engine, job id, instance and definition (both links), element, retries left, due time,
+the first line of the exception (the full text on hover), lock owner and created time.
+Three ready views sit above the filters: **Timers due in the next hour**, **Executable
+older than 15 min** and **Dead-letter** (retries exhausted). The lane chips on every engine
+card of the health strip open this page for that engine and lane. The list is one page per
+engine: when an engine has more, or could not be read, it is named in a "Lower bound" line.
 
 ## 9. Case (CMMN) detail (`/case/{engineId}/{caseInstanceId}`)
 

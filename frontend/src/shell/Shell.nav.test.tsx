@@ -98,7 +98,13 @@ describe('Shell main navigation (#870)', () => {
     expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1)
     expect(document.querySelector('header.topbar')?.contains(nav())).toBe(true)
     expect(groupNames()).toEqual(['Operate', 'Browse', 'Admin'])
-    expect(entries('Operate')).toEqual(['Ops log', 'Find tasks', 'Task browser', 'Incidents'])
+    expect(entries('Operate')).toEqual([
+      'Ops log',
+      'Find tasks',
+      'Task browser',
+      'Jobs',
+      'Incidents',
+    ])
     expect(entries('Browse')).toEqual(['Definitions', 'Deployments'])
     expect(entries('Admin')).toEqual([
       'Housekeeping needs ADMIN',

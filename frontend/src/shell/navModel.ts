@@ -22,6 +22,7 @@ const ENTRIES: readonly NavEntryDef[] = [
   { group: 'Operate', label: 'Ops log', to: '/audit' },
   { group: 'Operate', label: 'Find tasks', to: '/tasks' },
   { group: 'Operate', label: 'Task browser', to: '/task-browser' },
+  { group: 'Operate', label: 'Jobs', to: '/jobs' },
   { group: 'Operate', label: 'Incidents', to: '/incidents' },
   { group: 'Browse', label: 'Definitions', to: '/definitions' },
   { group: 'Browse', label: 'Deployments', to: '/deployments' },
