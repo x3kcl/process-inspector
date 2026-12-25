@@ -19,7 +19,9 @@ instance keeps its DLQ jobs; retry must check suspension and offer activate-firs
   hydrate via `POST /query/historic-process-instances` `{"processInstanceIds":[…]}`.
 - **Mixed searches**: historic query per filters → enrich only the displayed page:
   runtime/suspended state via `/query/process-instances` with `processInstanceIds`; DLQ
-  membership per row.
+  membership per row, after ONE count-only `GET /management/deadletter-jobs?size=1` per engine and
+  search (tenant filter only): `total == 0` skips the per-row GETs. Ask the engine, never the health
+  snapshot (stale ⇒ FAILED shown as ACTIVE).
 - **FAILING tier** (retries remaining): `GET /management/jobs?withException=true` PLUS
   `GET /management/timer-jobs?withException=true` — a failing async job parks in the TIMER
   table between attempts (`asyncFailedJobWaitTime`).

@@ -224,6 +224,8 @@ final class SearchEnginePlan {
         List<String> rawWindowStartKeys = new ArrayList<>();
         long total = 0;
         int start = window != null ? window.start() : 0;
+        // Resolved once per plan run, at the first page that has open rows (#937).
+        Boolean deadLetterQueueEmpty = null;
         while (true) {
             ProcessInstanceQuery.Builder body = historicBody(engine, req, pageSize, definitionIds);
             // Narrow finished when the status OR-set is one-sided (pure optimization).
@@ -249,8 +251,14 @@ final class SearchEnginePlan {
             Map<String, Boolean> suspendedById = suspendedFlags(engine, open, priority);
             // DLQ membership per candidate OPEN row — the sanctioned bounded N+1 over one
             // page (ARCH §2.3), parallelized on virtual threads, throttled by the engine
-            // bulkhead.
-            Map<String, Failure> dlqByInstance = deadLetterMembership(engine, open, bff, priority);
+            // bulkhead. One count-only query first: an engine with an empty dead-letter queue
+            // (the common case) costs one call per search instead of one per open row.
+            if (deadLetterQueueEmpty == null && !open.isEmpty()) {
+                deadLetterQueueEmpty = deadLetterQueueEmpty(engine, priority);
+            }
+            Map<String, Failure> dlqByInstance = Boolean.TRUE.equals(deadLetterQueueEmpty)
+                    ? Map.of()
+                    : deadLetterMembership(engine, open, bff, priority);
             Set<String> activityMatched = activityMatches(engine, open, bff, priority);
 
             for (ProcessInstanceRecord pi : data) {
@@ -450,6 +458,20 @@ final class SearchEnginePlan {
             ProcessInstanceRecord pi = flowable.getRuntimeProcessInstance(engine, priority, id);
             return pi != null && Boolean.TRUE.equals(pi.suspended());
         });
+    }
+
+    /**
+     * Count-only pre-check for the grid plan: does this engine's dead-letter queue hold anything
+     * at all (within the engine's tenant)? Asked of the engine at search time, not read from the
+     * health snapshot: a snapshot is minutes old, and a job dead-lettered since then would show
+     * its instance as ACTIVE. CMMN-scoped jobs count too; they can only disable the skip.
+     */
+    private boolean deadLetterQueueEmpty(EngineConfig engine, CallPriority priority) {
+        Map<String, String> filters = new HashMap<>();
+        tenant(engine).ifPresent(t -> filters.put("tenantId", t));
+        return flowable.listJobs(engine, priority, JobLaneKind.DEADLETTER, filters, 0, 1)
+                        .total()
+                == 0;
     }
 
     /** Bounded N+1 DLQ membership for one page of open rows, parallel on virtual threads. */
