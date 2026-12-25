@@ -401,6 +401,10 @@ function JobRow({
   const [stacktrace, setStacktrace] = useState<StacktraceState>()
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLTableRowElement | null>(null)
+  // #851: the opened cURL preview renders in its own full-width row (like the stacktrace),
+  // not inside the Actions cell. The row exists only while the preview is open.
+  const [curlOpen, setCurlOpen] = useState(false)
+  const [curlCell, setCurlCell] = useState<HTMLTableCellElement | null>(null)
 
   // Diagram→tab sync: the first row of the selected activity scrolls into view.
   useEffect(() => {
@@ -479,9 +483,23 @@ function JobRow({
           )}
         </td>
         <td className="job-actions">
-          <JobActions job={job} lane={lane} engineId={engineId} instanceId={instanceId} />
+          <div className="job-actions-row">
+            <JobActions
+              job={job}
+              lane={lane}
+              engineId={engineId}
+              instanceId={instanceId}
+              curlTarget={curlCell}
+              onCurlExpandedChange={setCurlOpen}
+            />
+          </div>
         </td>
       </tr>
+      {curlOpen && (
+        <tr className="ledger-expansion">
+          <td colSpan={7} ref={setCurlCell} />
+        </tr>
+      )}
       {open && (
         <tr className="ledger-expansion">
           <td colSpan={7}>
@@ -507,11 +525,16 @@ function JobActions({
   lane,
   engineId,
   instanceId,
+  curlTarget,
+  onCurlExpandedChange,
 }: {
   job: JobDto
   lane: JobLaneId
   engineId: string
   instanceId: string
+  /** #851: the full-width cell under the job row that takes the opened cURL preview. */
+  curlTarget: HTMLElement | null
+  onCurlExpandedChange: (expanded: boolean) => void
 }) {
   const toast = useToast()
   const engines = useEngines()
@@ -594,6 +617,8 @@ function JobActions({
         <CurlPreview
           queryKey={['instance', engineId, instanceId, VERBS.retryJob.verb, job.id ?? '']}
           gate={gateFor(VERBS.retryJob)}
+          bodyTarget={curlTarget}
+          onExpandedChange={onCurlExpandedChange}
           fetchCurl={() =>
             fetchActionCurl(engineId, instanceId, VERBS.retryJob.verb, { jobId: job.id })
           }

@@ -4916,3 +4916,17 @@ button.skip-link {
   margin-top: 2px;
   font-weight: 600;
 }
+/* #851: the Actions cell stays a table cell; its flex row is the inner wrapper, and the
+   opened cURL preview sits in a full-width row under the job row. */
+td.job-actions {
+  display: table-cell;
+}
+.job-actions-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+.ledger-expansion .curl-preview-body {
+  margin: 4px 0;
+}
