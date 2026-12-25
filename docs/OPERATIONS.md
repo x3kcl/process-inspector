@@ -400,6 +400,9 @@ Hub; `PI_REGISTRY=ghcr.io/x3kcl` overrides). Auth: the workflow `GITHUB_TOKEN`
 (a Read-&-Write Docker Hub access token) for Docker Hub. One-time after first publish: flip
 every ghcr package to public visibility, and set every Docker Hub repo (auto-created on first
 push) to Public.
+The `backend` service of the release compose file has the same healthcheck as the production
+one (`wget` on `/actuator/health`, 60 s start period), so `docker compose -f docker-compose.release.yml ps`
+shows the BFF as `healthy` or `unhealthy`; no service waits on it (`scripts/release-healthcheck-selftest.sh`).
 **Attestations:** both publish workflows sign a build-provenance and a CycloneDX SBOM attestation
 for every pushed image (BFF, web, seed), under both registry names, and store them next to the
 image (`.github/actions/attest-image`, `actions/attest` with `push-to-registry`). The job needs
