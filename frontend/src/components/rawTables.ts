@@ -23,7 +23,6 @@ export const RAW_TABLES: Record<string, number> = {
   'inspect/tabs/ParticipantsTab.tsx': 1,
   'inspect/tabs/TasksTab.tsx': 1,
   'inspect/variables/VariableLedger.tsx': 1,
-  'jobs/JobsPage.tsx': 1,
   'ops/OpsDrawer.tsx': 1,
   'shell/ShortcutSheet.tsx': 1,
   'surgery/MappingEditor.tsx': 1,
