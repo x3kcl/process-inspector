@@ -170,6 +170,14 @@ public final class ErrorSignatureNormalizer {
         return signature(exceptionClass, message);
     }
 
+    /**
+     * The deepest cause of a stacktrace: its last {@code Caused by:} line without the prefix,
+     * or the head line when there is none. Display only, never part of the hash.
+     */
+    public static String deepestCause(String stacktrace) {
+        return "(not implemented)"; // RED stub (#960)
+    }
+
     /** The sanitization pipeline alone — exposed for the rung-1 regex corpus tests. */
     static String sanitize(String message) {
         String m = EXECUTION_TAIL.matcher(message).replaceAll("");

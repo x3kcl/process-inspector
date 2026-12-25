@@ -694,7 +694,9 @@ public class InstanceDetailService {
                 lanes.deadLetter().size(),
                 lanes.failing().size(),
                 newestFailing != null ? newestFailing.retries() : null,
-                newestFailing != null ? newestFailing.dueDate() : null);
+                newestFailing != null ? newestFailing.dueDate() : null,
+                null,
+                null);
     }
 
     /**

@@ -72,7 +72,9 @@ public record InstanceDetail(
             int deadLetterJobs,
             int retryingJobs,
             Integer retriesRemaining, // from the newest retrying job, null when dead-lettered
-            String nextRetryDue) {} // that job's dueDate — "next retry 14:35"
+            String nextRetryDue, // that job's dueDate — "next retry 14:35"
+            String exceptionClass, // simple class name of the deepest cause, from the job's stacktrace
+            String rootCause) {} // deepest "Caused by" line of that stacktrace, at most 500 characters
 
     /** What a waiting instance waits FOR: a subscription or a timer (SPEC §4 vitals). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
