@@ -878,6 +878,29 @@ function DeleteJobButton({
               <li className="cascade-warning">
                 ⚠ Deleting this job can orphan the execution. There is no undo.
               </li>
+              {/* flowable-engine #4364: deleting a job an executor holds leaves the instance
+                  locked until the lock expires. Only engines that report the lock on the job
+                  row (7.x; 6.8 does not) get this line. Remove when #4364 is fixed upstream. */}
+              {job.lockOwner != null && job.lockOwner !== '' && (
+                <li className="cascade-warning">
+                  ⚠ Locked by executor <code>{job.lockOwner}</code>. Deleting does not release the
+                  lock: other jobs of this instance wait until{' '}
+                  {job.lockExpirationTime != null && job.lockExpirationTime !== '' ? (
+                    <Ts iso={job.lockExpirationTime} />
+                  ) : (
+                    'the lock expires'
+                  )}{' '}
+                  (
+                  <a
+                    href="https://github.com/flowable/flowable-engine/issues/4364"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    flowable-engine #4364
+                  </a>
+                  ).
+                </li>
+              )}
             </ul>
           }
           cascade={{ victims: [] }}
