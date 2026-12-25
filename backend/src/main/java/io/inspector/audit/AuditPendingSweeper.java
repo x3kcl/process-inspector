@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.inspector.bulk.BulkJob;
 import io.inspector.bulk.BulkJobRepository;
 import io.inspector.config.InspectorProperties;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,6 +53,18 @@ public class AuditPendingSweeper {
     private final Clock clock;
     private final ObjectMapper mapper;
 
+    /** Stub (P-75): the registry is not used yet. */
+    public AuditPendingSweeper(
+            AuditEntryRepository repository,
+            BulkJobRepository bulkJobs,
+            InspectorProperties properties,
+            Clock clock,
+            ObjectMapper mapper,
+            MeterRegistry metrics) {
+        this(repository, bulkJobs, properties, clock, mapper);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public AuditPendingSweeper(
             AuditEntryRepository repository,
             BulkJobRepository bulkJobs,
