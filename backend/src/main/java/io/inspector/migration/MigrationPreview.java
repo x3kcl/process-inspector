@@ -44,6 +44,11 @@ public record MigrationPreview(
         String summary,
         String banner) {
 
+    /** The engine validator's messages. Stub: the RED commit of #968. */
+    public List<String> engineMessages() {
+        return null;
+    }
+
     /** A flow node in the TARGET version — the options the mapping dropdown offers for a
      * flagged (unmapped) source activity. */
     public record TargetActivity(String id, String name, String type) {}

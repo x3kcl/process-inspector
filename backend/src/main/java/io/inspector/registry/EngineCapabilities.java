@@ -75,6 +75,11 @@ public record EngineCapabilities(
                 dmnHistory);
     }
 
+    /** POST .../validate-migration — Flowable ≥ 8.0. Stub: the RED commit of #968. */
+    public boolean migrationValidation() {
+        return false;
+    }
+
     public static EngineCapabilities none() {
         return new EngineCapabilities(false, false, false, false, false, false);
     }

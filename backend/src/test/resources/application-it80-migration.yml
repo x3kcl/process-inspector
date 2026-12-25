@@ -1,0 +1,27 @@
+# Rung-4 registry for the engine-validated migration pre-check (#968, #969): Flowable 8.0 is the
+# first version with POST /runtime/process-instances/{id}/validate-migration. One engine, the
+# flowable-80 compose profile (:8095). Same shape as it-findings: real Testcontainers Postgres,
+# Flyway + ddl-auto=validate, audit-payload full.
+inspector:
+  registry:
+    source: config
+  fanout-parallelism: 4
+  engines:
+    - id: engine-80
+      name: "Engine 8.0 (migration validation harness)"
+      base-url: "http://localhost:${PI_ENGINE_80_PORT:8095}/flowable-rest/service"
+      environment: dev
+      accent-color: "#16a085"
+      enabled: true
+      mode: read-write
+      audit-payload: full
+      auth:
+        type: basic
+        username: rest-admin
+        password-ref: ENGINE_80_PASSWORD
+      timeouts:
+        connect-ms: 2000
+        read-ms: 10000
+        write-ms: 10000
+      max-page-size: 10
+      dlq-scan-cap: 500
