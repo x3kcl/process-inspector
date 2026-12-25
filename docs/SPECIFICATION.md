@@ -978,7 +978,9 @@ cache. A row opens `/definitions/{engineId}/{definitionId}` — read-only diagra
 XML, start and instance event subscriptions, the four job lanes filtered by definition
 (lower bound when a lane fails), and a version selector. Compare renders an element diff
 on bpmn-js (added `+`, changed `~`, removed listed). It is a BFF structural diff, not an
-engine migration check. `/deployments` lists deployments; an ADMIN deletes one through the
+engine migration check. `/deployments` lists deployments: the name filter and the sort
+(`?name=…&sort=name:asc`) live in the URL, typing is sent 400 ms after the last key or at
+once on Enter, and every column sorts in the browser; an ADMIN deletes one through the
 tier-3 verb (cascade off unless set, live-instance count re-checked at execute, typed
 deployment id on prod). Case definitions on a 6.8+ engine appear in the catalog; their
 diagram and BPMN job lanes say so instead of pretending to be process definitions.
