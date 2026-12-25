@@ -232,3 +232,16 @@ describe('ErrorGroupCard whole-class retry (#105 remainder)', () => {
     expect(screen.getByText(/15 failing instances/)).not.toBeNull()
   })
 })
+
+describe('ErrorGroupCard grid-drill note (#854)', () => {
+  it('names the narrowing step instead of promising one bulk action for the whole class', () => {
+    renderCard()
+    const note = screen.getByText(/The count opens this one class in the grid/)
+    // The link opens FAILED + RETRYING; a class-wide retry needs the filter narrowed first.
+    expect(note.textContent).toContain('FAILED + RETRYING')
+    expect(note.textContent).toContain('Narrow to FAILED')
+    expect(note.textContent).not.toContain('one bulk action there covers all of it')
+    // The per-slice sentence stays.
+    expect(note.textContent).toContain('covers a single definition + version')
+  })
+})
