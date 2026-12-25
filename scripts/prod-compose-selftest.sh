@@ -147,3 +147,19 @@ if [ -f "$ENV_EXAMPLE" ] && [ -f "$COMPOSE" ]; then
 else
   bad "env-example-exists: docker/prod/env.example is missing"
 fi
+
+# --- the grants phase covers every table the backend writes ---------------------------------------------
+# audit-roles.sql names its tables by hand and the default privilege is SELECT + INSERT only, so a
+# table a migration adds stays without UPDATE and DELETE for the runtime role until someone names
+# it. Every table the migrations create, except the append-only audit log and the partition
+# children (they are written through their parent), must be in a full grant the `grants` phase runs.
+MIGRATIONS="$ROOT/backend/src/main/resources/db/migration"
+DB_ROLES="$ROOT/docker/prod/db-roles.sh"
+created="$(grep -ohE '^CREATE TABLE[[:space:]]+[a-z_0-9]+' "$MIGRATIONS"/*.sql | awk '{ print $3 }' \
+  | grep -vE '^audit_entry$|^audit_entry_|_default$' | sort -u)"
+granted="$({ cat "$ROOT/deploy/sql/audit-roles.sql"; [ -f "$DB_ROLES" ] && sed -n '/^  grants)/,/^    ;;/p' "$DB_ROLES"; } \
+  | grep -v '^[[:space:]]*--' | tr '\n' ' ' | tr ';' '\n' \
+  | sed -nE 's/.*GRANT SELECT, INSERT, UPDATE, DELETE ON(.*)TO :"app_role".*/\1/p' | tr -s ', ' '\n' | grep . | sort -u)"
+ungranted="$(comm -23 <(echo "$created") <(echo "$granted") | tr '\n' ' ')"
+if [ "$(echo "$created" | wc -l)" -ge 20 ] && [ -z "$ungranted" ]; then ok "grants-phase-covers-every-table"
+else bad "grants-phase-covers-every-table: no UPDATE/DELETE grant for the runtime role on: $ungranted"; fi
