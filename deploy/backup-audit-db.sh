@@ -42,7 +42,7 @@ log() { echo "backup-audit-db: $*"; }
 die() { echo "backup-audit-db: ERROR: $*" >&2; exit 1; }
 
 command -v docker >/dev/null || die "docker not found on PATH"
-docker ps --format '{{.Names}}' | grep -qx "$PI_PG_CONTAINER" \
+grep -qx "$PI_PG_CONTAINER" <<<"$(docker ps --format '{{.Names}}')" \
   || die "Postgres container '$PI_PG_CONTAINER' is not running (set PI_PG_CONTAINER)"
 
 mkdir -p "$PI_BACKUP_DIR" || die "cannot create backup dir $PI_BACKUP_DIR"
