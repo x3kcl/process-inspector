@@ -22,7 +22,7 @@ import { InstanceActions } from './InstanceActions'
 import { RetryFailedJob } from './RetryFailedJob'
 import type { TabId } from './tabs'
 import { DEFAULT_TAB, TAB_LABELS, isTabId } from './tabs'
-import { buildErrorTicketText, buildTicketText } from './ticket'
+import { buildErrorTicketText, buildTicketText, distinctRootCause } from './ticket'
 import {
   useInstanceDiagram,
   useInstanceTasks,
@@ -528,7 +528,7 @@ function VitalsBody({
   )
 }
 
-/** SPEC §4: exception first line, failing activity, retries state — present iff stuck. */
+/** SPEC §4: error class, exception first line, deepest cause, failing activity, retries state. */
 function WhyStuckStrip({
   engineId,
   instanceId,
@@ -552,15 +552,28 @@ function WhyStuckStrip({
   if (whyStuck === undefined) return null
   const deadLetter = whyStuck.deadLetterJobs ?? 0
   const retrying = whyStuck.retryingJobs ?? 0
+  const rootCause = distinctRootCause(whyStuck)
   return (
     <div className="why-stuck" role="alert">
       <p className="why-stuck-headline">
+        {whyStuck.exceptionClass != null && (
+          <>
+            <strong>
+              <code>{whyStuck.exceptionClass}</code>
+            </strong>{' '}
+          </>
+        )}
         {whyStuck.exceptionFirstLine !== undefined ? (
           <code>{whyStuck.exceptionFirstLine}</code>
         ) : (
           'Failing without an exception message'
         )}
       </p>
+      {rootCause !== undefined && (
+        <p className="why-stuck-meta">
+          Caused by: <code>{rootCause}</code>
+        </p>
+      )}
       <p className="why-stuck-meta">
         {whyStuck.failingActivityId !== undefined && (
           <>

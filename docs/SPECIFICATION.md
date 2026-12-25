@@ -624,8 +624,9 @@ gap here: [link]" is the ticket-handover primitive.
   - **Audit & Notes** — this instance's action history (who/what/when/outcome, old values
     for variable edits, reasons) + free-text notes ("do NOT retry — double-books; tax-service
     fix ETA 9am"). The handover surface.
-- **"Copy for ticket"** button: composite ID, definition+version, status, exception first
-  line, failure time, deep link — one click, plain text.
+- **"Copy for ticket"** button: composite ID, definition+version, status, error class,
+  exception first line, deepest cause (when it says more than that line), failing activity,
+  failure time, deep link — one click, plain text.
 - **External telemetry links**: workflow state is half the incident picture; APM/logs are
   the other half. Each engine's registry entry may configure a **telemetry URL template**
   (Kibana/Datadog/Splunk/Grafana) with `{processInstanceId}`, `{executionId}`,
