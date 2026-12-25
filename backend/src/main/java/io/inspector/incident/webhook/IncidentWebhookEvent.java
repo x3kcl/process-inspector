@@ -1,12 +1,27 @@
 package io.inspector.incident.webhook;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.inspector.incident.Incident;
 import io.inspector.incident.IncidentEpisode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
-/** One outbound incident event (P-71a). */
+/**
+ * One outbound incident event (P-71a): the whole payload, and a whitelist. It carries the class
+ * identity, the sanitized (normalized) message, the state, per-engine totals and a deep link.
+ * The raw sample message, the resolve reason, the resolver, the ticket id, process variables and
+ * stack traces are never part of it (DATA-CLASSIFICATION.md), and neither are definition keys.
+ *
+ * <p>{@code dedupKey} is {@code <incidentId>:<episodeId>:<TRANSITION>}: a receiver that sees the
+ * same key twice got a retry of the same event.
+ *
+ * @param occurredAt ISO-8601 instant: the episode start (OPEN, REGRESSED), the episode end
+ *     (RESOLVED) or the time the reopen was noticed (REOPENED)
+ */
 public record IncidentWebhookEvent(
         String dedupKey,
         Transition transition,
@@ -20,20 +35,60 @@ public record IncidentWebhookEvent(
         String link,
         String occurredAt) {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final TypeReference<Map<String, Map<String, Long>>> COUNTS = new TypeReference<>() {};
+
     /** The ledger transitions a receiver is told about. */
     public enum Transition {
         OPEN,
         REGRESSED,
         RESOLVED,
+        /** A human reopened an episode whose RESOLVED event was already sent. */
         REOPENED
     }
 
     public static IncidentWebhookEvent of(
             Incident incident, IncidentEpisode episode, Transition transition, String linkBaseUrl, Instant now) {
-        return new IncidentWebhookEvent(null, transition, null, null, null, null, 0, Map.of(), List.of(), null, null);
+        Map<String, Long> counts = new TreeMap<>();
+        try {
+            JSON.readValue(incident.getCountsByEngine(), COUNTS)
+                    .forEach((engine, byDefinition) -> counts.put(
+                            engine,
+                            byDefinition.values().stream()
+                                    .mapToLong(Long::longValue)
+                                    .sum()));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("counts_by_engine of incident " + incident.getId() + " is not readable");
+        }
+        Instant occurredAt =
+                switch (transition) {
+                    case OPEN, REGRESSED -> episode.getStartedAt();
+                    case RESOLVED -> episode.getEndedAt();
+                    case REOPENED -> now;
+                };
+        String link = linkBaseUrl == null || linkBaseUrl.isBlank()
+                ? null
+                : linkBaseUrl.strip().replaceAll("/+$", "") + "/incidents/" + incident.getId();
+        return new IncidentWebhookEvent(
+                incident.getId() + ":" + episode.getId() + ":" + transition,
+                transition,
+                incident.getState().name(),
+                incident.getSignatureHash(),
+                incident.getExceptionClass(),
+                incident.getNormalizedMessage(),
+                incident.getLastTotal(),
+                counts,
+                List.copyOf(counts.keySet()),
+                link,
+                occurredAt.toString());
     }
 
+    /** The exact bytes that are signed and sent. */
     public byte[] toJson() {
-        return new byte[] {'{', '}'};
+        try {
+            return JSON.writeValueAsBytes(this);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("incident webhook event " + dedupKey + " is not serializable", e);
+        }
     }
 }
