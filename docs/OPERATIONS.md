@@ -119,6 +119,29 @@ carrying #772. Grant `METRICS` to the scrape account before upgrading, or the
 OpenTelemetry collector, and Jaeger. The three dashboards are provisioned. They read the
 metrics above. Cache hit rate is still not a meter, so it is not a panel.
 
+**Observability pack (#943).** Every GitHub Release carries `process-inspector-observability.tar.gz`
+(`scripts/observability-bundle.sh`: `git archive` of `deploy/prometheus/` and `deploy/grafana/`
+as whole directories, so a rule file or dashboard added later ships without a change to the
+script; the rule unit test and the demo scrape config stay out). Using it without a clone:
+
+```bash
+curl -fsSLO https://github.com/x3kcl/process-inspector/releases/latest/download/process-inspector-observability.tar.gz
+tar -xzf process-inspector-observability.tar.gz && cd process-inspector-observability
+```
+
+- `deploy/prometheus/alert-rules.yml`: load it through `rule_files` of your Prometheus. The rules
+  select `job="process-inspector"`, so keep that job name.
+- `deploy/prometheus/prometheus.sample.yml`: a scrape job for `/actuator/prometheus` with a
+  placeholder target and a `password_file`. Prometheus has to reach the BFF itself on port 8080
+  (neither the web container nor the production proxy publishes `/actuator`), and the account needs
+  the `METRICS` grant ("Scraper account" above). It uses Basic auth, so it fits the dev sign-in
+  ladder as it stands; the `oidc` chain has no Basic auth.
+- `deploy/grafana/dashboards/*.json`: import them, or mount the folder at
+  `/var/lib/grafana/dashboards` together with `deploy/grafana/provisioning/` at
+  `/etc/grafana/provisioning`. The provisioned datasource has the uid `prometheus` and points at
+  `http://prometheus:9090`; change the URL in `provisioning/datasources/prometheus.yml` when your
+  Prometheus has another address.
+
 **System info (#509, #510).** `GET /api/engines/{id}/system` returns version, schema properties, and table counts. A viewer gets the version line only. `management/tables` answers a bare JSON array (observed on 6.8.0 and 7.1.0), not the paged `data` envelope (#627). A section the engine refuses, or answers with no tables, is listed under "Unavailable" and logged once per load as a WARN naming the section, the engine id, and the cause (`System info section 'tables' unavailable for engine …`). Copy and download live on `/admin/engines/{id}/system`. Executor numbers appear only when the registry row's `metrics_url` is set and passes the egress check. Otherwise the page says the engine does not expose them. A scrape that lacks `flowable_jobs_async_total{type="rejected"}` does not invent a zero.
 
 **Throughput (#508).** The strip compares root starts over 10 minutes, 1 hour, and 24 hours with the median of earlier windows of the same width. Tasks and CMMN case starts are the 10-minute tile. No samples yet reads "no history yet".
@@ -438,6 +461,9 @@ images are already pushed by then).
 next to the quick-start compose file: `scripts/prod-bundle.sh` packs the committed
 `docker/docker-compose.prod.yml`, `docker/prod/` and `deploy/sql/audit-roles.sql` under one folder
 (`git archive`, so nothing untracked gets in). `docs/INSTALL.md` section 2 starts from this asset.
+**Observability pack:** `release.yml` also attaches `process-inspector-observability.tar.gz`
+(`scripts/observability-bundle.sh`, built before the GitHub Release step); contents and use are in
+section 2, "Observability pack".
 **Continuous edge builds:** every **green** merge-queue batch auto-publishes the same three
 images to both registries as `:edge` + `:sha-<short7>` (`publish-edge.yml`; `workflow_run`-triggered
 by the `ci` run on the `mq/**` batch branch, so a red batch never ships a build — the green-main

@@ -1,0 +1,30 @@
+# Sample Prometheus configuration for one Process Inspector install. Part of the release asset
+# process-inspector-observability.tar.gz; docs/OPERATIONS.md section 2 says how to use it.
+# Replace the target and the password file, then merge it into your own prometheus.yml or run
+# Prometheus with this file from this directory.
+#
+# Where to scrape: the BFF itself, on its port 8080. Neither the web container nor the production
+# proxy publishes /actuator, so with the compose files Prometheus joins the stack's `internal`
+# network and the target is the service name of the BFF there, port 8080.
+#
+# Who scrapes: an account with the METRICS fleet grant (or ADMIN on every engine); without it
+# /actuator/prometheus answers 403. On the dev sign-in ladder (the quick-start compose file) that
+# is the built-in user `metrics`, whose password is INSPECTOR_DEV_PASSWORD. The `oidc` profile
+# (docs/INSTALL.md) has no Basic auth: read "Scraper account" in docs/OPERATIONS.md first.
+global:
+  scrape_interval: 15s
+
+rule_files:
+  # Relative to this file: both lie in deploy/prometheus/ of the pack.
+  - alert-rules.yml
+
+scrape_configs:
+  - job_name: process-inspector
+    metrics_path: /actuator/prometheus
+    basic_auth:
+      username: metrics
+      # A file that holds the password and nothing else, readable by Prometheus only.
+      password_file: /etc/prometheus/process-inspector-scrape-password
+    static_configs:
+      # Placeholder: host and port of the BFF as Prometheus reaches it.
+      - targets: ["bff.example.internal:8080"]
