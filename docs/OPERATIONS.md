@@ -312,6 +312,10 @@ answers 200 for `operator` and `/api/triage` has an error group with every engin
 Compose project (`pi-smoke-s<slot>`) and UI port come from the runner slot; the stack is removed
 on every path. In `release.yml` the step runs before the GitHub Release is created, so a release
 whose quick start does not come up is not announced (the images are already pushed by then).
+**Production bundle:** `release.yml` attaches `process-inspector-prod.tar.gz` to the GitHub Release
+next to the quick-start compose file: `scripts/prod-bundle.sh` packs the committed
+`docker/docker-compose.prod.yml`, `docker/prod/` and `deploy/sql/audit-roles.sql` under one folder
+(`git archive`, so nothing untracked gets in). `docs/INSTALL.md` section 2 starts from this asset.
 **Continuous edge builds:** every **green** merge-queue batch auto-publishes the same three
 images to both registries as `:edge` + `:sha-<short7>` (`publish-edge.yml`; `workflow_run`-triggered
 by the `ci` run on the `mq/**` batch branch, so a red batch never ships a build — the green-main

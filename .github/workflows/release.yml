@@ -215,7 +215,13 @@ jobs:
           PI_VERSION: ${{ env.IMAGE_VERSION }}
         run: bash scripts/install-smoke.sh demo
 
-      - name: GitHub Release (quick-start compose attached)
+      - name: Build the production bundle (docs/INSTALL.md without a clone)
+        # docker/docker-compose.prod.yml, docker/prod/ and deploy/sql/audit-roles.sql of this
+        # commit as one tar.gz (scripts/prod-bundle.sh, #919). The asset name is fixed:
+        # docs/INSTALL.md section 2 downloads it.
+        run: bash scripts/prod-bundle.sh "$RUNNER_TEMP/process-inspector-prod.tar.gz"
+
+      - name: GitHub Release (quick-start compose and production bundle attached)
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           # Explicit so the workflow_call path releases the input tag, not the caller's ref.
@@ -223,5 +229,7 @@ jobs:
           generate_release_notes: true
           # v1.2.3-rc1 / -beta etc. are marked prerelease automatically.
           prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
-          files: docker/docker-compose.release.yml
+          files: |
+            docker/docker-compose.release.yml
+            ${{ runner.temp }}/process-inspector-prod.tar.gz
           body_path: ${{ runner.temp }}/release-body.md
