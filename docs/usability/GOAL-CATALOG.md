@@ -1178,8 +1178,9 @@ confirmed the write side live end-to-end (see its own entry above). All 8 of the
 original MUST-v1 gaps are now BUILT.** Note: R-BAU-01 built "acknowledge" only, NOT "annotate" — that's the separate,
 still-open R-BAU-03 below; issue #97's own text conflated the two when it described
 R-BAU-01 as blocking R-SEM-13 (R-SEM-13 is gated on R-BAU-03, not R-BAU-01).
-SHOULD/COULD gaps (plan-route, not tested): R-BAU-03/05/06/07/08 · R-UXQ-08/09/10 ·
-R-L3-04/06 · R-SEM-13 · R-SEM-16 · R-SAFE-10. R-BAU-04 flipped to BUILT yes (#99,
+SHOULD/COULD gaps (plan-route, not tested): R-BAU-03/05/06/07/08 · R-UXQ-10 ·
+R-L3-04/06 · R-SEM-13 · R-SAFE-10. R-UXQ-08 and R-UXQ-09 flipped to BUILT yes (#104, #197)
+and R-SEM-16 to partial (#265, chunk reload only) in the 2026-12 re-audit (#883). R-BAU-04 flipped to BUILT yes (#99,
 2026-07-14 — `/tasks`, see its entry; exercised by M7 task 9). R-OPS-14 flipped to built
 BACKEND-ONLY (`GET /api/diag`, issue #96, 2026-07-13) — no frontend diagnostics page
 exists yet.
