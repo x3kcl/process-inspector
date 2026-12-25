@@ -136,7 +136,8 @@ jobs:
   # + its OS deps are baked into the CI runner image (docker/ci-runner/Dockerfile).
   e2e:
     runs-on: self-hosted
-    timeout-minutes: 15
+    # 216 tests on one worker need about 15 minutes plus setup since the route smoke (#921).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
