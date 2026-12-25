@@ -22,12 +22,49 @@ public record EngineHealth(
         String advice,
         Long startedCurrent, // instances started in the current snapshot window; null = no history yet
         Long startedReference,
-        io.inspector.snapshot.ThroughputBoard throughput) {
+        io.inspector.snapshot.ThroughputBoard throughput,
+        Long probeDurationMs,
+        Long lastSuccessEpochMs) {
     /** The four job queues plus history jobs when the engine exposes that route. Null history = not available. */
     public record JobLanes(long executable, long timer, long suspended, long deadletter, Long history) {
         public JobLanes(long executable, long timer, long suspended, long deadletter) {
             this(executable, timer, suspended, deadletter, null);
         }
+    }
+
+    /** Call sites that do not time the probe (#878). */
+    public EngineHealth(
+            boolean reachable,
+            String version,
+            String error,
+            long checkedAtEpochMs,
+            EngineCapabilities capabilities,
+            JobLanes jobLanes,
+            Long oldestExecutableJobAgeSec,
+            Long overdueTimers,
+            Long oldestHistoryJobAgeSec,
+            String adviceLevel,
+            String advice,
+            Long startedCurrent,
+            Long startedReference,
+            io.inspector.snapshot.ThroughputBoard throughput) {
+        this(
+                reachable,
+                version,
+                error,
+                checkedAtEpochMs,
+                capabilities,
+                jobLanes,
+                oldestExecutableJobAgeSec,
+                overdueTimers,
+                oldestHistoryJobAgeSec,
+                adviceLevel,
+                advice,
+                startedCurrent,
+                startedReference,
+                throughput,
+                null,
+                null);
     }
 
     /** Pre-#484 call sites. The new legs stay null. */

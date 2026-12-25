@@ -200,6 +200,11 @@ public class EngineHealthService {
         }
     }
 
+    /** One probe with its duration and the engine's last success (#878). */
+    EngineHealth probeTimed(EngineConfig engine) {
+        return probeOne(engine);
+    }
+
     /** Package-private so tests can drive one deterministic probe without the schedule. */
     EngineHealth probeOne(EngineConfig engine) {
         String version;

@@ -36,7 +36,9 @@ public record EngineDto(
         String advice,
         Long startedCurrent,
         Long startedReference,
-        io.inspector.snapshot.ThroughputBoard throughput) {
+        io.inspector.snapshot.ThroughputBoard throughput,
+        Long probeDurationMs,
+        Long lastSuccessEpochMs) {
 
     /** Pre-#484 call sites. The history and advice legs stay null. */
     public EngineDto(
@@ -76,6 +78,8 @@ public record EngineDto(
                 null,
                 null,
                 null,
+                null,
+                null,
                 null);
     }
 
@@ -104,6 +108,8 @@ public record EngineDto(
                 health.advice(),
                 health.startedCurrent(),
                 health.startedReference(),
-                health.throughput());
+                health.throughput(),
+                null,
+                null);
     }
 }
