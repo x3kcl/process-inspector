@@ -32,6 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +47,9 @@ import org.springframework.stereotype.Service;
  *
  * All engine calls are size=1/count-only (Stage 0 never reuses the grid-search plan) and
  * run through the client's per-engine circuit breakers; an open breaker degrades that
- * engine's entry, never the whole cycle.
+ * engine's entry, never the whole cycle. Only the reachability call and the cached capability
+ * probes use the interactive lane; the job-lane, age and overdue legs run on the BACKGROUND
+ * (sampler) lane so the periodic sweep never takes the permits a search is waiting on.
  */
 @Service
 public class EngineHealthService {
@@ -64,12 +67,21 @@ public class EngineHealthService {
     private final StartByKeyRepository startKeys;
     private final Map<String, HealthAdvisor.Hold> advice = new ConcurrentHashMap<>();
     private final ExecutorService probePool = MdcPropagatingExecutors.newVirtualThreadPerTaskExecutor();
-    /** Last definite activity-history answer per engine; never holds a failed probe. No lock spans the HTTP call. */
-    private final Map<String, HistoryAnswer> historyAnswers = new ConcurrentHashMap<>();
+    /**
+     * Last definite capability answers per engine (activity history, IDM, DMN history); never holds a failed
+     * probe. No lock spans the HTTP call.
+     */
+    private final Map<String, Map<Capability, CapabilityAnswer>> capabilityAnswers = new ConcurrentHashMap<>();
 
     private final Duration historyProbeTtl;
 
-    private record HistoryAnswer(String version, boolean recorded, Instant probedAt) {}
+    private enum Capability {
+        ACTIVITY_HISTORY,
+        IDM,
+        DMN_HISTORY
+    }
+
+    private record CapabilityAnswer(String version, boolean present, Instant probedAt) {}
 
     /** Default re-probe interval; the history level only changes on an engine restart or redeploy. */
     static final Duration DEFAULT_HISTORY_PROBE_TTL = Duration.ofHours(6);
@@ -176,10 +188,10 @@ public class EngineHealthService {
                 .findFirst()
                 .orElse(null);
         if (engine == null) {
-            historyAnswers.remove(engineId);
+            capabilityAnswers.remove(engineId);
             return; // not an enabled engine (disabled/removed) — nothing to probe
         }
-        historyAnswers.remove(engineId); // the endpoint may have changed: do not reuse the old answer
+        capabilityAnswers.remove(engineId); // the endpoint may have changed: do not reuse the old answer
         try {
             registry.updateHealth(engineId, probeOne(engine));
         } catch (Exception ex) {
@@ -195,11 +207,11 @@ public class EngineHealthService {
             EngineInfoRecord info = flowable.engineInfo(engine, CallPriority.INTERACTIVE);
             version = info != null && info.version() != null ? info.version() : "unknown";
         } catch (CallNotPermittedException open) {
-            historyAnswers.remove(engine.id());
+            capabilityAnswers.remove(engine.id());
             return EngineHealth.unreachable("circuit open — engine shedding load", clock.millis());
         } catch (Exception ex) {
             log.debug("Health probe failed for {}: {}", engine.id(), ex.toString());
-            historyAnswers.remove(engine.id()); // unreachable → re-probe once it is back
+            capabilityAnswers.remove(engine.id()); // unreachable → re-probe once it is back
             return EngineHealth.unreachable(rootMessage(ex), clock.millis());
         }
 
@@ -207,13 +219,15 @@ public class EngineHealthService {
         try {
             boolean idm = false;
             try {
-                idm = flowable.probeIdm(engine, CallPriority.INTERACTIVE);
+                idm = capability(
+                        engine, version, Capability.IDM, () -> flowable.probeIdm(engine, CallPriority.INTERACTIVE));
             } catch (RuntimeException ex) {
                 log.debug("IDM probe skipped for {}: {}", engine.id(), ex.toString());
             }
             boolean dmnHistory = false;
             try {
-                dmnHistory = dmn.probe(engine, CallPriority.INTERACTIVE);
+                dmnHistory = capability(
+                        engine, version, Capability.DMN_HISTORY, () -> dmn.probe(engine, CallPriority.INTERACTIVE));
             } catch (RuntimeException ex) {
                 log.debug("DMN probe skipped for {}: {}", engine.id(), ex.toString());
             }
@@ -223,15 +237,15 @@ public class EngineHealthService {
             Long history = historyCount(engine);
             Long historyAge = history != null && history > 0 ? oldestHistoryAgeSec(engine) : null;
             JobLanes lanes = new JobLanes(
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.EXECUTABLE),
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.TIMER),
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.SUSPENDED),
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.DEADLETTER),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.EXECUTABLE),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.TIMER),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.SUSPENDED),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.DEADLETTER),
                     history);
             Long oldestAgeSec = oldestExecutableJobAgeSec(engine, lanes.executable());
             long overdueTimers = flowable.countOverdueTimers(
                     engine,
-                    CallPriority.INTERACTIVE,
+                    CallPriority.BACKGROUND,
                     clock.instant().minusSeconds(engine.alarmsOrDefault().overdueTimerGraceSOrDefault()));
             ThroughputBoard board = board(engine.id());
             ThroughputTile starts10 = board.starts10m();
@@ -283,21 +297,32 @@ public class EngineHealthService {
     }
 
     /**
-     * The probe is an unfiltered count over the engine's activity-history table, so it is cached per engine:
-     * re-asked only with no answer yet, a changed engine version, or an expired TTL (unreachable and registry
-     * edits drop the answer). A probe that throws is not cached; the next sweep retries it.
+     * The activity-history probe is an unfiltered count over the engine's activity-history table, and the IDM
+     * and DMN answers are as static, so each is cached per engine: re-asked only with no answer yet, a changed
+     * engine version, or an expired TTL (unreachable and registry edits drop the answers). A probe that throws
+     * is not cached; the next sweep retries it.
      */
-    private boolean activityHistory(EngineConfig engine, String version) {
+    private boolean capability(EngineConfig engine, String version, Capability capability, BooleanSupplier probe) {
         Instant now = clock.instant();
-        HistoryAnswer cached = historyAnswers.get(engine.id());
+        Map<Capability, CapabilityAnswer> answers =
+                capabilityAnswers.computeIfAbsent(engine.id(), id -> new ConcurrentHashMap<>());
+        CapabilityAnswer cached = answers.get(capability);
         if (cached != null
                 && cached.version().equals(version)
                 && now.isBefore(cached.probedAt().plus(historyProbeTtl))) {
-            return cached.recorded();
+            return cached.present();
         }
-        boolean recorded = flowable.probeActivityHistory(engine, CallPriority.INTERACTIVE);
-        historyAnswers.put(engine.id(), new HistoryAnswer(version, recorded, now));
-        return recorded;
+        boolean present = probe.getAsBoolean();
+        answers.put(capability, new CapabilityAnswer(version, present, now));
+        return present;
+    }
+
+    private boolean activityHistory(EngineConfig engine, String version) {
+        return capability(
+                engine,
+                version,
+                Capability.ACTIVITY_HISTORY,
+                () -> flowable.probeActivityHistory(engine, CallPriority.INTERACTIVE));
     }
 
     /** Age of the oldest executable job (dueDate, falling back to createTime), floored at 0. */
@@ -305,7 +330,7 @@ public class EngineHealthService {
         if (executableCount == 0) {
             return null;
         }
-        JobRecord job = flowable.oldestExecutableJob(engine, CallPriority.INTERACTIVE);
+        JobRecord job = flowable.oldestExecutableJob(engine, CallPriority.BACKGROUND);
         if (job == null) {
             return null;
         }
@@ -322,7 +347,7 @@ public class EngineHealthService {
     /** Null when the route is missing or the call fails. Never a fabricated 0. */
     private Long historyCount(EngineConfig engine) {
         try {
-            return flowable.countJobsIfSupported(engine, CallPriority.INTERACTIVE, JobLaneKind.HISTORY);
+            return flowable.countJobsIfSupported(engine, CallPriority.BACKGROUND, JobLaneKind.HISTORY);
         } catch (RuntimeException e) {
             log.debug("History lane unavailable for {}: {}", engine.id(), e.toString());
             return null;
@@ -330,7 +355,7 @@ public class EngineHealthService {
     }
 
     private Long oldestHistoryAgeSec(EngineConfig engine) {
-        JobRecord job = flowable.oldestHistoryJob(engine, CallPriority.INTERACTIVE);
+        JobRecord job = flowable.oldestHistoryJob(engine, CallPriority.BACKGROUND);
         if (job == null) {
             return null;
         }
