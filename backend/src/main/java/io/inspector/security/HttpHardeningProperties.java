@@ -5,16 +5,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Transport / header / session posture (IDP-SECURITY.md §8, R-OPS-16). Kept in its own record
  * under {@code inspector.security.http} so the dev/basic {@link SecurityProperties} call sites
- * are untouched. Everything is config-bounded so nothing bricks: CSP ships <b>report-only</b>
- * first (a flag flips to enforce per deploy once tuned against the real bpmn-js/AG-Grid/CodeMirror
- * bundle), and HSTS is <b>opt-in, off by default</b> so the app never double-emits
+ * are untouched. Everything is config-bounded so nothing bricks: CSP <b>enforces</b> by default,
+ * also when the key is absent (a deploy sets {@code csp-report-only: true} to re-observe against
+ * its bundle), and HSTS is <b>opt-in, off by default</b> so the app never double-emits
  * {@code Strict-Transport-Security} alongside the proxy's deliberately-weak {@code stsSeconds}.
  */
 @ConfigurationProperties(prefix = "inspector.security.http")
 public record HttpHardeningProperties(
         /* Content-Security-Policy directives; a bpmn-js/AG-Grid/CodeMirror-safe default is used if blank. */
         String csp,
-        /* CSP as report-only (Content-Security-Policy-Report-Only) vs enforced. Default report-only. */
+        /* CSP as report-only (Content-Security-Policy-Report-Only) vs enforced. Default (absent): enforced. */
         Boolean cspReportOnly,
         /* Permissions-Policy header value; a deny-all-sensors default is used if blank. */
         String permissionsPolicy,
@@ -28,9 +28,8 @@ public record HttpHardeningProperties(
 
     /**
      * A CSP that renders bpmn-js + AG-Grid + CodeMirror + inline SVG. Deliberately permissive
-     * ({@code 'unsafe-inline'}/{@code 'unsafe-eval'}) for the <b>report-only-first</b> phase: the
-     * point is to observe real violations against the live bundle, then TIGHTEN and flip to enforce
-     * per deploy (the S6 tune-then-enforce follow-up). It must never touch {@code .bjs-powered-by}
+     * ({@code 'unsafe-inline'}/{@code 'unsafe-eval'}) because that bundle needs it; it is enforced
+     * by default, and tightening it is the S6 follow-up. It must never touch {@code .bjs-powered-by}
      * (R-GOV-05).
      */
     public static final String DEFAULT_CSP = "default-src 'self'; "
@@ -47,7 +46,7 @@ public record HttpHardeningProperties(
     }
 
     public boolean cspReportOnlyOrDefault() {
-        return cspReportOnly == null || cspReportOnly; // report-only unless explicitly disabled
+        return cspReportOnly != null && cspReportOnly; // enforced unless report-only is asked for
     }
 
     public String permissionsPolicyOrDefault() {
