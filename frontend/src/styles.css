@@ -5006,3 +5006,42 @@ td.job-actions {
 .ledger-expansion .curl-preview-body {
   margin: 4px 0;
 }
+
+/* ---- reflow of the content below 900 px (#957) ----
+   The shell folds its nav at the same width (shell/MainNav.css, #932). Reflow only: no phone
+   design. A grid or a table scrolls inside its own box; the page never scrolls sideways. */
+@media (max-width: 900px) {
+  /* Search: the rail sits above the results and the whole page scrolls as one column. */
+  .split {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .split > .pane {
+    overflow: visible;
+    flex: none;
+  }
+  /* The results take what the rail leaves, and never less than a few rows. */
+  .split > .pane-results {
+    flex: 1 0 420px;
+  }
+  .pane-search,
+  .pane-search.pane-collapsed,
+  .pane-details {
+    width: 100%;
+    max-width: 100%;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .ops-drawer {
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+  /* A list table wider than the viewport scrolls inside its own box (components/DataTable). */
+  .data-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
