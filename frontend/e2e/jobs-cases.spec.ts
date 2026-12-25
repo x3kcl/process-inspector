@@ -89,7 +89,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.goto('/')
 
-    await page.getByRole('link', { name: 'DLQ 4' }).click()
+    await page.getByRole('link', { name: 'dead-letter 4' }).click()
     await expect(page).toHaveURL(/\/jobs\?engine=eng1&lane=deadletter$/)
     await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible()
     await expect(page.getByRole('table', { name: 'Jobs' })).toBeVisible()

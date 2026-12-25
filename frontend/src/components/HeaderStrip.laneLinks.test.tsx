@@ -45,46 +45,48 @@ describe('HeaderStrip lane chips (#904)', () => {
   it('each lane chip links to the Jobs page for that engine and lane', async () => {
     await renderStrip([ENGINE])
 
-    expect(href('exec 1')).toBe('/jobs?engine=engine-a&lane=executable')
+    expect(href('executable 1')).toBe('/jobs?engine=engine-a&lane=executable')
     expect(href('timer 2')).toBe('/jobs?engine=engine-a&lane=timer')
-    expect(href('susp 3')).toBe('/jobs?engine=engine-a&lane=suspended')
-    expect(href('DLQ 4')).toBe('/jobs?engine=engine-a&lane=deadletter')
-    expect(href('hist 5')).toBe('/jobs?engine=engine-a&lane=history')
+    expect(href('suspended 3')).toBe('/jobs?engine=engine-a&lane=suspended')
+    expect(href('dead-letter 4')).toBe('/jobs?engine=engine-a&lane=deadletter')
+    expect(href('history 5')).toBe('/jobs?engine=engine-a&lane=history')
   })
 
   it('the linked chip keeps its class, its alarm class and its title', async () => {
     await renderStrip([ENGINE])
 
-    const dlq = screen.getByRole('link', { name: 'DLQ 4' })
+    const dlq = screen.getByRole('link', { name: 'dead-letter 4' })
     expect(dlq.className).toBe('lane lane-alarm')
     expect(dlq.getAttribute('title')).toBe('dead-letter jobs')
-    expect(screen.getByRole('link', { name: 'exec 1' }).className).toBe('lane')
+    expect(screen.getByRole('link', { name: 'executable 1' }).className).toBe('lane')
   })
 
   it('an empty dead-letter lane still links, without the alarm class', async () => {
     await renderStrip([{ ...ENGINE, jobLanes: { ...ENGINE.jobLanes, deadletter: 0 } }])
 
-    expect(href('DLQ 0')).toBe('/jobs?engine=engine-a&lane=deadletter')
-    expect(screen.getByRole('link', { name: 'DLQ 0' }).className).toBe('lane')
+    expect(href('dead-letter 0')).toBe('/jobs?engine=engine-a&lane=deadletter')
+    expect(screen.getByRole('link', { name: 'dead-letter 0' }).className).toBe('lane')
   })
 
   it('escapes the engine id in the link', async () => {
     await renderStrip([{ ...ENGINE, id: 'eu west&1' }])
 
-    expect(href('DLQ 4')).toBe('/jobs?engine=eu%20west%261&lane=deadletter')
+    expect(href('dead-letter 4')).toBe('/jobs?engine=eu%20west%261&lane=deadletter')
   })
 
-  it('"hist n/a" is not a link', async () => {
+  it('"history n/a" is not a link', async () => {
     await renderStrip([{ ...ENGINE, jobLanes: { ...ENGINE.jobLanes, history: undefined } }])
 
-    expect(screen.getByText('hist n/a').closest('a')).toBeNull()
-    expect(screen.getAllByRole('link', { name: /^(exec|timer|susp|DLQ|hist) / })).toHaveLength(4)
+    expect(screen.getByText('history n/a').closest('a')).toBeNull()
+    expect(
+      screen.getAllByRole('link', { name: /^(executable|timer|suspended|dead-letter|history) / }),
+    ).toHaveLength(4)
   })
 
   it('an engine without an id keeps plain chips', async () => {
     await renderStrip([{ ...ENGINE, id: undefined }])
 
-    expect(screen.getByText('DLQ 4').closest('a')).toBeNull()
-    expect(screen.getByText('DLQ 4').className).toBe('lane lane-alarm')
+    expect(screen.getByText('dead-letter 4').closest('a')).toBeNull()
+    expect(screen.getByText('dead-letter 4').className).toBe('lane lane-alarm')
   })
 })
