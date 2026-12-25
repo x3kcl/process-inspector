@@ -220,7 +220,7 @@ export function BulkBar({
         {plan.protectedExcluded > 0 && (
           <span
             className="status-badge"
-            title="protected instances (R-SAFE-05) are excluded from bulk automatically — they stay listed in the job report as skipped"
+            title="protected instances are excluded from bulk automatically — they stay listed in the job report as skipped"
           >
             {plan.protectedExcluded} protected instance{plan.protectedExcluded === 1 ? '' : 's'}{' '}
             excluded

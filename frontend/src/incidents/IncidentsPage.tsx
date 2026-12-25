@@ -156,8 +156,8 @@ export function IncidentsPage() {
             <span className="group-count">({formatCount(sections.archived.length)})</span>
           </summary>
           <p className="strip-note">
-            These incidents were fingerprinted under an older signature-normalizer generation
-            (R-SEM-03's ALGO_VERSION bump) — kept for history, not counted in the sections above.
+            These incidents were fingerprinted under an older generation of the error-signature
+            rules — kept for history, not counted in the sections above.
           </p>
           {sections.archived.map((incident) => (
             <IncidentCard

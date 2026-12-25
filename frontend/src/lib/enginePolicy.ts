@@ -55,7 +55,7 @@ export function enginePolicyTokens(
     tokens.push({
       token: 'READ-ONLY',
       title:
-        'Registered read-only — set by the engine owner (R-GOV-04). Every mutating verb is ' +
+        'Registered read-only — set by the engine owner. Every mutating verb is ' +
         'refused on this engine. This is engine policy, not your role.',
     })
   }

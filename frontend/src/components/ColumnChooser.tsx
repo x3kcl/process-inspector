@@ -87,8 +87,8 @@ export function ColumnChooser() {
       {open && (
         <div className="column-chooser-panel" role="region" aria-label="Choose visible columns">
           <p className="column-chooser-note">
-            Open, Engine, Status, and Protected are always shown — they're the row-open affordance
-            and the R-SAFE-05 honesty indicators, so they can't be hidden.
+            Open, Engine, Status, and Protected are always shown — they open the row and say where
+            it runs, how it stands and whether it is protected, so they can't be hidden.
           </p>
           <ul className="column-chooser-list">
             {HIDEABLE_COLUMNS.map((column) => {

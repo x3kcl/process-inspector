@@ -427,7 +427,7 @@ export function actionGate(input: GateInput): Gate {
     return {
       enabled: false,
       reason: 'Protected — L3 action required',
-      detail: `this instance is protected (R-SAFE-05) — an L3 (ADMIN) operator must act on it (you are ${input.roleHint})`,
+      detail: `this instance is protected — an L3 (ADMIN) operator must act on it (you are ${input.roleHint})`,
     }
   }
   if (input.meta.requiresEnded === true) {
