@@ -487,6 +487,8 @@ patch/minor/major. It refuses a `main` HEAD without a green `ci` run, computes t
 semver from the latest *stable* tag (prereleases never advance the baseline), pushes the
 annotated tag, and *calls* `release.yml` as a reusable workflow — required because a
 `GITHUB_TOKEN`-pushed tag never fires push triggers. Prerelease tags stay manual pushes.
+**On the release day:** read the adoption numbers (compose-file downloads, unique visitors, stars)
+and add the row to [ADOPTION.md](ADOPTION.md); GitHub keeps the visitor number for 14 days only.
 
 ## 6. The audit golden master, operationally (R-AUD-01/02/03)
 - **Fail-closed**: tier ≥1 mutations are not issued if the audit INSERT fails; the error
