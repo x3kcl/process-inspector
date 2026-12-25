@@ -1,12 +1,9 @@
 package io.inspector.action;
 
+import static io.inspector.action.ActionDeltaStatements.deltaStatement;
 import static io.inspector.action.CaseActionTargets.notOnProcess;
-import static io.inspector.action.CaseActionTargets.planAction;
 import static io.inspector.action.InstanceActionTargets.deleteLane;
-import static io.inspector.action.InstanceActionTargets.normalizedEffectiveAt;
 import static io.inspector.action.InstanceActionTargets.sameValue;
-import static io.inspector.action.TaskActionTargets.linkType;
-import static io.inspector.action.TaskActionTargets.taskWriteBody;
 
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -17,16 +14,10 @@ import io.inspector.audit.BreakGlassActor;
 import io.inspector.audit.ProtectionGuard;
 import io.inspector.audit.SecretNames;
 import io.inspector.audit.VariableValueToken;
-import io.inspector.client.CaseMigrationDocument;
-import io.inspector.client.CaseMigrationRoute;
 import io.inspector.client.CmmnApiClient;
-import io.inspector.client.ExecutionActionRequest;
 import io.inspector.client.ForwardedActor;
-import io.inspector.client.GuardedCaller.CallPriority;
 import io.inspector.client.ProcessApiClient;
 import io.inspector.client.ProcessApiClient.JobLaneKind;
-import io.inspector.client.TaskActionRequest;
-import io.inspector.client.VariableWriteRequest;
 import io.inspector.cmmn.CmmnCapabilities;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.config.InspectorProperties.EngineEnvironment;
@@ -78,6 +69,7 @@ public class CorrectiveActionService {
     private final TaskActionTargets tasks;
     private final CaseActionTargets cases;
     private final InstanceActionTargets instances;
+    private final ActionDispatcher dispatcher;
 
     public CorrectiveActionService(
             EngineRegistry registry,
@@ -99,6 +91,7 @@ public class CorrectiveActionService {
         this.tasks = new TaskActionTargets(registry, client);
         this.cases = new CaseActionTargets(client, cmmnClient, tasks);
         this.instances = new InstanceActionTargets(registry, client);
+        this.dispatcher = new ActionDispatcher(registry, client, cmmnClient);
     }
 
     /**
@@ -294,7 +287,7 @@ public class CorrectiveActionService {
             // the dispatching thread so bulk virtual-thread workers carry it too (M4-CLOSEOUT §2 / D2a).
             ForwardedActor.set(entry.forwardedIdentity());
             try {
-                dispatch(scope, engine, verb, targetId, request);
+                dispatcher.dispatch(scope, engine, verb, targetId, request);
             } catch (CallNotPermittedException | BulkheadFullException e) {
                 // Do-no-harm: the breaker/bulkhead refused BEFORE any bytes left — nothing happened.
                 audit.close(entry, AuditOutcome.failed, null, "refused: circuit open / bulkhead full", false);
@@ -541,357 +534,7 @@ public class CorrectiveActionService {
         return prefixed.length() <= 4000 ? prefixed : prefixed.substring(0, 4000);
     }
 
-    /* ------------------------------- dispatch ------------------------------- */
-
-    private void dispatch(
-            ActionScope scope, EngineConfig engine, ActionVerb verb, String targetId, ActionRequest request) {
-        // CMMN scope: the guard above narrowed the verb set to the two DLQ verbs, both on the
-        // /cmmn-management path — byte-identical bodies to the process-api ones, sibling context
-        // (move + delete live-proven 2026-07-08, HTTP 204 each).
-        if (scope == ActionScope.CMMN) {
-            switch (verb) {
-                case RETRY_JOB -> cmmnClient.moveCmmnDeadLetterJob(engine, CallPriority.INTERACTIVE, request.jobId());
-                case DELETE_DEADLETTER ->
-                    cmmnClient.deleteCmmnDeadLetterJob(engine, CallPriority.INTERACTIVE, request.jobId());
-                case ADD_PARTICIPANT ->
-                    cmmnClient.addCaseIdentityLink(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            targetId,
-                            request.link().identityId().strip(),
-                            linkType(request));
-                case PLAN_ITEM_ACTION ->
-                    cmmnClient.planItemAction(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            required(request.plan().planItemInstanceId(), "plan.planItemInstanceId"),
-                            planAction(request, "trigger", "enable", "disable"));
-                case CHANGE_PLAN_ITEM ->
-                    cmmnClient.changePlanItemState(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            targetId,
-                            required(request.plan().definitionId(), "plan.definitionId"),
-                            planAction(request, "activate", "available", "terminate"));
-                case TERMINATE_CASE -> cmmnClient.terminateCase(engine, CallPriority.INTERACTIVE, targetId);
-                case DELETE_CASE -> cmmnClient.deleteCase(engine, CallPriority.INTERACTIVE, targetId);
-                case MIGRATE_CASE -> {
-                    var health = registry.healthOf(engine.id());
-                    cmmnClient.migrateCase(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            health == null ? null : health.version(),
-                            CaseMigrationRoute.SINGLE,
-                            targetId,
-                            new CaseMigrationDocument(required(request.toCaseDefinitionId(), "toCaseDefinitionId")));
-                }
-                case EDIT_CASE_VARIABLE ->
-                    cmmnClient.putCaseVariable(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            targetId,
-                            request.variable().name(),
-                            request.variable().type(),
-                            request.variable().value());
-                case REMOVE_PARTICIPANT ->
-                    cmmnClient.deleteCaseIdentityLink(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            targetId,
-                            request.link().identityId().strip(),
-                            linkType(request));
-                default ->
-                    throw new IllegalStateException("CMMN verb not dispatchable: " + verb); // unreachable: guarded
-            }
-            return;
-        }
-        switch (verb) {
-            case RETRY_JOB -> client.moveDeadLetterJob(engine, CallPriority.INTERACTIVE, request.jobId());
-            case TRIGGER_TIMER -> client.moveTimerJob(engine, CallPriority.INTERACTIVE, request.jobId());
-            case RESCHEDULE_TIMER ->
-                client.rescheduleTimer(engine, CallPriority.INTERACTIVE, request.jobId(), request.dueDate());
-            case MOVE_TO_HISTORY_JOB ->
-                client.moveDeadLetterToHistoryJob(engine, CallPriority.INTERACTIVE, request.jobId());
-            case DELETE_DEADLETTER -> client.deleteDeadLetterJob(engine, CallPriority.INTERACTIVE, request.jobId());
-            case DELETE_JOB -> client.deleteJob(engine, CallPriority.INTERACTIVE, deleteLane(request), request.jobId());
-            case SUSPEND -> client.suspendOrActivateInstance(engine, CallPriority.INTERACTIVE, targetId, "suspend");
-            case ACTIVATE -> client.suspendOrActivateInstance(engine, CallPriority.INTERACTIVE, targetId, "activate");
-            case TERMINATE_DELETE ->
-                client.deleteProcessInstance(engine, CallPriority.INTERACTIVE, targetId, engineDeleteReason(request));
-            case ADD_PARTICIPANT ->
-                client.addInstanceIdentityLink(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        targetId,
-                        request.link().identityId().strip(),
-                        linkType(request));
-            case REMOVE_PARTICIPANT ->
-                client.deleteInstanceIdentityLink(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        targetId,
-                        request.link().identityId().strip(),
-                        linkType(request));
-            case DELETE_HISTORY ->
-                client.deleteHistoricProcessInstance(
-                        engine, CallPriority.HOUSEKEEPING, targetId, engineDeleteReason(request));
-            case DELETE_CASE_HISTORY -> cmmnClient.deleteHistoricCase(engine, CallPriority.HOUSEKEEPING, targetId);
-            case PLAN_ITEM_ACTION, CHANGE_PLAN_ITEM, TERMINATE_CASE, DELETE_CASE, MIGRATE_CASE, EDIT_CASE_VARIABLE ->
-                throw notOnProcess(verb);
-            case EDIT_VARIABLE -> {
-                ActionRequest.VariableEdit edit = request.variable();
-                String executionId = blankToNull(edit.executionId());
-                if (executionId != null) {
-                    // Step-local: write ON the execution node. scope=local keeps the engine from
-                    // promoting it to process scope (SPEC §4a; flowable-rest §2).
-                    client.putExecutionVariable(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            executionId,
-                            edit.name(),
-                            VariableWriteRequest.local(edit.name(), edit.type(), edit.value()));
-                } else {
-                    client.putInstanceVariable(
-                            engine,
-                            CallPriority.INTERACTIVE,
-                            targetId,
-                            edit.name(),
-                            VariableWriteRequest.of(edit.name(), edit.type(), edit.value()));
-                }
-            }
-            case COMPLETE_TASK ->
-                client.completeTask(engine, CallPriority.INTERACTIVE, request.taskId(), typedVariables(request));
-            case REASSIGN_TASK ->
-                client.setTaskAssignee(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        request.taskId(),
-                        request.assignee().strip());
-            case UNASSIGN_TASK -> client.setTaskAssignee(engine, CallPriority.INTERACTIVE, request.taskId(), null);
-            case CLAIM_TASK ->
-                client.taskAction(
-                        engine, CallPriority.INTERACTIVE, request.taskId(), "claim", blankToNull(request.assignee()));
-            case DELEGATE_TASK ->
-                client.taskAction(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        request.taskId(),
-                        "delegate",
-                        required(request.assignee(), "assignee").strip());
-            case RESOLVE_TASK -> client.taskAction(engine, CallPriority.INTERACTIVE, request.taskId(), "resolve", null);
-            case UPDATE_TASK ->
-                client.putTask(engine, CallPriority.INTERACTIVE, request.taskId(), taskWriteBody(request.task()));
-            case ADD_IDENTITY_LINK -> {
-                ActionRequest.IdentityLink link = request.link();
-                client.addIdentityLink(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        request.taskId(),
-                        link.family(),
-                        link.identityId().strip(),
-                        blankToNull(link.type()) == null
-                                ? "candidate"
-                                : link.type().strip());
-            }
-            case REMOVE_IDENTITY_LINK -> {
-                ActionRequest.IdentityLink link = request.link();
-                client.deleteIdentityLink(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        request.taskId(),
-                        link.family(),
-                        link.identityId().strip(),
-                        blankToNull(link.type()) == null
-                                ? "candidate"
-                                : link.type().strip());
-            }
-            case DELETE_TASK -> client.deleteTask(engine, CallPriority.INTERACTIVE, request.taskId());
-            case UNSTICK_EVENT ->
-                client.executionAction(
-                        engine, CallPriority.INTERACTIVE, request.executionId(), eventBody(request.event()));
-            case SUSPEND_DEFINITION ->
-                client.suspendOrActivateDefinition(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        targetId,
-                        "suspend",
-                        Boolean.TRUE.equals(request.includeProcessInstances()),
-                        normalizedEffectiveAt(request.effectiveAt()));
-            case ACTIVATE_DEFINITION ->
-                client.suspendOrActivateDefinition(
-                        engine,
-                        CallPriority.INTERACTIVE,
-                        targetId,
-                        "activate",
-                        Boolean.TRUE.equals(request.includeProcessInstances()),
-                        normalizedEffectiveAt(request.effectiveAt()));
-        }
-    }
-
-    private static ExecutionActionRequest eventBody(ActionRequest.EventTrigger event) {
-        return switch (event.type()) {
-            case ActionRequest.EventTrigger.MESSAGE -> ExecutionActionRequest.message(event.name());
-            case ActionRequest.EventTrigger.SIGNAL -> ExecutionActionRequest.signal(event.name());
-            case ActionRequest.EventTrigger.TRIGGER -> ExecutionActionRequest.trigger();
-            default ->
-                throw new GuardRefusedException(
-                        HttpStatus.BAD_REQUEST,
-                        "invalid-event-type",
-                        "event.type must be message, signal or trigger — got '" + event.type() + "'.");
-        };
-    }
-
-    private static List<TaskActionRequest.Variable> typedVariables(ActionRequest request) {
-        if (request.variables() == null) {
-            return List.of();
-        }
-        return request.variables().stream()
-                .map(variable -> new TaskActionRequest.Variable(variable.name(), variable.type(), variable.value()))
-                .toList();
-    }
-
     /* ------------------------------- helpers ------------------------------- */
-
-    /** The explicit delta statement for the outcome toast (SPEC §6 tier 0 — never a bare "success"). */
-    private static String deltaStatement(
-            ActionVerb verb, String targetId, ActionRequest request, ActionTarget target, String newJobId) {
-        return switch (verb) {
-            case RETRY_JOB ->
-                "Job " + request.jobId() + " moved back to the executable queue; engine-default retries restored."
-                        + " The queue move is reversible; the side effects of the executed job are not.";
-            case TRIGGER_TIMER -> "Timer job " + request.jobId() + " fired now and took its normal path.";
-            case RESCHEDULE_TIMER ->
-                newJobId != null
-                        ? "Timer job " + newJobId + " (replacing " + request.jobId() + ") now waits until "
-                                + request.dueDate() + " (was "
-                                + target.auditPayload().get("dueDate")
-                                + "). Reschedule job " + newJobId + " again to undo."
-                        : "Timer job " + request.jobId() + " was rescheduled to " + request.dueDate() + " (was "
-                                + target.auditPayload().get("dueDate")
-                                + "). The engine replaced it, so the job id changed:"
-                                + " find the timer on the instance again to undo.";
-            case MOVE_TO_HISTORY_JOB -> "Dead-letter job " + request.jobId() + " moved back onto the history queue.";
-            case DELETE_JOB ->
-                "Job " + request.jobId() + " deleted from the " + request.jobLane()
-                        + " lane. The execution may be orphaned.";
-            // #117: never assert a job lane move here — suspend/activate touches executable
-            // jobs only, a dead-letter job stays dead-lettered, and this path never reads
-            // job lanes. State only what the call itself guarantees.
-            case SUSPEND -> "Instance " + targetId + " suspended — reversible; Activate resumes it.";
-            case ACTIVATE -> "Instance " + targetId + " activated — reversible; Suspend undoes it.";
-            case EDIT_VARIABLE -> {
-                ActionRequest.VariableEdit edit = request.variable();
-                boolean secret = AuditService.isSecretName(edit.name());
-                String scope = blankToNull(edit.executionId()) != null
-                        ? "step-local variable (execution " + edit.executionId() + ")"
-                        : "variable";
-                yield capitalize(scope) + " '" + edit.name() + "' changed from "
-                        + (secret ? AuditService.REDACTED : target.currentVariableValue()) + " to "
-                        + (secret ? AuditService.REDACTED : edit.value()) + ".";
-            }
-            case COMPLETE_TASK ->
-                "Task " + request.taskId() + " completed on the user's behalf with "
-                        + (request.variables() == null ? 0 : request.variables().size())
-                        + " variable override(s). A forced task never writes its own outputs.";
-            case REASSIGN_TASK ->
-                "Task " + request.taskId() + " reassigned to '"
-                        + request.assignee().strip() + "' (was " + assigneeWas(target)
-                        + "). The task stays where it is in the flow.";
-            case UNASSIGN_TASK ->
-                "Task " + request.taskId() + " returned to its team — assignee cleared (was " + assigneeWas(target)
-                        + "); it now falls back to its candidate groups.";
-            case CLAIM_TASK ->
-                blankToNull(request.assignee()) == null
-                        ? "Task " + request.taskId() + " unclaimed."
-                        : "Task " + request.taskId() + " claimed by '"
-                                + request.assignee().strip() + "'.";
-            case DELEGATE_TASK ->
-                "Task " + request.taskId() + " delegated to '"
-                        + request.assignee().strip() + "'. Resolve hands it back.";
-            case RESOLVE_TASK -> "Task " + request.taskId() + " resolved — delegation cleared.";
-            case UPDATE_TASK -> "Task " + request.taskId() + " updated: " + changePhrase(target) + ".";
-            case ADD_IDENTITY_LINK -> linkPhrase(request, "added on");
-            case REMOVE_IDENTITY_LINK -> linkPhrase(request, "removed from");
-            case DELETE_TASK -> "Task " + request.taskId() + " deleted — irreversible.";
-            case ADD_PARTICIPANT ->
-                "Participant '" + request.link().identityId().strip() + "' (" + linkType(request) + ") added.";
-            case REMOVE_PARTICIPANT ->
-                "Participant '" + request.link().identityId().strip() + "' (" + linkType(request) + ") removed.";
-            case DELETE_HISTORY ->
-                "Historic instance " + targetId + " deleted. Engine deleteReason is " + engineDeleteReason(request)
-                        + ". Irreversible.";
-            case DELETE_CASE_HISTORY ->
-                "Historic case " + targetId + " deleted. The CMMN route takes no delete reason. Irreversible.";
-            case PLAN_ITEM_ACTION ->
-                "Plan item " + request.plan().planItemInstanceId() + " "
-                        + request.plan().action() + ".";
-            case CHANGE_PLAN_ITEM ->
-                "Plan item definition " + request.plan().definitionId() + " set to "
-                        + request.plan().action() + ". This is not an engine dry-run; the call already ran.";
-            case TERMINATE_CASE ->
-                "Case " + targetId + " terminated. The engine route stores no delete reason. Irreversible.";
-            case DELETE_CASE ->
-                "Case " + targetId
-                        + " deleted, including its history. The engine route stores no delete reason. Irreversible.";
-            case MIGRATE_CASE ->
-                "Case " + targetId + " migrated to case definition " + request.toCaseDefinitionId() + ". Irreversible.";
-            case EDIT_CASE_VARIABLE ->
-                "Case variable '" + request.variable().name() + "' updated. The old value is in the audit row.";
-            case UNSTICK_EVENT ->
-                capitalize(request.event().type()) + " delivered to execution " + request.executionId()
-                        + " — the wait is over.";
-            case TERMINATE_DELETE -> "Instance " + targetId + " terminated and deleted — irreversible.";
-            case DELETE_DEADLETTER ->
-                "cmmn".equals(target.auditPayload().get("scope"))
-                        ? "Dead-letter job " + request.jobId() + " deleted. The plan item is orphaned — the case"
-                                + " cannot continue past this step on its own. Rescue is change-plan-item."
-                        : "Dead-letter job " + request.jobId() + " deleted. The execution is orphaned — the only"
-                                + " rescue afterwards is change-state.";
-            case SUSPEND_DEFINITION ->
-                "Definition " + targetId + " suspended — new instances are blocked"
-                        + (Boolean.TRUE.equals(request.includeProcessInstances())
-                                ? ", running instances suspended too."
-                                : "; running instances continue.")
-                        + schedulePhrase(request);
-            case ACTIVATE_DEFINITION -> "Definition " + targetId + " activated again." + schedulePhrase(request);
-        };
-    }
-
-    private static String linkPhrase(ActionRequest request, String verb) {
-        ActionRequest.IdentityLink link = request.link();
-        String type =
-                blankToNull(link.type()) == null ? "candidate" : link.type().strip();
-        return "Identity link " + type + " " + link.family() + " '"
-                + link.identityId().strip() + "' " + verb + " task " + request.taskId() + ".";
-    }
-
-    private static String changePhrase(ActionTarget target) {
-        Object raw = target.auditPayload().get("changes");
-        if (!(raw instanceof Map<?, ?> changes) || changes.isEmpty()) {
-            return "no fields";
-        }
-        StringBuilder phrase = new StringBuilder();
-        for (Map.Entry<?, ?> entry : changes.entrySet()) {
-            if (phrase.length() > 0) {
-                phrase.append(", ");
-            }
-            Object pair = entry.getValue();
-            Object oldValue = pair instanceof Map<?, ?> map ? map.get("old") : null;
-            Object newValue = pair instanceof Map<?, ?> map ? map.get("new") : null;
-            phrase.append(entry.getKey())
-                    .append(' ')
-                    .append(oldValue)
-                    .append(" → ")
-                    .append(newValue);
-        }
-        return phrase.toString();
-    }
-
-    /** Old-assignee phrasing for the outcome toast — the server-fresh value captured at restatement. */
-    private static String assigneeWas(ActionTarget target) {
-        Object old = target.auditPayload().get("oldAssignee");
-        return old != null ? "'" + old + "'" : "unassigned";
-    }
 
     /** Not dispatched for sure: the connection itself failed — safe to call it `failed`. */
     private static boolean notDispatched(ResourceAccessException e) {
@@ -917,15 +560,6 @@ public class CorrectiveActionService {
 
     static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
-    }
-
-    private static String schedulePhrase(ActionRequest request) {
-        String at = blankToNull(request.effectiveAt());
-        return at == null ? "" : " Scheduled for " + at + ".";
-    }
-
-    private static String capitalize(String value) {
-        return value.isEmpty() ? value : Character.toUpperCase(value.charAt(0)) + value.substring(1);
     }
 
     /** Audit copy of task-completion overrides: values of secret-named variables redacted. */
