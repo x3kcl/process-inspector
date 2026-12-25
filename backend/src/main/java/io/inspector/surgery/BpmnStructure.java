@@ -104,6 +104,20 @@ public final class BpmnStructure {
         return nodes.values();
     }
 
+    /**
+     * The two loop settings instance migration compares (#970): engines 6.8 to 8.0 react to a
+     * change of either, and to nothing else in {@code loopCharacteristics} that was measured.
+     *
+     * @param loopCardinality the cardinality expression as written, or {@code null} for a
+     *     collection-driven loop
+     */
+    public record LoopCharacteristics(boolean sequential, String loopCardinality) {}
+
+    /** Stub: the RED commit of #970. */
+    public Optional<LoopCharacteristics> loopCharacteristicsOf(String activityId) {
+        return Optional.empty();
+    }
+
     /** The multi-instance root whose body contains {@code activityId} (the root maps to itself). */
     public Optional<String> multiInstanceScopeOf(String activityId) {
         return Optional.ofNullable(miScopeOf.get(activityId));

@@ -87,7 +87,9 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
         /** An active boundary event is gone from the target; its protection disappears silently. */
         BOUNDARY_SUBSCRIPTION_REMOVED,
         /** Boundary events are re-subscribed at migrate; a timer's clock MAY restart. */
-        BOUNDARY_CLOCK_RESET
+        BOUNDARY_CLOCK_RESET,
+        /** A mapped activity's multi-instance setup differs between the versions (#970). */
+        MULTI_INSTANCE_CHANGED
     }
 
     /** Internal severity predicates — {@code severity} is the wire contract, not these. */

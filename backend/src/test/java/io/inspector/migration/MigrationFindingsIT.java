@@ -813,4 +813,63 @@ class MigrationFindingsIT {
                 .retrieve()
                 .toEntity(String.class);
     }
+
+    /* ============== §14.13 — a changed multi-instance setup is a WARNING (#970) ============== */
+
+    /**
+     * Probe G: a parallel multi-instance user task (cardinality 3) whose target version makes it
+     * sequential. The estimate must warn and stay executable on both engines.
+     *
+     * <p>The engine's verdict is pinned on 7.1 only, where it is stable: a foreign-key error
+     * (upstream flowable-engine #4360), atomic: same definition, same three tasks. Flowable 6.8.0
+     * answers the same document differently from one attempt to the next (measured 7 of 11 times
+     * accepted with three open tasks becoming one, 4 of 11 times the same atomic foreign-key
+     * error), so there the case pins only what holds either way: one of these two outcomes, never
+     * a third, and an instance that can still be worked.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("calibratedEngines")
+    void aChangedMultiInstanceSetupWarns_andTheInstanceStaysWorkableWhateverTheEngineAnswers(String engineId)
+            throws Exception {
+        Probes p = legs.get(engineId);
+        String from = deploy(p.engine(), "taxProbeG", probe("tax-probe-g-v1.bpmn20.xml"));
+        String to = deploy(p.engine(), "taxProbeG", probe("tax-probe-g-v2.bpmn20.xml"));
+        String instanceId = startOn(p, from);
+        try {
+            assertThat(activeExecutionActivityIds(p, instanceId)).containsExactly("work");
+
+            JsonNode preview = previewOk(engineId, instanceId, to);
+
+            JsonNode work = activityEntry(preview, "work");
+            assertThat(findingCodes(work)).containsExactly("MULTI_INSTANCE_CHANGED");
+            assertThat(work.path("findings").get(0).path("severity").asText()).isEqualTo("WARNING");
+            assertThat(work.path("status").asText()).isEqualTo("AUTO_MAPPED");
+            assertThat(work.path("blocker").asBoolean(true)).isFalse();
+            assertThat(preview.path("executable").asBoolean(false)).isTrue();
+
+            ResponseEntity<String> response =
+                    execute(engineId, instanceId, boundBody(preview, to, "probe the multi-instance change"));
+
+            boolean accepted = response.getStatusCode() == HttpStatus.OK;
+            if ("engine-7".equals(engineId)) {
+                assertThat(accepted).as("7.1 rejects a changed sequential flag").isFalse();
+            }
+            if (accepted) {
+                assertThat(currentDefinitionId(p, instanceId)).isEqualTo(to);
+            } else {
+                assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+                assertThat(code(response)).isEqualTo("engine-rejected");
+                assertThat(mapper.readTree(response.getBody())
+                                .path("engineBody")
+                                .asText())
+                        .contains("ACT_FK_EXE_PARENT");
+                // Atomic: nothing moved.
+                assertThat(currentDefinitionId(p, instanceId)).isEqualTo(from);
+            }
+            assertThat(activeExecutionActivityIds(p, instanceId)).containsExactly("work");
+            completeFirstTask(p, instanceId);
+        } finally {
+            EngineSeed.deleteInstanceQuietly(p.engine(), instanceId);
+        }
+    }
 }

@@ -48,6 +48,14 @@ public final class MigrationDiff {
         default Optional<String> multiInstanceScopeOf(String activityId) {
             return Optional.empty();
         }
+
+        /**
+         * The loop characteristics of {@code activityId} when it is itself a multi-instance
+         * activity; empty otherwise. From the already-parsed {@code /model} JSON (P14-A).
+         */
+        default Optional<BpmnStructure.LoopCharacteristics> loopCharacteristicsOf(String activityId) {
+            return Optional.empty();
+        }
     }
 
     private MigrationDiff() {}
