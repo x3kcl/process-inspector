@@ -433,3 +433,17 @@ Closes #335, closes #310.
 **Trigger:** Boot 3.5 OSS support ends 2026-06-30. The #439 spike (docs/BOOT4-MIGRATION.md) picked **4.1.1** (OSS through 2027-07-31) over 4.0.8 (OSS through 2026-12-31). Java stays 21; Java 25 is #441.
 
 **Pin:** Java 21 / Spring Boot 4.1.x / springdoc 3.1.x. JSON stays on Jackson 2 (`spring-boot-jackson2`, `spring.http.converters.preferred-json-mapper=jackson2`) until Boot 4.3 removes that module. SPECIFICATION §10 and CLAUDE.md carry the same sentence. The ARCHITECTURE §6 error-shape note is unchanged: it describes Flowable 7's Boot 3 error JSON, not this BFF.
+
+---
+
+# Addendum 2026-10-21 — Competitive review: Flowable Control deprecation → Flowable Hub 2026.1
+
+**Trigger:** Flowable 2026.1 deprecates Flowable Control (removed from 2026.2, limited
+maintenance until 2027-12-31) and ships Flowable Hub as the successor. **Method:** vendor
+release notes + Hub/Control user guides, parity matrix against SPECIFICATION/PRODUCT-GUIDE,
+and a live REST-feasibility measurement on the 6.8.0 and 7.1.0 engines' own Swagger
+documents. **Outcome:** the Inspector leads on the incident loop and trails on lifecycle
+administration; ten catch-up epics + one decision were filed under tracking issue #481.
+One existing claim was refuted: timer reschedule IS available over REST on 7.x
+(`TimerJobActionRequest {action: reschedule, dueDate}`), not on 6.x — SPEC §11 to be corrected
+with #512. Full text: [reviews/COMPETITIVE-FLOWABLE-HUB-2026-10.md](reviews/COMPETITIVE-FLOWABLE-HUB-2026-10.md).
