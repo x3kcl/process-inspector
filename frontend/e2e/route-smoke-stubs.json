@@ -1,0 +1,61 @@
+{
+  "/api/engines": [
+    {
+      "id": "eng1",
+      "name": "Engine eng1",
+      "environment": "dev",
+      "mode": "FULL",
+      "reachable": true,
+      "engineVersion": "7.1.0",
+      "capabilities": {
+        "changeState": true,
+        "migration": true,
+        "externalWorkerJobs": true,
+        "scopeType": true,
+        "activityHistory": true
+      }
+    }
+  ],
+  "/api/instances/eng1/inst-1": {
+    "compositeId": "eng1:inst-1",
+    "engineId": "eng1",
+    "processInstanceId": "inst-1",
+    "definitionKey": "orderFlow",
+    "definitionVersion": 3,
+    "processDefinitionId": "orderFlow:3:abc",
+    "startTime": "2026-07-07T07:00:00Z",
+    "status": "RUNNING",
+    "flags": {
+      "ended": false,
+      "suspended": false,
+      "hasDeadLetterJobs": false,
+      "hasFailingJobs": false
+    }
+  },
+  "/api/instances/eng1/inst-1/variables": { "executionScopes": [], "processVariables": [] },
+  "/api/instances/eng1/inst-1/diagram": {
+    "xml": "<definitions/>",
+    "activeActivityIds": [],
+    "deadLetterActivityIds": []
+  },
+  "/api/cases/eng1/case-1": {
+    "engineId": "eng1",
+    "caseInstanceId": "case-1",
+    "businessKey": "order-42",
+    "state": "ACTIVE",
+    "caseDefinitionId": "claimCase:2:def",
+    "caseDefinitionKey": "claimCase",
+    "caseDefinitionName": "Claim case",
+    "caseDefinitionVersion": 2,
+    "startTime": "2026-07-08T08:00:00.000+00:00",
+    "present": true,
+    "ended": false
+  },
+  "/api/cases/eng1/case-1/diagram": {
+    "xml": "<cmmn:definitions />",
+    "graphicalNotationDefined": false,
+    "activePlanItemElementIds": [],
+    "failedPlanItemElementIds": []
+  },
+  "/api/cases/eng1/case-1/plan-items": { "available": true, "truncated": false, "planItems": [] }
+}
