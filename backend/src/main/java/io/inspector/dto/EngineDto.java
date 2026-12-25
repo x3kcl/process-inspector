@@ -37,8 +37,8 @@ public record EngineDto(
         Long startedCurrent,
         Long startedReference,
         io.inspector.snapshot.ThroughputBoard throughput,
-        Long probeDurationMs,
-        Long lastSuccessEpochMs) {
+        Long probeDurationMs, // ms the last probe took; null if never probed
+        Long lastSuccessEpochMs) { // epoch ms of the last fully successful probe; survives unreachable cycles
 
     /** Pre-#484 call sites. The history and advice legs stay null. */
     public EngineDto(
@@ -109,7 +109,7 @@ public record EngineDto(
                 health.startedCurrent(),
                 health.startedReference(),
                 health.throughput(),
-                null,
-                null);
+                health.probeDurationMs(),
+                health.lastSuccessEpochMs());
     }
 }

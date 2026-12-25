@@ -23,8 +23,8 @@ public record EngineHealth(
         Long startedCurrent, // instances started in the current snapshot window; null = no history yet
         Long startedReference,
         io.inspector.snapshot.ThroughputBoard throughput,
-        Long probeDurationMs,
-        Long lastSuccessEpochMs) {
+        Long probeDurationMs, // wall time of the last probe, without the wait for a fan-out slot
+        Long lastSuccessEpochMs) { // last probe that was reachable without an error; null before the first
     /** The four job queues plus history jobs when the engine exposes that route. Null history = not available. */
     public record JobLanes(long executable, long timer, long suspended, long deadletter, Long history) {
         public JobLanes(long executable, long timer, long suspended, long deadletter) {
@@ -92,6 +92,27 @@ public record EngineHealth(
                 null,
                 null,
                 null);
+    }
+
+    /** The same result stamped with how long the probe took and when the engine last answered a whole probe. */
+    public EngineHealth withProbe(Long durationMs, Long lastSuccess) {
+        return new EngineHealth(
+                reachable,
+                version,
+                error,
+                checkedAtEpochMs,
+                capabilities,
+                jobLanes,
+                oldestExecutableJobAgeSec,
+                overdueTimers,
+                oldestHistoryJobAgeSec,
+                adviceLevel,
+                advice,
+                startedCurrent,
+                startedReference,
+                throughput,
+                durationMs,
+                lastSuccess);
     }
 
     public static EngineHealth unknown() {

@@ -75,6 +75,9 @@ public class EngineHealthService {
 
     private final Duration historyProbeTtl;
 
+    /** Epoch ms of the last probe per engine that was reachable without an error. In memory: lost on restart. */
+    private final Map<String, Long> lastSuccess = new ConcurrentHashMap<>();
+
     private enum Capability {
         ACTIVITY_HISTORY,
         IDM,
@@ -160,7 +163,7 @@ public class EngineHealthService {
             futures.put(engine.id(), probePool.submit(() -> {
                 probeSlots.acquire();
                 try {
-                    return probeOne(engine);
+                    return probeTimed(engine); // inside the slot: the wait for it is not probe time
                 } finally {
                     probeSlots.release();
                 }
@@ -171,7 +174,7 @@ public class EngineHealthService {
                 registry.updateHealth(engineId, future.get());
             } catch (Exception ex) {
                 log.warn("Health probe for {} died unexpectedly: {}", engineId, ex.toString());
-                registry.updateHealth(engineId, EngineHealth.unreachable(rootMessage(ex), clock.millis()));
+                registry.updateHealth(engineId, died(engineId, ex));
             }
         });
     }
@@ -189,20 +192,30 @@ public class EngineHealthService {
                 .orElse(null);
         if (engine == null) {
             capabilityAnswers.remove(engineId);
+            lastSuccess.remove(engineId);
             return; // not an enabled engine (disabled/removed) — nothing to probe
         }
         capabilityAnswers.remove(engineId); // the endpoint may have changed: do not reuse the old answer
         try {
-            registry.updateHealth(engineId, probeOne(engine));
+            registry.updateHealth(engineId, probeTimed(engine));
         } catch (Exception ex) {
             log.warn("Re-probe after registry change for {} failed: {}", engineId, ex.toString());
-            registry.updateHealth(engineId, EngineHealth.unreachable(rootMessage(ex), clock.millis()));
+            registry.updateHealth(engineId, died(engineId, ex));
         }
     }
 
     /** One probe with its duration and the engine's last success (#878). */
     EngineHealth probeTimed(EngineConfig engine) {
-        return probeOne(engine);
+        long startedAt = clock.millis();
+        EngineHealth health = probeOne(engine);
+        if (health.reachable() && health.error() == null) {
+            lastSuccess.put(engine.id(), health.checkedAtEpochMs());
+        }
+        return health.withProbe(clock.millis() - startedAt, lastSuccess.get(engine.id()));
+    }
+
+    private EngineHealth died(String engineId, Exception ex) {
+        return EngineHealth.unreachable(rootMessage(ex), clock.millis()).withProbe(null, lastSuccess.get(engineId));
     }
 
     /** Package-private so tests can drive one deterministic probe without the schedule. */
