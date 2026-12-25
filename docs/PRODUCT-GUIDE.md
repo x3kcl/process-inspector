@@ -463,7 +463,9 @@ time of the oldest such job, not the moment it failed. Both come from the landin
 triage data. The most-failing key is listed first. Latest-only is on by default, so failures
 on older versions are counted only after you turn it off. A count shown with `≥` is a floor
 (an engine's failure scan hit its cap, or one engine gave no answer);
-`unknown` means the engine gave no answer, not zero. Key, name, latest-only and sort are in
+`unknown` means the engine gave no answer, not zero. **Kind** narrows the list to BPMN or
+CMMN (`?kind=CMMN` is what the Cases page links to); it filters the rows already loaded.
+Key, name, kind, latest-only and sort are in
 the address, so a reload or a shared link shows the same list. Open an engine link for the
 diagram, the XML, what the version is waiting for
 (subscriptions), and how many jobs sit on each lane; the open tab is in the address too. **Compare** diffs two versions on the

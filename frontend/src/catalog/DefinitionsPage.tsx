@@ -2,6 +2,7 @@
 // response says so. On the list kit (P-31-defs, #910): key, name, latest-only and sort live
 // in the URL (useUrlFilters), typing reaches the request after 400 ms or at once on Enter,
 // and the engines' rows of one definition key and kind are shown as ONE table row.
+// Kind (#924) is a URL filter too (?kind=BPMN|CMMN), applied to the rows in the browser.
 // Failed and Oldest failure (P-34b, #913) come from the Stage-0 triage the landing page
 // already caches: one request per page, joined on engine + key + version of the rows shown.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -208,6 +209,8 @@ export function DefinitionsPage() {
     key: '',
     name: '',
     versions: '',
+    // Filters the rows in the browser: GET /api/definitions has no kind parameter (#924).
+    kind: '',
     // Most-failing key first. A value equal to the default is left out of the URL.
     sort: 'failed:desc',
   })
@@ -226,6 +229,8 @@ export function DefinitionsPage() {
   const [key, setKey] = useFilterDraft(filters.key, writeKey)
   const [name, setName] = useFilterDraft(filters.name, writeName)
   const latestOnly = filters.versions !== 'all'
+  // An unknown kind in the URL means All.
+  const kind = filters.kind === 'BPMN' || filters.kind === 'CMMN' ? filters.kind : ''
   const query = useQuery({
     queryKey: ['definitions', filters.key, filters.name, latestOnly],
     queryFn: async (): Promise<Catalog> => {
@@ -293,6 +298,19 @@ export function DefinitionsPage() {
           />{' '}
           Latest version only
         </label>
+        <label>
+          Kind{' '}
+          <select
+            value={kind}
+            onChange={(event) => {
+              setFilters({ kind: event.target.value })
+            }}
+          >
+            <option value="">All</option>
+            <option value="BPMN">BPMN</option>
+            <option value="CMMN">CMMN</option>
+          </select>
+        </label>
         {/* Enter in a form with two text fields submits only through a submit button. */}
         <button type="submit">Apply</button>
       </form>
@@ -310,9 +328,16 @@ export function DefinitionsPage() {
             caption="Definitions"
             className="versions-table"
             columns={COLUMNS}
-            rows={groupRows(data.definitions ?? [], triage.data)}
+            rows={groupRows(
+              (data.definitions ?? []).filter((row) => kind === '' || row.kind === kind),
+              triage.data,
+            )}
             rowKey={(group) => group.id}
-            empty="No definitions match."
+            empty={
+              kind === 'CMMN'
+                ? 'No case definitions on the engines you can read.'
+                : 'No definitions match.'
+            }
             sort={parseSort(filters.sort)}
             onSortChange={(sort) => {
               setFilters({ sort: formatSort(sort) })

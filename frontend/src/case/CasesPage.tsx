@@ -10,6 +10,7 @@ import { useEngines } from '../api/useEngines'
 import { DataTable, formatSort, parseSort, type Column } from '../components/DataTable'
 import { QueryState } from '../components/QueryState'
 import { useUrlFilters } from '../lib/useUrlFilters'
+import './CasesPage.css'
 
 type Catalog = components['schemas']['DefinitionCatalogResponse']
 type Row = components['schemas']['CatalogDefinition']
@@ -82,6 +83,12 @@ export function CasesPage() {
       <p className="muted">
         This page lists case definitions, not case instances. To open one case, paste its id into
         the ID box in the header.
+      </p>
+      <p className="muted">
+        <Link className="cases-definitions-link" to="/definitions?kind=CMMN">
+          Case definitions on the Definitions page
+        </Link>
+        : one row per key, with a link per engine.
       </p>
       {engines.data !== undefined && withCmmn.length === 0 ? (
         <p>None of the engines you can read offers CMMN cases.</p>
