@@ -269,6 +269,13 @@ page, sub-routes included, carries `aria-current="page"`. An entry the user may 
 visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTRY_ADMIN",
 "needs ACCESS_ADMIN"); it is not a link and not a tab stop. An admin-only user sees only the
 Admin entries they hold a grant for.
+Below 900 px the groups fold behind a Menu button (`aria-expanded`, closes on Escape and on
+navigation); reflow only, no phone layout (#932). A Help button in the topbar opens the shortcut
+list (also the `?` key), which links the eight tutorials in `docs/tutorials` (#933). The role
+label in the identity strip opens a "Your access" panel under the topbar (highest role, role per
+engine, the two fleet grants, one line per ladder role) from `GET /api/me`; the landing page
+starts with a one-line product description (#934). The shell sets `document.title` to
+"<page> — Process Inspector" from the URL on every route change (#935).
 
 **Unknown URL and render errors (#856):** a URL no route matches shows "Page not found"
 inside the shell (topbar and omnibox stay) with the path and links to triage and search. A
@@ -785,7 +792,7 @@ Detail routes render a breadcrumb from the URL plus the loaded payload (`nav` la
 Breadcrumb, current page `aria-current="page"`). The current segment is not a link, so
 `?tab=` stays. Engine links use the search codec's `engines` param. Definition and version
 link to `/definitions/{engineId}/{key}/versions` and a version-scoped search. Case detail
-is engine › case. Admin engines is Admin › Engines. There is no per-engine admin route.
+is Cases › engine › case (Cases links to `/cases`). Admin engines is Admin › Engines. There is no per-engine admin route.
 
 ### 4b. Registry administration — runtime engine lifecycle *(v2)*
 
@@ -1184,7 +1191,10 @@ dead-lettering). The picker lists the recent completed siblings from the same sc
 desc, capped at the scan size) to choose from without pasting anything; the manual id input
 remains the escape hatch for anything outside that list — an older run, a cross-definition
 compare, or when the sibling query itself failed. A brand-new definition version with no
-completed run yet lists nothing and drops straight to the manual input. Rendered as three synchronized diffs, **all from historic queries** (read-only,
+completed run yet lists nothing and drops straight to the manual input. When the lookup answers
+an explicit `found=false`, the banner's compare button is disabled with the reason and offers two
+searches (completed runs of any version, active runs of the definition); a pending or failed
+lookup leaves it enabled (#936). Rendered as three synchronized diffs, **all from historic queries** (read-only,
 cheap — the successful siblings are gone from runtime, so runtime tables are never touched):
 - **Variables** — key-by-key value differences on the **256 KiB capped projection** (the same
   truncated projection the ledger renders); a value over the cap is never fetched in full just
@@ -1719,7 +1729,7 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
   cancel-focused, Esc per tier, focus returns to invoker or nearest survivor.
   ⌘K / Ctrl+K focuses the header omnibox from anywhere; `?` opens the shortcut list.
   Detail routes show a URL-derived breadcrumb (engine › definition › version › instance,
-  engine › case, Admin › Engines). Keyboard-only path LENGTH is a first-class concern, served by skip controls (the
+  Cases › engine › case, Admin › Engines). Keyboard-only path LENGTH is a first-class concern, served by skip controls (the
   standard off-screen-until-focused pattern): a shell-level "Skip to main content" link
   bypasses the header gauntlet on every page, and the instance detail page — only while
   the instance actually holds dead-letter jobs — renders a "Skip to failed job" control

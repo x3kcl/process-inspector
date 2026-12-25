@@ -69,6 +69,16 @@ entry are not listed: the metadata holds the whole list as one key.
 | `inspector.housekeeping.held-business-keys` | `String` | | Comma-separated business keys whose history may not be deleted. A key that ends in * is a prefix. |
 | `inspector.housekeeping.held-definition-keys` | `String` | | Comma-separated process definition keys whose history may not be deleted. |
 
+## `inspector.incident-webhook`
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `inspector.incident-webhook.egress-allowlist` | `List<String>` | | host globs and CIDRs the webhook may reach; its own list, the engine allowlist ({@code inspector.registry.egress-allowlist}) does not count. Empty permits nothing. |
+| `inspector.incident-webhook.egress-ports` | `Set<Integer>` | | allowed ports; empty means any port on an allowlisted host |
+| `inspector.incident-webhook.link-base-url` | `String` | | public base URL of this inspector, for the deep link in the payload; blank means no link |
+| `inspector.incident-webhook.secret-ref` | `String` | | name of the env var that holds the HMAC secret (never the secret itself) |
+| `inspector.incident-webhook.url-ref` | `String` | | name of the env var that holds the webhook URL (never the URL itself) |
+
 ## `inspector.incidents`
 
 | Key | Type | Default | Description |
