@@ -23,7 +23,7 @@ R-SAFE-06/07 (REQUIREMENTS-REGISTER.md).
 > `sse_emitter_errors_total` + `sse_emitter_disconnects_total` (counters; issue #624 — a client
 > that went away counts once as a disconnect, any other send failure once as an error), `bulk_jobs_running` (gauge) + `bulk_item_outcomes_total`
 > (counter, tagged `state`, tallied once per finished job). **Structured JSON logs** (gated on the
-> `oidc` prod-like profile — dev/test/it-* stay human-readable) **and correlationId MDC
+> `oidc` production profile — dev/test/it-* stay human-readable) **and correlationId MDC
 > propagation across the virtual-thread fan-out** (`MdcPropagatingExecutors`, swapped into every
 > `Executors.newVirtualThreadPerTaskExecutor()` call site) are **built**. **`GET /api/diag`
 > (door gate: ADMIN on at least one engine) is built**: breaker states, cache AGES (triage
@@ -833,12 +833,15 @@ occurrence rows through `scripts/attention-harm-search.py` / the neutrality test
 ## 9. Compose profiles
 Dev engine profiles in `docker/docker-compose.dev.yml`: **`flowable-6`** (6.8.0 pair,
 default via `docker/.env` `COMPOSE_PROFILES`) / **`flowable-7`** (7.1.0, :8083) /
-**`legacy`** (6.3.1 pre-cliff, :8084) / **`postgres`** (:5433). Plus **`prod-like`**
-(release image +
-Postgres + OIDC stub + reverse proxy with SSE buffering off, forwarded headers on) — the
-M4 dual-auth path, Flyway, and proxy behavior are exercised before prod, not in it.
+**`legacy`** (6.3.1 pre-cliff, :8084) / **`postgres`** (:5433).
+Production is its own file, `docker/docker-compose.prod.yml` (walk-through:
+[INSTALL.md](INSTALL.md)): release images, the `oidc` profile, Postgres with the role split of
+`deploy/sql/audit-roles.sql` (the BFF connects as `inspector_app`, Flyway migrates as the owner),
+and a Caddy proxy with TLS, forwarded headers on and SSE buffering off. Its `keycloak` profile adds
+an example identity provider. `scripts/prod-compose-selftest.sh` and
+`scripts/prod-keycloak-selftest.sh` (lint part) pin that wiring.
 Secrets per target: compose `.env` mode 600 gitignored; k8s `Secret` via `envFrom`.
-Every published port of the dev, flapdemo and release compose files binds
+Every published port of the dev, flapdemo, release and prod compose files binds
 `${PI_BIND_ADDRESS:-127.0.0.1}` (LAN access is the opt-in `PI_BIND_ADDRESS=0.0.0.0`); the default
 credentials in the dev compose are acceptable only because of that. `scripts/check-compose-bind.sh`
 (lint part) fails on a port published without a loopback bind address.

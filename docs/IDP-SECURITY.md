@@ -19,8 +19,8 @@ DB-authoritative-once-seeded mechanics for the mapping store.
 pinning, Entra groups-overage), R-SAFE-07 (access lifecycle: session caps, cookie flags, bounded
 claim re-evaluation, `GET /api/access-review`), R-SAFE-12 (the group→scope mapping moves file→DB
 CRUD, change-audited — **v2 explicitly deferred here**), R-SAFE-06/R-SAFE-11 (break-glass, built —
-only the audit column exists today), R-OPS-10 (the prod-like OIDC profile becomes a real Keycloak
-CI leg), R-OPS-07 (transport / header hardening). Adds **R-SAFE-14** (the mapping-CRUD
+only the audit column exists today), R-OPS-10 (the production OIDC compose, `docker/docker-compose.prod.yml`, runs against a real
+Keycloak; in CI that is `OidcKeycloakIT`), R-OPS-07 (transport / header hardening). Adds **R-SAFE-14** (the mapping-CRUD
 `ACCESS_ADMIN` grant, the effective-grant escalation rails, the fail-closed authorization gate) and
 **R-OPS-16** (security-header / cookie / CORS posture).
 
@@ -154,8 +154,8 @@ design; the findings that moved it are below, and every one is carried into §3�
   window** (re-auth only when `auth_time` exceeds N min, N ≤ the 15-min budget); within-window verbs
   run on a token ≤N-min stale — bound and documented, not "just-minted every verb."
 - **The one live deploy runs the dev chain**, so the whole `oidc`/break-glass/session path is never
-  exercised on a running box. Stand the prod-like `oidc` profile up (drill break-glass + file-pin
-  recovery) before pilot, tied to the OPERATIONS §4 restore-drill cadence. App HSTS stays **off by
+  exercised on a running box. Stand the production compose up ([INSTALL.md](INSTALL.md), `oidc` profile; drill break-glass +
+  file-pin recovery) before pilot, tied to the OPERATIONS §4 restore-drill cadence. App HSTS stays **off by
   default** so it never double-emits `Strict-Transport-Security` alongside Traefik's deliberate
   `stsSeconds=300`.
 - **Name Keycloak, not "a lightweight stub."** `max_age`/`prompt`, refresh-token issuance, and the
@@ -322,7 +322,7 @@ The `oidc` chain exists; this makes it a contract.
   in the token; group resolution isn't enabled here — contact an administrator") and resolve **zero**
   groups. Floor = detect + legible-fail. A silent zero-group login for an overage user is a **Sev1**
   (a quiet lie about why access was denied — R-TEST-03).
-- **CI/test:** the R-OPS-10 prod-like profile is a **real Keycloak** compose leg (realm imported)
+- **CI/test:** the R-OPS-10 production OIDC setup runs against a **real Keycloak** (realm imported)
   so the `oidc` chain, groups claim, overage (stubbed shape), `max_age` re-auth, and refresh-token
   re-pull are all exercised without a cloud tenant (§13-S1, merge-blocking).
 
@@ -623,7 +623,7 @@ Ordered so the identity foundation, the fail-closed gate, and the escalation rai
 tested behind nothing before any UI reaches them:
 
 - **S1 — OIDC wiring + ADR-003 + issuer pinning + overage.** Real `oauth2-client` registration; the
-  **Keycloak** prod-like/CI leg (merge-blocking); issuer/tenant pinning; the non-array-claim +
+  **Keycloak** CI leg (merge-blocking); issuer/tenant pinning; the non-array-claim +
   Entra-overage detect-and-legibly-fail (Graph resolution opt-in). Dev chain untouched. Rung-3
   Keycloak-login IT.
 - **S2 — session + header hardening + fail-closed gate.** `sessionManagement` (caps; fixation scoped
@@ -676,7 +676,7 @@ Each slice: rung-1 unit → rung-3 Spring wiring/RBAC → rung-4 Keycloak/Testco
   access-review **read** audited, before/after resolved payload correct.
 - **CSP:** report-only build renders bpmn-js/AG-Grid/CodeMirror with zero violations before any
   enforce flag; `.bjs-powered-by` untouched (R-GOV-05 still green).
-- **Ops drill (pre-pilot):** the prod-like `oidc` box exercises break-glass login + alert + the
+- **Ops drill (pre-pilot):** a box on the production compose (`oidc` profile) exercises break-glass login + alert + the
   file-pin / env-bootstrap recovery on a running system, tied to the OPERATIONS §4 restore-drill
   cadence — never first-run at 3 am.
 
