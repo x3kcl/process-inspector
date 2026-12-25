@@ -1,0 +1,10 @@
+/* P-48 (#936): the two "other runs" search links. A themed link colour: a bare link is browser
+   blue, which fails contrast on the dark theme. */
+.sibling-alternatives {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.sibling-alternatives a {
+  color: var(--color-link);
+}
