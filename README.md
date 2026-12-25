@@ -41,6 +41,8 @@ INSPECTOR_DEV_PASSWORD=pick-one \
 # Pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
 ```
 
+For a production install (TLS, sign-in through your OIDC identity provider, role-split Postgres) follow [docs/INSTALL.md](docs/INSTALL.md).
+
 ## How it compares
 
 Facts only; check each project's own pages for its current state.
@@ -92,6 +94,7 @@ Open work: the 2026-12 improvement package
 | [docs/PRODUCT-GUIDE.md](docs/PRODUCT-GUIDE.md) | **The user-facing manual**: roles, every surface (triage landing, incidents, search, instance/case detail, bulk, admin), how to read the honesty markers, and which actions exist at which role floor |
 | [docs/tutorials/](docs/tutorials/) | Eight task-based walkthroughs — sign in to the demo (https://pi.naumann.cloud, users `viewer`/`responder`/`operator`, public password `demo`) or the local dev compose (all ladder users, password `dev`) and follow the numbered steps |
 | [docs/OPERATOR-QUICK-START.md](docs/OPERATOR-QUICK-START.md) | Ten minutes of onboarding before your first shift; pair with [docs/AUDIT-ATTRIBUTION.md](docs/AUDIT-ATTRIBUTION.md) before your first mutation |
+| [docs/INSTALL.md](docs/INSTALL.md) | Production install: `docker-compose.prod.yml`, TLS proxy, OIDC sign-in, Keycloak example, upgrade and backup |
 | [docs/START-HERE.md](docs/START-HERE.md) | Two pages: what it is, the three stages, where each doc's truth lives, how to run and change it |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) | Operating the Inspector itself: health, recovery, break-glass, threat model, CI gates |
 | [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a vulnerability, and how a change lands |

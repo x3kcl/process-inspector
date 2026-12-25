@@ -1106,7 +1106,7 @@ button.primary:disabled {
 
 .error-banner {
   background: var(--color-danger-bg-alt);
-  color: #721c24;
+  color: var(--color-danger-deep);
   padding: 6px 16px;
 }
 
