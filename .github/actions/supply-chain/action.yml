@@ -74,7 +74,7 @@ runs:
     - name: SBOM (CycloneDX) for the built image
       id: sbom_bff
       if: steps.build_bff.outcome == 'success'
-      uses: anchore/sbom-action@v0.22.0
+      uses: anchore/sbom-action@v0.24.4
       with:
         image: process-inspector:${{ inputs.image-tag }}
         format: cyclonedx-json
@@ -111,7 +111,7 @@ runs:
     - name: SBOM (CycloneDX) for the built web image
       id: sbom_web
       if: steps.build_web.outcome == 'success'
-      uses: anchore/sbom-action@v0.22.0
+      uses: anchore/sbom-action@v0.24.4
       with:
         image: process-inspector-web:${{ inputs.image-tag }}
         format: cyclonedx-json
