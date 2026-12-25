@@ -386,8 +386,9 @@ one thing to internalize: **"Engine-side history attributes these actions to the
 service account — this log is the authoritative WHO."** (Full story:
 [AUDIT-ATTRIBUTION.md](AUDIT-ATTRIBUTION.md).)
 
-- **Filters**: actor, action, ticket, since. **"My shift"** presets to your own actions in
-  the last 8 h. **"Copy shift report"** exports plain text (UTC ISO), UNKNOWN outcomes
+- **Filters**: actor, action, ticket, since, until, engine. The applied filters are in the
+  address, so a reload or a pasted link shows the same log. **"My shift (last 8 h)"** presets
+  to your own actions in the last 8 h. **"Copy shift report"** exports plain text (UTC ISO), UNKNOWN outcomes
   grouped first under NEEDS VERIFICATION — the handover artifact. **"Export CSV"** streams
   the filtered skeleton columns (payload bodies never travel; cells formula-escaped).
 - Break-glass actions wear a `break-glass` badge and sort to the top of the shift report.

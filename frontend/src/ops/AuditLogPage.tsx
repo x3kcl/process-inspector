@@ -7,7 +7,7 @@ import { AgGridReact } from 'ag-grid-react'
 import type { CustomCellRendererProps } from 'ag-grid-react'
 import type { ColDef } from 'ag-grid-community'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
 import { useMe } from '../api/me'
 import { useTicketUrlTemplate } from '../api/meta'
@@ -16,6 +16,7 @@ import '../lib/agGrid'
 import { AttributionCaveat } from '../components/AttributionCaveat'
 import { CopyButton } from '../components/CopyButton'
 import { Ts } from '../lib/Ts'
+import { useUrlFilters } from '../lib/useUrlFilters'
 import { ticketHref } from '../lib/ticket'
 import { downloadOperationsCsv } from './exportCsv'
 import type { LogFilters } from './exportCsv'
@@ -40,16 +41,17 @@ async function fetchOperationsLog(filters: Filters): Promise<AuditEntryDto[]> {
 }
 
 export function AuditLogPage() {
-  // #662: `?since=&until=&engineId=` deep link (the incident episode row's "open in Ops log").
-  const [searchParams] = useSearchParams()
-  const initial: Filters = {
-    ...EMPTY,
-    since: searchParams.get('since') ?? '',
-    until: searchParams.get('until') ?? '',
-    engineId: searchParams.get('engineId') ?? '',
+  // #662, #908: all six filters live in the URL (the incident episode row's "open in Ops log",
+  // a reload, a pasted link). `applied` is what the grid shows; `draft` is what the form holds.
+  const [applied, setApplied] = useUrlFilters(EMPTY)
+  const [draft, setDraft] = useState<Filters>(applied)
+  // The URL changed (Apply, a preset, or a link to this page): the form follows it.
+  const appliedKey = JSON.stringify(applied)
+  const [seen, setSeen] = useState(appliedKey)
+  if (appliedKey !== seen) {
+    setSeen(appliedKey)
+    setDraft(applied)
   }
-  const [draft, setDraft] = useState<Filters>(initial)
-  const [applied, setApplied] = useState<Filters>(initial)
   const [exportError, setExportError] = useState<string | null>(null)
   const ticketTemplate = useTicketUrlTemplate()
   const me = useMe()
@@ -267,7 +269,7 @@ export function AuditLogPage() {
             title="filter to your own actions since shift start (last 8 hours)"
             onClick={applyMyShift}
           >
-            My shift
+            My shift (last 8 h)
           </button>
           <button
             type="button"

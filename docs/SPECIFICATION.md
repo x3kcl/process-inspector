@@ -1553,8 +1553,9 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   operations log** page (filterable by actor/action/engine/ticketId/time, with a streaming
   **CSV export** over the same filters — R-AUD-08; formula-escaped per R-OPS-08, skeleton
   columns only: payload/response bodies stay role-gated in the app per R-AUD-03), **recent
-  operations** on the triage landing, and the **shift report** (R-AUD-05): a "My shift"
-  preset (current user, since shift start = last 8 h) + one-click plain-text export
+  operations** on the triage landing, and the **shift report** (R-AUD-05): a "My shift (last 8 h)"
+  preset (current user, since shift start = last 8 h; like every filter of this page it is
+  written to the URL, so a reload or a pasted link shows the same log) + one-click plain-text export
   ("Copy shift report", UTC ISO timestamps), UNKNOWN outcomes grouped first under
   NEEDS VERIFICATION. An `ok` single-instance retry (`retry-job`) whose instance has a
   dead-letter job now is listed there too, as "re-queued, failed again (instance has a
