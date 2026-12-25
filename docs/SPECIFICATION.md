@@ -1813,9 +1813,11 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
     reason/review-by; business summary; timers-due-in-window; ops reporting; support bundle;
     forensic passthrough; stacktrace ergonomics; engine advisories; secret-rotation file refs;
     clock-skew badges; capability invalidation; CSV export; print styles; webhook.
+- **v2 — landed:** migration at scale (cohort analysis, hierarchy-aware batch migration of
+  process instances and cases, mapping editor — #482) and definition version comparison
+  (element-level diff of two versions on the diagram — #503).
 - **v2 (demand-driven, still pending):** **remediation playbooks (§5.1 — build trigger
-  R-GOV-08)**, migration batch wizard (single-instance migration + Inspector static pre-check
-  shipped; the multi-instance wizard is still pending), definition version comparison, CMMN
+  R-GOV-08)**, CMMN
   (Phases 0–3 shipped — scope counting/drill, the read-only case detail route, and the case
   dead-letter retry/delete verbs, R-SEM-20/§5.3, docs/CMMN-CASE-DETAIL-PHASE-2.md; further
   phases pending), maintenance snapshots + volume trends, training mode, capability overrides.
@@ -1823,7 +1825,7 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
   historical trigger framing retained for provenance):** **registry CRUD** (runtime engine
   lifecycle — SPEC §4b, the R-OPS-13/R-OPS-15/R-SAFE-13 SSRF + governance rails; S1–S5 landed,
   [REGISTRY-CRUD.md](REGISTRY-CRUD.md); S4b four-eyes on dangerous writes + connect-time
-  IP-pinning deferred, issue #91), **shared server-side (team) views** (an operator/admin
+  IP-pinning landed, issue #91), **shared server-side (team) views** (an operator/admin
   publishes curated canon the team inherits — S1–S6 landed, [SHARED-VIEWS.md](SHARED-VIEWS.md),
   R-SEM-24/R-SAFE-16; separate governed `shared_view` store, snapshot-copy publish,
   `covers()`-gated by scope, `overlaps()`-scoped read-visibility as declutter, replay-time
