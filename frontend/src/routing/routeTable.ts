@@ -23,12 +23,7 @@ export const ROUTE_TABLE: readonly RouteTableEntry[] = [
   { path: 'jobs', sample: '/jobs' },
   { path: 'tasks', sample: '/tasks' },
   { path: 'task-browser', sample: '/task-browser' },
-  {
-    path: 'incidents',
-    sample: '/incidents',
-    // The "home page" link in the intro has no theme colour: browser blue on dark, contrast 1.89.
-    knownViolation: { dark: 'color-contrast: bare link in the intro (#927)' },
-  },
+  { path: 'incidents', sample: '/incidents' },
   { path: 'incidents/:id', sample: '/incidents/7' },
   { path: 'inspect/:engineId/:instanceId', sample: '/inspect/eng1/inst-1' },
   {
@@ -53,10 +48,5 @@ export const ROUTE_TABLE: readonly RouteTableEntry[] = [
   },
   { path: 'definitions/:engineId/:definitionId', sample: '/definitions/eng1/orderFlow:3:abc' },
   { path: 'deployments', sample: '/deployments' },
-  {
-    path: 'deployments/:engineId/:deploymentId',
-    sample: '/deployments/eng1/dep-1',
-    // The "Deployments" back link has no theme colour: browser blue on dark, contrast 1.89.
-    knownViolation: { dark: 'color-contrast: bare back link (#927)' },
-  },
+  { path: 'deployments/:engineId/:deploymentId', sample: '/deployments/eng1/dep-1' },
 ]

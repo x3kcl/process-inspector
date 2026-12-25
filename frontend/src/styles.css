@@ -337,6 +337,18 @@ body {
   color: var(--color-ink);
   background: var(--color-page-bg);
 }
+/* Every link without a colour of its own takes the theme's link colour (#927): the browser
+   default blue has a contrast of 1.89 on the dark page background. Element-level specificity,
+   so any class rule (.topbar-link, .lane, .breadcrumbs a, …) still wins. */
+a {
+  color: var(--color-link);
+}
+/* AG Grid cells stay white in both themes (grid theming is a later slice, see the dark-mode
+   component overrides above), so a link in a grid keeps the light theme's link colour: the dark
+   value has a contrast of 2.64 on white. :where() keeps the element-level specificity. */
+:where(.ag-theme-quartz) a {
+  color: #2569ad;
+}
 
 .app {
   display: flex;
