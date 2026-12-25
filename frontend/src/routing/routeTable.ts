@@ -26,13 +26,7 @@ export const ROUTE_TABLE: readonly RouteTableEntry[] = [
   { path: 'incidents', sample: '/incidents' },
   { path: 'incidents/:id', sample: '/incidents/7' },
   { path: 'inspect/:engineId/:instanceId', sample: '/inspect/eng1/inst-1' },
-  {
-    path: 'case/:engineId/:caseInstanceId',
-    sample: '/case/eng1/case-1',
-    // .case-back, .case-kind, .case-state, .case-diagram-no-layout-title and the diagram's .muted
-    // have light-only colours in styles.css (contrast 1.06 to 2.08 on dark).
-    knownViolation: { dark: 'color-contrast: case header and no-layout panel (#928)' },
-  },
+  { path: 'case/:engineId/:caseInstanceId', sample: '/case/eng1/case-1' },
   { path: 'cases', sample: '/cases' },
   { path: 'audit', sample: '/audit' },
   { path: 'admin/housekeeping', sample: '/admin/housekeeping' },
