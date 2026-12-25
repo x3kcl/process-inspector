@@ -2,6 +2,8 @@
 // response says so. On the list kit (P-31-defs, #910): key, name, latest-only and sort live
 // in the URL (useUrlFilters), typing reaches the request after 400 ms or at once on Enter,
 // and the engines' rows of one definition key and kind are shown as ONE table row.
+// Failed and Oldest failure (P-34b, #913) come from the Stage-0 triage the landing page
+// already caches: one request per page, joined on engine + key + version of the rows shown.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -9,12 +11,24 @@ import { api, ApiError } from '../api/client'
 import type { components } from '../api/schema'
 import { DataTable, formatSort, parseSort, type Column } from '../components/DataTable'
 import { QueryState } from '../components/QueryState'
+import { Ts } from '../lib/Ts'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { useUrlFilters } from '../lib/useUrlFilters'
+import { useTriage } from '../triage/useTriage'
 import './catalog.css'
 
 type Catalog = components['schemas']['DefinitionCatalogResponse']
 type Row = components['schemas']['CatalogDefinition']
+type Triage = components['schemas']['TriageDashboardResponse']
+
+/** Failed instances of the versions a row shows; null for a case definition. */
+interface Failed {
+  /** null = unknown: no engine of the row has a triage answer. */
+  count: number | null
+  /** The count is a lower bound: a capped dead-letter scan, or an engine without an answer. */
+  floor: boolean
+  oldest: string | null
+}
 
 /** Every engine's versions of one definition key and kind. */
 interface Group {
@@ -23,20 +37,45 @@ interface Group {
   key: string
   name: string | undefined
   rows: Row[]
+  failed: Failed | null
 }
 
-function groupRows(rows: Row[]): Group[] {
+function failedOf(rows: Row[], triage: Triage | undefined): Failed {
+  const failed: Failed = { count: null, floor: false, oldest: null }
+  let unknown = false
+  for (const row of rows) {
+    const leg = triage?.perEngine?.[row.engineId ?? '']
+    const failures = triage?.definitionFailures?.[row.engineId ?? '']
+    if (leg?.ok !== true || failures == null) {
+      unknown = true
+      continue
+    }
+    const match = failures.find((entry) => entry.key === row.key && entry.version === row.version)
+    failed.count = (failed.count ?? 0) + (match?.failedInstances ?? 0)
+    if (leg.deadletterTruncated === true) failed.floor = true
+    const stamp = match?.oldestFailedJobCreated
+    if (stamp != null && (failed.oldest === null || Date.parse(stamp) < Date.parse(failed.oldest)))
+      failed.oldest = stamp
+  }
+  if (unknown && failed.count !== null) failed.floor = true
+  return failed
+}
+
+function groupRows(rows: Row[], triage: Triage | undefined): Group[] {
   const groups = new Map<string, Group>()
   for (const row of rows) {
     const id = `${row.kind ?? ''}/${row.key ?? ''}`
     let group = groups.get(id)
     if (group === undefined) {
-      group = { id, kind: row.kind, key: row.key ?? '', name: undefined, rows: [] }
+      group = { id, kind: row.kind, key: row.key ?? '', name: undefined, rows: [], failed: null }
       groups.set(id, group)
     }
     group.name ??= row.name ?? undefined
     group.rows.push(row)
   }
+  // Dead-letter jobs of a case are not process failures: a case row has no count.
+  for (const group of groups.values())
+    if (group.kind === 'BPMN') group.failed = failedOf(group.rows, triage)
   return [...groups.values()]
 }
 
@@ -105,6 +144,32 @@ const COLUMNS: Column<Group>[] = [
     sortValue: runningSum,
   },
   {
+    id: 'failed',
+    header: 'Failed',
+    align: 'right',
+    cell: ({ key, failed }) => {
+      if (failed === null) return '—'
+      if (failed.count === null) return 'unknown'
+      const text = `${failed.floor ? '≥ ' : ''}${String(failed.count)}`
+      if (failed.count === 0) return text
+      return (
+        <Link to={`/search?status=FAILED&definitionKey=${encodeURIComponent(key)}`}>{text}</Link>
+      )
+    },
+    sortValue: (group) => group.failed?.count,
+  },
+  {
+    id: 'oldest',
+    header: 'Oldest failure',
+    cell: ({ failed }) => {
+      if (failed === null) return '—'
+      if (failed.count === null) return 'unknown'
+      return failed.oldest === null ? '—' : <Ts iso={failed.oldest} />
+    },
+    // Epoch milliseconds, so stamps with different offsets still sort by instant.
+    sortValue: ({ failed }) => (failed?.oldest == null ? null : Date.parse(failed.oldest)),
+  },
+  {
     id: 'instances',
     header: 'Instances',
     // The search page filters process instances; a case definition has no such search.
@@ -137,7 +202,13 @@ function useFilterDraft(value: string, write: (value: string) => void) {
 }
 
 export function DefinitionsPage() {
-  const [filters, setFilters] = useUrlFilters({ key: '', name: '', versions: '', sort: '' })
+  const [filters, setFilters] = useUrlFilters({
+    key: '',
+    name: '',
+    versions: '',
+    // Most-failing key first. A value equal to the default is left out of the URL.
+    sort: 'failed:desc',
+  })
   const writeKey = useCallback(
     (key: string) => {
       setFilters({ key })
@@ -170,6 +241,7 @@ export function DefinitionsPage() {
     },
     placeholderData: keepPreviousData,
   })
+  const triage = useTriage()
   const page = query.data
   const failures = Object.entries(page?.perEngine ?? {}).filter(([, leg]) => leg.ok === false)
   return (
@@ -178,6 +250,10 @@ export function DefinitionsPage() {
       <p className="muted">
         Deployed process and case definitions across the engines you can read, one row per key.
         Running counts are count-only.
+      </p>
+      <p className="muted">
+        Failed = instances with a dead-letter job, for the versions shown. Oldest failure = creation
+        time of the oldest such job.
       </p>
       <form
         onSubmit={(event) => {
@@ -232,7 +308,7 @@ export function DefinitionsPage() {
             caption="Definitions"
             className="versions-table"
             columns={COLUMNS}
-            rows={groupRows(data.definitions ?? [])}
+            rows={groupRows(data.definitions ?? [], triage.data)}
             rowKey={(group) => group.id}
             empty="No definitions match."
             sort={parseSort(filters.sort)}
