@@ -195,7 +195,8 @@ public class CohortAnalysisService {
                 if (blank(target) == null) {
                     target = preview.toProcessDefinitionId();
                 }
-                done.add(new Instance(instanceId, findingsOf(preview)));
+                // Non-null only when the engine's validator answered for this instance (8.0+, #969).
+                done.add(new Instance(instanceId, findingsOf(preview), null, preview.engineMessages()));
                 if (preview.activityStateDigest() != null) {
                     digests.put(instanceId, preview.activityStateDigest());
                 }
@@ -226,6 +227,7 @@ public class CohortAnalysisService {
             boolean stopped,
             String failure) {
         Result result = CohortFindingAggregator.aggregate(done);
+        CohortFindingAggregator.EngineSummary engine = CohortFindingAggregator.engineSummary(done);
         boolean terminal = stopped || done.size() == page.instanceIds().size();
         boolean lowerBound = page.lowerBound() || stopped;
         Status status = !terminal ? Status.RUNNING : stopped ? Status.FAILED : Status.COMPLETED;
@@ -241,7 +243,9 @@ public class CohortAnalysisService {
                 result.executableIds(),
                 result.instances(),
                 failure,
-                Map.copyOf(digests));
+                Map.copyOf(digests),
+                engine.validatedCount(),
+                engine.messages());
         row.update(
                 status,
                 blank(target),
@@ -285,7 +289,9 @@ public class CohortAnalysisService {
                 payload.lowerBound(),
                 payload.boundLabel(),
                 payload.failure(),
-                CohortAnalysisView.BANNER);
+                CohortAnalysisView.BANNER,
+                payload.engineValidatedCount(),
+                payload.engineMessages() == null ? List.of() : payload.engineMessages());
     }
 
     private MigrationAnalysis reload(MigrationAnalysis row) {
@@ -367,5 +373,39 @@ public class CohortAnalysisService {
             List<String> executableIds,
             List<CohortFindingAggregator.InstanceRow> instances,
             String failure,
-            Map<String, String> digests) {}
+            Map<String, String> digests,
+            int engineValidatedCount,
+            List<CohortFindingAggregator.EngineMessageGroup> engineMessages) {
+
+        /** A payload without engine validation (hierarchy plans, rows stored before #969). */
+        public Payload(
+                boolean lowerBound,
+                String boundLabel,
+                long cohortTotal,
+                int blockerCount,
+                int warningCount,
+                int cleanCount,
+                List<CohortFindingAggregator.ActivityAggregate> byActivity,
+                List<CohortFindingAggregator.BlockedInstance> blockers,
+                List<String> executableIds,
+                List<CohortFindingAggregator.InstanceRow> instances,
+                String failure,
+                Map<String, String> digests) {
+            this(
+                    lowerBound,
+                    boundLabel,
+                    cohortTotal,
+                    blockerCount,
+                    warningCount,
+                    cleanCount,
+                    byActivity,
+                    blockers,
+                    executableIds,
+                    instances,
+                    failure,
+                    digests,
+                    0,
+                    List.of());
+        }
+    }
 }

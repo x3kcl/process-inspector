@@ -2623,6 +2623,9 @@ export interface components {
             /** Format: int64 */
             cohortTotal?: number;
             engineId?: string;
+            engineMessages?: components["schemas"]["EngineMessageGroup"][];
+            /** Format: int32 */
+            engineValidatedCount?: number;
             executableIds?: string[];
             failure?: string;
             filter?: components["schemas"]["CohortPreviewRequest"];
@@ -2928,6 +2931,11 @@ export interface components {
             activeOver90d?: number;
             /** Format: int64 */
             suspendedStartedOver7d?: number;
+        };
+        EngineMessageGroup: {
+            /** Format: int32 */
+            instances?: number;
+            message?: string;
         };
         EngineProbe: {
             error?: string;

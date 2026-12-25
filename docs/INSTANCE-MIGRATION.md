@@ -1462,3 +1462,22 @@ interactive lane preview already uses, one instance at a time. Each previewed in
 `activityStateDigest` is stored in the payload (`digests`): it is the compare-and-set baseline the
 bulk `migrate-instance` job asserts per item (§7.1). The analysis itself does not migrate, and it
 does not call by-definition batch-migrate.
+
+**Engine validation in the cohort (#969, Flowable 8.0+).** On an engine with the
+`migrationValidation` capability each preview already carries the validator's answer (§2.2), so
+the analysis makes **one `validate-migration` read per analyzed instance** and none anywhere else:
+the bulk job's execute path never validates. The call runs where the rest of that instance's
+preview reads run (interactive lane, one instance at a time); it is not moved to a lane of its own,
+because the whole per-instance chain shares one. The stored row and the view gain:
+
+- `engineValidatedCount`: instances the validator answered for, out of `instanceTotal`. An
+  instance whose validator call failed, or whose preview was refused, is not counted.
+- `engineMessages`: `{message, instances}` groups. Flowable writes the instance's own id into its
+  sentences, so that id is replaced by `…` before grouping; a group counts distinct instances and
+  the list is ordered largest first, then by text.
+
+Both are advice, like the findings: the executable set, the blocker list and every bulk rail are
+the same with or without them. The cohort modal shows "Flowable's validator answered for N of M
+analyzed instances" with the groups, says how many were not validated when N < M, and claims "no
+problems" only for the N. On an engine below 8.0 it says engine validation is not available; a
+count of 0 is never shown as a clearance. Rows stored before #969 read as 0 and no messages.
