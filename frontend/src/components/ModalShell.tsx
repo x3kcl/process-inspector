@@ -86,14 +86,14 @@ export function ModalShell({ title, environment, onClose, children, footer }: Pr
         aria-label={title}
         className={`modal-card env-band-${env}`}
       >
-        <header className="modal-header">
+        <div className="modal-header">
           {environment !== undefined && (
             <span className={`env-badge env-${env}`}>{env.toUpperCase()}</span>
           )}
           <h2>{title}</h2>
-        </header>
+        </div>
         <div className="modal-body">{children}</div>
-        <footer className="modal-footer">{footer}</footer>
+        <div className="modal-footer">{footer}</div>
       </div>
     </div>,
     document.body,
