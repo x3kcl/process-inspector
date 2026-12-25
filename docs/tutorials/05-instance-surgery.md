@@ -43,7 +43,9 @@ suspend/activate, and what the migration pre-check honestly is (and isn't).
    the inline "Retry job …?" confirm). The outcome line above the job lanes states the explicit delta: the job
    moved back to the executable queue, retries reset.
 6. **Verify.** Within seconds the async executor re-runs the step — this time `100 % 1`
-   succeeds. Refresh the detail: status chip **COMPLETED**, dead-letter lane empty, the
+   succeeds. While Errors & Jobs stays open the outcome line follows up by itself (a re-read
+   every 5 s, for at most 2 minutes): "Retry sent … — step completed" here, "— job failed
+   again …" in the tutorial-02 case. Refresh the detail: status chip **COMPLETED**, dead-letter lane empty, the
    Timeline tab shows the completed path. Compare this with tutorial 02, where retrying
    *without* fixing the data boomeranged: same verb, opposite outcome, and only the
    data fix distinguished them.
