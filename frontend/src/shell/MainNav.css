@@ -1,0 +1,47 @@
+/* The main navigation in the topbar (#870). The topbar is a dark bar in both themes, so the
+   colours here are literals tuned for it, like .topbar-link. */
+.main-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.main-nav-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.main-nav-group-label {
+  color: #a9bac6;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.main-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.main-nav .topbar-link[aria-current='page'] {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.main-nav-disabled {
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: not-allowed;
+}
+/* The label is greyed; the reason keeps the full link colour so it stays readable. */
+.main-nav-disabled-label {
+  color: #a9bac6;
+}
+.main-nav-reason {
+  color: #c9d6df;
+  font-size: 11px;
+}

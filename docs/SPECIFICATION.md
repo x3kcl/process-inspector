@@ -262,6 +262,14 @@ The v1.0 IDE-style fixed split (Search | Results | Details) starved the detail s
 incident time is spent, and landed users on an empty search form (IBM's documented mistake).
 Replaced by:
 
+**Main navigation (#870):** the topbar holds one `<nav aria-label="Main">` with the entries
+grouped as Operate (Ops log, Find tasks, Task browser, Incidents), Browse (Definitions,
+Deployments) and Admin (Housekeeping, Engines, Access, Demand check). The link of the current
+page, sub-routes included, carries `aria-current="page"`. An entry the user may not open stays
+visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTRY_ADMIN",
+"needs ACCESS_ADMIN"); it is not a link and not a tab stop. An admin-only user sees only the
+Admin entries they hold a grant for.
+
 **Unknown URL and render errors (#856):** a URL no route matches shows "Page not found"
 inside the shell (topbar and omnibox stay) with the path and links to triage and search. A
 page that throws shows the app error panel; the root and index routes have it too, so no
