@@ -7,11 +7,13 @@ import { useMutation } from '@tanstack/react-query'
 import { api, ApiError } from '../api/client'
 import type { components } from '../api/schema'
 import { ActionError } from '../api/actions'
+import { useMe } from '../api/me'
 import { reasonRule } from '../actions/catalog'
 import { useProdGuard } from '../actions/guard'
 import { parseActionProblem, problemBanner } from '../actions/problem'
 import { GuardFields } from '../components/GuardFields'
 import { ModalShell } from '../components/ModalShell'
+import { RoleHint } from '../components/RoleHint'
 import { TicketField, ticketValue } from '../components/TicketField'
 import { useToast } from '../components/toast'
 
@@ -24,8 +26,25 @@ async function fetchPreview(filter: Body): Promise<Preview> {
   return data
 }
 
-/** ADMIN wizard: delete finished history older than a bound. */
+/**
+ * ADMIN only on the BFF. P-18 (#859): a known lower role gets the reason instead of a form that
+ * can only answer 403; while the identity is not loaded the form stays (never gate on a guess).
+ */
 export function HousekeepingPage() {
+  const me = useMe()
+  if (me.data !== undefined && me.data.role !== 'ADMIN') {
+    return (
+      <div className="page">
+        <h2>Delete completed history</h2>
+        <RoleHint floor="ADMIN" role={me.data.role} />
+      </div>
+    )
+  }
+  return <HousekeepingForm />
+}
+
+/** ADMIN wizard: delete finished history older than a bound. */
+function HousekeepingForm() {
   const [scope, setScope] = useState<'bpmn' | 'cmmn'>('bpmn')
   const [definitionKey, setDefinitionKey] = useState('')
   const [version, setVersion] = useState('')
