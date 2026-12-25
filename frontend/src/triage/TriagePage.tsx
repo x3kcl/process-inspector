@@ -17,6 +17,16 @@ import {
   statusCountsAreLowerBound,
 } from './honesty'
 import { useTriage, useTriageTrends } from './useTriage'
+import './TriagePage.css'
+
+/** What the product is, in one line, on the landing page only (#934). */
+function Subtitle() {
+  return (
+    <p className="triage-subtitle">
+      Find, explain and fix stuck Flowable process instances across engines.
+    </p>
+  )
+}
 
 /**
  * Stage 0 — the default route (SPEC §4): "what is broken, how much, where" in zero
@@ -47,11 +57,17 @@ export function TriagePage() {
   const [scopeDrillEngine, setScopeDrillEngine] = useState<string | null>(null)
 
   if (triage.isPending) {
-    return <div className="triage zero-state">Aggregating across engines…</div>
+    return (
+      <div className="triage">
+        <Subtitle />
+        <div className="zero-state">Aggregating across engines…</div>
+      </div>
+    )
   }
   if (triage.isError) {
     return (
       <div className="triage">
+        <Subtitle />
         <div className="error-banner" role="alert">
           Triage aggregation failed: {triage.error.message}{' '}
           <button
@@ -72,6 +88,7 @@ export function TriagePage() {
 
   return (
     <div className="triage">
+      <Subtitle />
       <div className="triage-toolbar">
         <span className="snapshot" title="server-side aggregation stamp (BFF caches ~20s)">
           as of <Ts iso={data?.asOf} relative />
