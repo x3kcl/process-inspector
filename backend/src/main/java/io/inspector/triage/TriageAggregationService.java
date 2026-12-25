@@ -14,11 +14,15 @@ import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.dto.EngineDto;
 import io.inspector.dto.ErrorGroup;
 import io.inspector.dto.TriageDashboardResponse;
+import io.inspector.dto.TriageDashboardResponse.DefinitionFailure;
 import io.inspector.dto.TriageDashboardResponse.PerEngineTriage;
 import io.inspector.registry.EngineRegistry;
 import io.inspector.triage.ErrorSignatureNormalizer.ErrorSignature;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -117,6 +121,7 @@ public class TriageAggregationService {
         Map<String, Map<String, Long>> statusCountsByEngine = new LinkedHashMap<>();
         Map<String, PerEngineTriage> perEngine = new LinkedHashMap<>();
         Map<String, GroupAccumulator> groups = new LinkedHashMap<>();
+        Map<String, List<DefinitionFailure>> definitionFailures = new LinkedHashMap<>();
 
         for (EngineConfig engine : fleet) {
             engines.add(EngineDto.from(engine, registry.healthOf(engine.id())));
@@ -126,6 +131,7 @@ public class TriageAggregationService {
                 continue;
             }
             statusCountsByEngine.put(engine.id(), slice.statusCounts());
+            definitionFailures.put(engine.id(), slice.definitionFailures());
             slice.statusCounts().forEach((status, total) -> globalStatusCounts.merge(status, total, Long::sum));
             for (EngineGroup group : slice.groups()) {
                 groups.computeIfAbsent(group.signature().hash(), h -> new GroupAccumulator(group))
@@ -138,7 +144,13 @@ public class TriageAggregationService {
                 .sorted(Comparator.comparingLong(ErrorGroup::total).reversed())
                 .toList();
         return new TriageDashboardResponse(
-                clock.instant().toString(), engines, globalStatusCounts, statusCountsByEngine, errorGroups, perEngine);
+                clock.instant().toString(),
+                engines,
+                globalStatusCounts,
+                statusCountsByEngine,
+                errorGroups,
+                perEngine,
+                definitionFailures);
     }
 
     private EngineSlice resolve(String engineId, Future<EngineSlice> future) {
@@ -152,9 +164,14 @@ public class TriageAggregationService {
 
     /* ---------------- one engine's slice, on its own virtual thread ---------------- */
 
-    private record EngineSlice(PerEngineTriage envelope, Map<String, Long> statusCounts, List<EngineGroup> groups) {
+    private record EngineSlice(
+            PerEngineTriage envelope,
+            Map<String, Long> statusCounts,
+            List<EngineGroup> groups,
+            List<DefinitionFailure> definitionFailures) {
         static EngineSlice failed(String error) {
-            return new EngineSlice(new PerEngineTriage(false, error, null, null, false), Map.of(), List.of());
+            return new EngineSlice(
+                    new PerEngineTriage(false, error, null, null, false), Map.of(), List.of(), List.of());
         }
     }
 
@@ -227,7 +244,8 @@ public class TriageAggregationService {
                             outOfScope.count(),
                             outOfScope.deadletterTruncated()),
                     statusCounts,
-                    refine(engine, preGroups, priority));
+                    refine(engine, preGroups, priority),
+                    definitionFailures(deadletterScan.jobs()));
         } catch (Exception ex) {
             log.debug("Triage slice degraded for {}: {}", engine.id(), ex.toString());
             return EngineSlice.failed(rootMessage(ex));
@@ -362,6 +380,55 @@ public class TriageAggregationService {
             }
         }
         return new OutOfScope(count, deadletterLaneTruncated);
+    }
+
+    /** Distinct failed instances and the earliest dead-letter job stamp of one definition version. */
+    private static final class FailureAccumulator {
+        final Set<String> instances = new HashSet<>();
+        Instant oldest;
+    }
+
+    /**
+     * Failed instances per definition version (P-34a, #912), from the dead-letter jobs the scan
+     * already holds: no engine call. The FAILED status rule split by definition: distinct BPMN
+     * instances with a dead-letter job. Retrying jobs are not failures and CMMN rows are not
+     * ours. A job whose {@code processDefinitionId} is not {@code key:version:uuid} cannot be
+     * attributed and is left out. Sorted by key, then version.
+     */
+    static List<DefinitionFailure> definitionFailures(List<JobRecord> deadLetterJobs) {
+        Map<String, Map<Integer, FailureAccumulator>> byKey = new TreeMap<>();
+        for (JobRecord job : deadLetterJobs) {
+            String pid = bpmnProcessInstanceId(job);
+            String[] parts = job.processDefinitionId() != null
+                    ? job.processDefinitionId().split(":")
+                    : new String[0];
+            if (pid == null || parts.length < 2 || !parts[1].matches("\\d{1,9}")) {
+                continue;
+            }
+            FailureAccumulator failure = byKey.computeIfAbsent(parts[0], key -> new TreeMap<>())
+                    .computeIfAbsent(Integer.valueOf(parts[1]), version -> new FailureAccumulator());
+            failure.instances.add(pid);
+            Instant created = parseInstant(job.createTime());
+            if (created != null && (failure.oldest == null || created.isBefore(failure.oldest))) {
+                failure.oldest = created;
+            }
+        }
+        List<DefinitionFailure> failures = new ArrayList<>();
+        byKey.forEach((key, versions) -> versions.forEach((version, failure) -> failures.add(new DefinitionFailure(
+                key, version, failure.instances.size(), failure.oldest != null ? failure.oldest.toString() : null))));
+        return failures;
+    }
+
+    /** Engines serialize the offset form ({@code …+00:00}); null when blank or unreadable. */
+    private static Instant parseInstant(String iso) {
+        if (iso == null || iso.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(iso).toInstant();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private void accumulate(Map<String, PreGroup> preGroups, JobRecord job, JobLaneKind lane) {

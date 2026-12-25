@@ -423,6 +423,10 @@ Answers "what is broken, how much, where" in zero keystrokes:
   = instances with withException jobs and none dead-lettered; FAILED wins a collision).
   The FAILED tile labels itself "instances with a dead-letter job": unlike the grid's FAILED
   filter it does not include parents FAILED "in subprocess" (#630).
+  The same dead-letter scan, with no further engine call, also gives `definitionFailures`:
+  per engine and definition version, the FAILED instances and the create time of the oldest
+  dead-letter job — when that job was created, not the moment it failed (#912). A failed
+  engine has no entry; a capped scan is marked by `perEngine.deadletterTruncated`.
   Statuses collide by doctrine: a FAILED instance is still inside the ACTIVE total — the
   chips are flag tiers, not a partition. **All Stage 0 counts carry the same
   truncation/lower-bound badges as the grid** (R-SEM-12) — the first number an operator
