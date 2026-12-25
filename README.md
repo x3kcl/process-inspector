@@ -173,6 +173,13 @@ compose attached (`.github/workflows/release.yml`, OPERATIONS §5):
 
 The command is under [Try it](#try-it).
 
+Every published image carries a signed build-provenance and SBOM attestation. To check that an
+image was built by this repository's workflows (needs the GitHub CLI):
+
+```bash
+gh attestation verify oci://docker.io/x3kcl/process-inspector-bff:1.2.3 --repo x3kcl/process-inspector
+```
+
 New versions are cut from the Actions tab (`cut-release` → patch/minor/major — green-CI
 gated, auto-computes the next semver, tags, publishes the images and the Release), and every green
 merge-queue batch that lands on `main` additionally publishes moving `:edge` + `:sha-<short>`

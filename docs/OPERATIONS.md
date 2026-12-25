@@ -292,6 +292,19 @@ Hub; `PI_REGISTRY=ghcr.io/x3kcl` overrides). Auth: the workflow `GITHUB_TOKEN`
 (a Read-&-Write Docker Hub access token) for Docker Hub. One-time after first publish: flip
 every ghcr package to public visibility, and set every Docker Hub repo (auto-created on first
 push) to Public.
+**Attestations:** both publish workflows sign a build-provenance and a CycloneDX SBOM attestation
+for every pushed image (BFF, web, seed), under both registry names, and store them next to the
+image (`.github/actions/attest-image`, `actions/attest` with `push-to-registry`). The job needs
+`id-token: write` and `attestations: write` on top of `packages: write`; permissions are set per
+job, the workflow level grants nothing, and `cut-release.yml` grants the same set to the
+`release.yml` it calls. Every action in the two workflows and in the composite action is pinned to
+a commit SHA with the version as a trailing comment (Dependabot's `github-actions` entry moves
+both). Before the job goes on, `scripts/verify-image-attestations.sh <bff|web|seed> <digest>` runs
+`gh attestation verify` four times per image (provenance and SBOM, `oci://ghcr.io/...` and
+`oci://docker.io/...`, `--repo x3kcl/process-inspector`); in `release.yml` that is before the
+GitHub Release is created. By hand, for any published tag or digest:
+`gh attestation verify oci://docker.io/x3kcl/process-inspector-bff:<version> --repo x3kcl/process-inspector`
+(add `--predicate-type https://cyclonedx.org/bom` for the SBOM). The runners need `gh`.
 **Install smoke:** both publish workflows end the image part with `scripts/install-smoke.sh demo`
 against the tag they just pushed: the release compose file alone in an empty directory,
 `--profile demo`, then a bounded wait (`INSTALL_SMOKE_BUDGET`, default 600 s) until `/api/me`
