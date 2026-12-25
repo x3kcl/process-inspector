@@ -5,7 +5,8 @@
 // P-32b (#903): engine, due window and definition narrow the list through the URL keys
 // engine, dueWithin and definition; the three system views are links that set them.
 // #922: the Actions column reads a job's stack trace on a click (never per row up front)
-// and shows it in a region under the table.
+// and shows it in a region under the table; JobRowActions adds Retry job (dead-letter lane)
+// and Fire timer now (timer lane) per row, through the instance action door.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
@@ -17,6 +18,7 @@ import { DataTable, formatSort, parseSort, type Column } from '../components/Dat
 import { QueryState } from '../components/QueryState'
 import './JobStacktrace.css'
 import { Ts } from '../lib/Ts'
+import { JobRowActions } from './JobRowActions'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { useUrlFilters } from '../lib/useUrlFilters'
 
@@ -182,25 +184,35 @@ export function JobsPage() {
         header: 'Actions',
         cell: (row) => {
           // The read is per process instance, and without an exception there is no trace.
-          if (row.exceptionMessage == null || row.exceptionMessage === '') return '—'
-          if (row.processInstanceId == null || row.engineId == null) return '—'
+          const traceable =
+            row.exceptionMessage != null &&
+            row.exceptionMessage !== '' &&
+            row.processInstanceId != null &&
+            row.engineId != null
+          // The lanes JobRowActions has a verb for; on the others it renders nothing.
+          if (!traceable && lane !== 'deadletter' && lane !== 'timer') return '—'
           const key = rowKey(row)
           return (
-            <button
-              type="button"
-              className="copy-btn"
-              aria-expanded={key === openJob}
-              onClick={() => {
-                setOpenJob(key === openJob ? '' : key)
-              }}
-            >
-              Stack trace
-            </button>
+            <>
+              {traceable && (
+                <button
+                  type="button"
+                  className="copy-btn"
+                  aria-expanded={key === openJob}
+                  onClick={() => {
+                    setOpenJob(key === openJob ? '' : key)
+                  }}
+                >
+                  Stack trace
+                </button>
+              )}{' '}
+              <JobRowActions row={row} lane={lane} />
+            </>
           )
         },
       },
     ],
-    [openJob],
+    [openJob, lane],
   )
   const capped = query.data?.cappedEngines ?? []
   const invalid = draft.trim() !== '' && minutes(draft) === undefined

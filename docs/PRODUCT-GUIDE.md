@@ -288,13 +288,17 @@ engines degrade to a labeled partial envelope, same as search.
 ## 8a. Jobs (`/jobs`, "Jobs")
 
 **Answers:** "which jobs sit in this lane, on which engine, and why" without opening an
-instance first. VIEWER floor, read-only. Pick a **lane** (executable, timer, suspended,
+instance first. VIEWER floor to read. Pick a **lane** (executable, timer, suspended,
 deadletter, history), optionally one **engine** and a minimum age in minutes; all of it,
 and the sort, is in the URL, so a reload or a shared link shows the same list. Each row has
 the engine, job id, instance and definition (both links), element, retries left, due time,
 the first line of the exception (the full text on hover), lock owner and created time.
 **Stack trace** in the Actions column reads the full trace of a failed job of a process
-instance when you click it, and shows it under the table.
+instance when you click it, and shows it under the table. The same column has **Retry job**
+on the dead-letter lane and **Fire timer now** on the timer lane, one job at a time: the
+same action as on the instance page (RESPONDER on that engine, audited, a second click on a
+prod engine). A control you may not use is greyed with the reason; a refusal is shown in
+the row.
 Three ready views sit above the filters: **Timers due in the next hour**, **Executable
 older than 15 min** and **Dead-letter** (retries exhausted). The lane chips on every engine
 card of the health strip open this page for that engine and lane. The list is one page per
