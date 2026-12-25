@@ -239,6 +239,39 @@ against the extracted `flowable-rest-*.jar` resource classes + `flowable-engine-
   wraps them as **500 `"No endpoint POST …"`**. Capability probing must treat *both* as "route
   absent"; do not assume 404 is the only "not-supported" signal.
 
+### 2.1 Spike 2026-12-25: `validate-migration` on 7.2.0 and 8.0.0 (#967)
+The "absent on all versions" finding above holds through **7.2.0**. Flowable **8.0.0** adds the
+route. Measured on dockerized `flowable/flowable-rest:7.2.0` and `:8.0.0` with the
+`demoMigration` v1/v2 pair and one instance parked on `reviewTask`; pinned by
+`MigrationValidateWireIT`, bodies saved under `backend/src/test/resources/wire/8.0/`.
+
+| `POST /runtime/process-instances/{id}/validate-migration` | 7.2.0 | 8.0.0 |
+|---|---|---|
+| valid document (explicit `reviewTask`→`approveTask`) | **500** `{"message":"Internal server error","exception":"No endpoint POST …/validate-migration."}` | **200** `{"validationMessages":[]}` |
+| missing mapping (`{"toProcessDefinitionId"}` only) | 500, same | **200** `{"validationMessages":["Process instance (id:'…') has a running Activity (id:'reviewTask') that is not mapped for migration (Or its Multi-Instance parent)"]}` |
+| mapping to an activity the target lacks | 500, same | **200**, `"Invalid mapping for 'reviewTask' to 'ghost', cannot be found in the process definition with id 'demoMigration'"` |
+| unknown target definition id | 500, same | **200**, `"Cannot find the process definition to migrate to, with [id:'nope:1:x']"` |
+| unknown instance id | 500, same | **404** `"Could not find a process instance with id '…'."` |
+| `{}` or unparsable body | 500, same | **500** (`"Process definition key cannot be null"` / `"Error parsing Process Instance Migration Document"`) |
+
+- **Request body** is the same migration document as execute (`toProcessDefinitionId` or key +
+  version, `activityMappings`).
+- **Response body has exactly one key, `validationMessages`** (string list). There is **no
+  `migrationValid` flag** on the wire: an empty list is the "valid" answer, and a rejected document
+  is also a 200. A client must read the list, never the status.
+- **Absent on 7.2 is a 500, not a 404** (the 7.x "No endpoint" wrapper, as in the drift note above).
+  It cannot be told apart from an engine fault by status, so the call must be gated by version, not
+  probed.
+- **Side-effect-free:** after every call the instance still had the old `processDefinitionId`, the
+  same single active activity and the same task id.
+- **No by-definition twin:** `POST /repository/process-definitions/{id}/validate-migration` and
+  `…/batch-validate-migration` answer "No endpoint" on 8.0.0. Validation is per instance only.
+- **CMMN twin exists on 8.0.0 (noted, not built):**
+  `POST /cmmn-api/cmmn-runtime/case-instances/{id}/validate-migration` with `{"toCaseDefinitionId"}`
+  answered 200 `{"validationMessages":[]}`; on 7.2.0 it is the same 500 "No endpoint".
+- **Known gap in the validator (upstream #4360, not reproduced here):** it can pass a document whose
+  migrate then fails when loop characteristics changed. An empty list is advice, not clearance.
+
 ## 3. Guardrails — pre-flight, BFF-side, run for BOTH validate and execute
 Mirror `FlowSurgeryService.planChangeState` ORDER exactly:
 1. **RBAC** — ADMIN floor on the engine, **unconditional every environment** (tier-3, like
