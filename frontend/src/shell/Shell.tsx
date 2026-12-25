@@ -23,6 +23,7 @@ import { OpsDrawerProvider } from '../ops/drawerState'
 import { useLegacyViewMigration } from '../views/legacyMigration'
 import { MainNav } from './MainNav'
 import { Omnibox } from './Omnibox'
+import { pageTitle } from './pageTitle'
 import { restoreRouteFocus } from './routeFocus'
 import { ShortcutSheet } from './ShortcutSheet'
 import { useShellShortcuts } from './useShellShortcuts'
@@ -66,6 +67,10 @@ export function Shell() {
   // R-UXQ-02: after a route change, focus never stays on <body> — it lands on the new
   // route's main heading (or nearest survivor).
   useRouteFocus()
+  // #935: the browser-tab title follows the route.
+  useEffect(() => {
+    document.title = pageTitle(pathname)
+  }, [pathname])
   const shortcuts = useShellShortcuts()
   return (
     <ToastProvider>
