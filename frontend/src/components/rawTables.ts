@@ -10,7 +10,6 @@ export const RAW_TABLES: Record<string, number> = {
   'admin/RemediationDemandPage.tsx': 2,
   'case/CaseVersionsPage.tsx': 2,
   'catalog/DefinitionDetailPage.tsx': 2,
-  'catalog/DefinitionsPage.tsx': 1,
   'catalog/DeploymentDetailPage.tsx': 1,
   'catalog/heat/HeatTab.tsx': 1,
   'components/StatusEvidenceModal.tsx': 1,

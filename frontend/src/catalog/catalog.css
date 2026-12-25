@@ -1,0 +1,4 @@
+/* Catalog list pages (P-31-defs, #910). The shell's <main> has no padding of its own. */
+.list-page {
+  padding: 10px 16px;
+}

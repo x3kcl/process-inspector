@@ -61,10 +61,10 @@ describe('DefinitionsPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    const open = await screen.findByRole('link', { name: 'Open' })
+    const open = await screen.findByRole('link', { name: 'engine-a v2' })
     expect(open.getAttribute('href')).toBe('/definitions/engine-a/alpha%3A1%3Aabc')
     expect(screen.getByRole('link', { name: 'Instances' }).getAttribute('href')).toBe(
-      '/search?engineId=engine-a&processDefinitionId=alpha%3A1%3Aabc',
+      '/search?definitionKey=alpha',
     )
     fireEvent.click(screen.getByRole('checkbox', { name: 'Latest version only' }))
     await waitFor(() => {
