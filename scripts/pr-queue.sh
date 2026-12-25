@@ -3,11 +3,18 @@
 # pr-queue.sh — land a pull request through the ci-lib merge queue.
 #
 #   scripts/pr-queue.sh <PR>            refuse unless EVERY pull_request run on the head is green, then add the `queue` label
-#   scripts/pr-queue.sh --watch <PR>    (flag before or after <PR>) block until merged (0), unlabelled by the queue or refused with a queue refusal for the head (mq-verdict refused, mq-red, mq-red-first, mq-red-frozen, mq-skip) (1, prints its comment), timeout (3)
+#   scripts/pr-queue.sh --watch <PR>    (flag before or after <PR>) block until merged (0), unlabelled by the queue or refused with a queue verdict for the head (1, prints it), timeout (3)
 #   scripts/pr-queue.sh --status <PR>   print label, head run, merged flag, and "refused: <code or marker>" when the queue refused the head
 #
+# The verdict comes from the pinned ci-lib: .ci-lib/mq/pr_status.py (PQ_PR_STATUS; #792), which reads the newest
+# mq-verdict record for the current head. Its codes (ci-lib v0.26 mq/verdict.py), refused: lane-red, red-first, red-frozen,
+# conflict, culprit, no-lane-run, withdrawn, policy, same-tree-red; waiting: infra, timeout, not-eligible,
+# policy-unanswered. Where that file is absent (no gate run fetched the library) the script scans the comments
+# itself: an mq-verdict with state=refused, or the markers mq-red, mq-red-first, mq-red-frozen, mq-skip for the head.
+#
 # Exit: 0 ok/merged, 1 head not green / queue dropped or refused the PR, 2 usage or API error, 3 watch timeout.
-# curl + $GITHUB_PERSONAL_ACCESS_TOKEN (never echoed). Env: PQ_SLUG, PQ_INTERVAL (30), PQ_TIMEOUT (3600).
+# curl + $GITHUB_PERSONAL_ACCESS_TOKEN (never echoed; pr_status.py gets it as $FORGE_TOKEN, never as an argument).
+# Env: PQ_SLUG, PQ_INTERVAL (30), PQ_TIMEOUT (3600), PQ_PR_STATUS (path of pr_status.py; empty = scan the comments).
 set -euo pipefail
 
 MODE=label PR=""
@@ -23,6 +30,7 @@ done
 : "${GITHUB_PERSONAL_ACCESS_TOKEN:?set GITHUB_PERSONAL_ACCESS_TOKEN}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PQ_PR_STATUS="${PQ_PR_STATUS-$ROOT/.ci-lib/mq/pr_status.py}"
 SLUG="${PQ_SLUG:-$(git -C "$ROOT" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')}"
 API="https://api.github.com/repos/${SLUG}"
 api() {
@@ -38,9 +46,27 @@ state() {
   api "${API}/pulls/${PR}" | jget 'd["head"]["sha"], str(d["merged"]).lower(), str(any(l["name"]=="queue" for l in d["labels"])).lower()'
 }
 # refusal: the queue keeps the label on a per-head refusal and comments once per head (push a new head). Prints "<tag>" then the
-# comment (nothing if none). Refusals: mq-verdict JSON with state=refused for the head (tag = its code), else the markers
-# mq-red / mq-red-first / mq-red-frozen / mq-skip : <head> (ci-lib merge_queue.py).
+# text for the author (nothing if the head is not refused). With the library: pr_status.py decides (exit 3 = refused, tag = its
+# code; 0 landed, 4 waiting, 5 not queued = no refusal; anything else = unreadable). Without it: an mq-verdict JSON with
+# state=refused for the head (tag = its code), else the markers mq-red / mq-red-first / mq-red-frozen / mq-skip : <head>.
 refusal() {
+  if [[ -n "$PQ_PR_STATUS" && -f "$PQ_PR_STATUS" ]]; then
+    local out rc=0
+    out="$(FORGE_TOKEN="$GITHUB_PERSONAL_ACCESS_TOKEN" python3 "$PQ_PR_STATUS" "$PR" --repo "$SLUG" --forge github --json)" || rc=$?
+    case "$rc" in
+      3) python3 -c "
+import sys,json
+d=json.loads(sys.argv[1])
+print(d.get('code') or 'refused')
+for k,l in (('what','What'),('remedy','Remedy'),('rule_url','Rule')):
+  if d.get(k): print(l+': '+str(d[k]))
+u=(d.get('evidence') or {}).get('run_url')
+if u: print('Run: '+str(u))" "$out" ;;
+      0|4|5) ;;
+      *) return 1 ;;
+    esac
+    return
+  fi
   api "${API}/issues/${PR}/comments?per_page=100" | SHA="$1" python3 -c "
 import sys,json,os,re
 sha=os.environ['SHA']
@@ -107,7 +133,7 @@ while :; do
   fi
   REF="$(refusal "$SHA")" || apierr
   if [[ -n "$REF" ]]; then
-    echo "pr-queue: #${PR} refused by the queue (label kept; push a new head):" >&2
+    echo "pr-queue: #${PR} refused by the queue: $(head -1 <<<"$REF") (label kept; push a new head):" >&2
     tail -n +2 <<<"$REF"
     exit 1
   fi
