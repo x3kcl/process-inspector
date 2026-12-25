@@ -348,6 +348,7 @@ export function AuditLogPage() {
             className="copy-btn"
             title="download the applied filters as CSV — newest 10,000 rows, formula-escaped"
             onClick={exportCsv}
+            disabled={!appliedWindowOk}
           >
             Export CSV
           </button>
