@@ -18,7 +18,31 @@ public record TriageDashboardResponse(
         Map<String, Long> statusCounts, // global ACTIVE/SUSPENDED/COMPLETED, ok-engines only
         Map<String, Map<String, Long>> statusCountsByEngine, // engineId → status → total
         List<ErrorGroup> errorGroups, // sorted by total desc — the triage centerpiece
-        Map<String, PerEngineTriage> perEngine) {
+        Map<String, PerEngineTriage> perEngine,
+        // engineId → failures per definition version, from the DEADLETTER scan only (P-34a, #912).
+        // An ok engine without failures has an empty list; a failed engine has no entry; null on
+        // a dashboard built without it.
+        Map<String, List<DefinitionFailure>> definitionFailures) {
+
+    /** A dashboard without the per-definition failures. */
+    public TriageDashboardResponse(
+            String asOf,
+            List<EngineDto> engines,
+            Map<String, Long> statusCounts,
+            Map<String, Map<String, Long>> statusCountsByEngine,
+            List<ErrorGroup> errorGroups,
+            Map<String, PerEngineTriage> perEngine) {
+        this(asOf, engines, statusCounts, statusCountsByEngine, errorGroups, perEngine, null);
+    }
+
+    /**
+     * Failed instances of one definition version on one engine: the distinct process instances
+     * that hold a dead-letter job (the FAILED status rule), and the create time of the oldest
+     * such job (ISO-8601 UTC; null when no job carried a readable stamp). That is when the job
+     * was created, not the moment it failed. A capped dead-letter scan makes both a lower bound
+     * and is marked by {@code perEngine.deadletterTruncated}.
+     */
+    public record DefinitionFailure(String key, int version, long failedInstances, String oldestFailedJobCreated) {}
 
     /**
      * Per-engine honesty envelope (R-SEM-12): a down engine is an entry with
