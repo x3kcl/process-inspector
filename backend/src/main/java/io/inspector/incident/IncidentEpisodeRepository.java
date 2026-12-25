@@ -12,6 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 /** The episode store (V18, INCIDENT-LEDGER.md §3.2) — one row per open→resolve cycle. */
 public interface IncidentEpisodeRepository extends JpaRepository<IncidentEpisode, Long> {
 
+    /** Start of the oldest episode that is still open; empty when none is (P-70 gauge). */
+    @Query("select min(e.startedAt) from IncidentEpisode e where e.endedAt is null")
+    Optional<Instant> oldestLiveStartedAt();
+
     /** The live episode (exactly one per non-RESOLVED incident — service invariant). */
     Optional<IncidentEpisode> findFirstByIncidentIdAndEndedAtIsNullOrderByStartedAtDesc(long incidentId);
 

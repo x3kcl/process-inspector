@@ -23,6 +23,9 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
 
     Optional<Incident> findBySignatureHashAndAlgoVersion(String signatureHash, int algoVersion);
 
+    /** Incidents in one state — the {@code inspector_incidents} gauge (P-70), read on a schedule. */
+    long countByState(IncidentState state);
+
     /**
      * The S2 list read, most-recently-seen first (bounded, unpaginated-v1 — INCIDENT-LEDGER §6).
      * {@code pageable} is ALWAYS supplied by the service (issue #308: a hard cap+1 page, never an
