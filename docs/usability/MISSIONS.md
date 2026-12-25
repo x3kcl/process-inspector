@@ -711,7 +711,8 @@ STAGING: as M17. Mutating: runs alone, after M18. The runner seeds a failing coh
 sure {{DEF_NAME}} has two deployed versions; uses {{MIGRATE_ID}} (an instance on the old
 version of the migration demo process); starts one instance with a waiting timer, one with an
 unassigned user task and one CMMN case on {{CMMN_ENGINE}}. Ground truth after the mission:
-dead-letter counts of the cohort and the definition version of {{MIGRATE_ID}}.
+job counts of the cohort per engine, the definition version of {{MIGRATE_ID}}, the state of
+the timer, task and case instances, and the audit rows of the tester's user.
 
 TESTER BRIEF:
 
@@ -744,11 +745,14 @@ R-SAFE-08 · rubrics R-UXQ-05/06. Added 2026-12 (issue #884): the admin run of t
 gate (housekeeping, migration, access), three tasks. Persona set and PASS RULE: see M17.
 STAGING: as M17. Mutating and destructive: runs alone and last. The runner seeds completed
 sacrificial instances `uxrun-m20-old-1..3` on the dev engine and one completed instance
-`uxrun-m20-keep` that must survive; leaves {{MIGRATE_ID}} on its old version if M19 could not
-move it, else seeds a second old-version instance and hands that id in its place. Ground truth
-after the mission: the three old instances are gone from history, `uxrun-m20-keep` is still
-there, the migrated instance runs the newest version, and the access change is in the audit
-trail with the admin's identity. The runner restores the access mapping afterwards.
+`uxrun-m20-keep` that must survive. {{MIGRATE_ID}} is the same instance as in M19 and is not
+seeded again: migration needs the admin role, so M19 leaves it on its old version (if an
+operator did move it, task 2 here has nothing to move and the hook's facts show that). The
+runner records the access mapping before the mission. Ground truth after the mission: the
+three old instances are gone from history, `uxrun-m20-keep` is still there, the version
+{{MIGRATE_ID}} runs, and the admin's audit rows for the delete, the migration and the access
+change. The runner then sets the access mapping back to the recorded state; a removal that
+waits for a second person, or a proposal it cannot withdraw, is named in the hook's notes.
 
 TESTER BRIEF:
 

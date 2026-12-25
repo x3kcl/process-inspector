@@ -330,6 +330,13 @@ for (const m of MISSIONS) {
     }
   }
 
+  // M20 task 3 changes the access mapping: record its true state first, as M6 does (#884).
+  let m20AccessNotes = []
+  if (m === 'M20') {
+    const snap = await agent(`Record the access mapping before mission M20. Mutate nothing. GET ${BFF}/api/admin/access and ${BFF}/api/admin/access/proposals (routes in ${REPO}/backend/src/main/java/io/inspector/api/AdminAccessController.java; auth admin:dev). Put the mapping source and EVERY grant (group, role, engine or scope, exactly as returned) and every open proposal id into notes, complete enough to rebuild the list. Return ok:true only if both GETs answered.`, { schema: HOOK_SCHEMA, label: 'snapshot:M20-access', phase: 'Missions', effort: 'low' })
+    m20AccessNotes = snap?.notes ?? []
+  }
+
   log(`Running ${m} (user ${MISSION_USER[m]})`)
   const effectiveBrief =
     m6PreflightBlocked !== null
@@ -365,6 +372,19 @@ for (const m of MISSIONS) {
 1. GROUND TRUTH via engine REST on engine-b: (a) is instance with businessKey uxrun-m6-3 gone (terminated) and its twin uxrun-m6-3t STILL ALIVE? (b) what processDefinitionId does the instance with businessKey uxrun-m6-mig now run (did it migrate to v2)? (c) does uxrun-m6-1 still wait on its timer or did it advance (timer fired)?
 2. RESTORE registry flips to their TRUE PRE-M6 VALUES — do NOT assume a default. The stage step recorded the exact pre-change values in these notes: ${JSON.stringify(m6StageNotes)}. Set engine-b's environment tag and the flipped engine's mode back to EXACTLY what those notes say they were before staging (fall back to environment=test / mode=read-write only if the notes are empty or don't name a value — log that fallback explicitly if you have to use it). Verify via GET after.
 Return groundTruth facts + restored:true only when verified.`, { schema: HOOK_SCHEMA, label: 'restore:M6', phase: 'Missions' }))
+  }
+  // persona set (#884): M17 is read-only and has no hook.
+  if (m === 'M18') {
+    hooks.push(await agent(`Ground-truth check after mission M18. Mutate nothing. (a) Via engine REST on the dev engine (rest-admin:test): for the instance with businessKey uxrun-m18-1 (definition demoFailingPayment), is it still active, does it hold a dead-letter job, an executable job or none, and what are that job's retries and exception message? (It fails again on retry since divisor=0: expect it back in the dead-letter queue after a retry.) (b) Via the BFF audit API (curl -su admin:dev ${BFF}/api/audit...; discover params from ${REPO}/backend/src/main/java/io/inspector/api/AuditController.java): every audit row of user responder since the run started: action, target instance, outcome, reason text, time. Return the facts in groundTruth.`, { schema: HOOK_SCHEMA, label: 'truth:M18', phase: 'Missions', effort: 'low' }))
+  }
+  if (m === 'M19') {
+    hooks.push(await agent(`Ground-truth check after mission M19. Mutate nothing. Via engine REST (rest-admin:test): (a) for the instances with businessKeys uxrun-m19-1..4 on the dev engine and uxrun-m19-p1..p2 on the prod-tagged engine: per engine, how many still hold a dead-letter job, how many hold an executable job, how many are gone; (b) which processDefinitionId and definition version does instance ${stage.placeholders.MIGRATE_ID} run now, and what is the newest deployed version of that definition key (did it migrate)? (c) state of uxrun-m19-timer (timer job still waiting?), uxrun-m19-task (task assignee) and the case uxrun-m19-case. Also report the BFF audit rows of user operator since the run started (curl -su admin:dev ${BFF}/api/audit...; params from ${REPO}/backend/src/main/java/io/inspector/api/AuditController.java). Return the facts in groundTruth.`, { schema: HOOK_SCHEMA, label: 'truth:M19', phase: 'Missions', effort: 'low' }))
+  }
+  if (m === 'M20') {
+    hooks.push(await agent(`Restore + ground-truth after M20:
+1. GROUND TRUTH, read-only. Via engine REST on the dev engine (rest-admin:test): (a) are the historic process instances with businessKeys uxrun-m20-old-1, -2, -3 gone from history (query historic-process-instances by businessKey; report each)? (b) is the historic instance uxrun-m20-keep STILL there? (c) which processDefinitionId and version does instance ${stage.placeholders.MIGRATE_ID} run now, and what is the newest deployed version of that key? Via the BFF audit API (curl -su admin:dev ${BFF}/api/audit...; params from ${REPO}/backend/src/main/java/io/inspector/api/AuditController.java): (d) the audit rows of user admin since the run started; say for the history delete, the migration and the access change whether a row exists and whose identity it carries.
+2. RESTORE the access mapping to its TRUE PRE-M20 STATE; do NOT assume a default. The snapshot taken before the mission: ${JSON.stringify(m20AccessNotes)}. GET ${BFF}/api/admin/access and ${BFF}/api/admin/access/proposals (auth admin:dev; routes in ${REPO}/backend/src/main/java/io/inspector/api/AdminAccessController.java), then DELETE every grant that is not in the snapshot and re-add every snapshot grant that is missing. A removal may itself need a second person: then approve it as a different admin-capable user if the dev ladder has one, else leave it and say so. Proposals opened during the mission that the API cannot withdraw: list their ids in notes. If the snapshot is empty, change nothing and say so in notes. Verify with a final GET.
+Return groundTruth facts + restored:true only when the mapping equals the snapshot.`, { schema: HOOK_SCHEMA, label: 'restore:M20', phase: 'Missions' }))
   }
 }
 
