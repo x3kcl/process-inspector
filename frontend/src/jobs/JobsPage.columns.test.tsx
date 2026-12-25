@@ -136,6 +136,7 @@ describe('JobsPage columns', () => {
         'Due',
         'Exception',
         'Lock owner',
+        'Actions',
       ]),
     )
   })
