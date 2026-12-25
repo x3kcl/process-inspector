@@ -2,31 +2,48 @@
 # Renders docs/CONFIGURATION.md from the Spring configuration metadata the backend build writes
 # (spring-boot-configuration-processor, backend/pom.xml). Selftest: scripts/config-doc-selftest.sh.
 #
-#   bash scripts/config-doc.sh [--check] [metadata.json] [page.md]
+#   bash scripts/config-doc.sh [--check] [--require-descriptions] [metadata.json] [page.md]
 #
-#   (no flag)  write the page
-#   --check    write nothing; exit 1 when the page differs from what the metadata renders to
+#   (no flag)               write the page
+#   --check                 write nothing; exit 1 when the page differs from what the metadata
+#                           renders to
+#   --require-descriptions  exit 1 and name every inspector.* key without a description; nothing
+#                           is written or compared then (selftest: config-doc-coverage-selftest.sh)
 #
 # Exit 2: usage error, or the metadata file is missing (build the backend first).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CHECK=0
+REQUIRE=0
 ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --check) CHECK=1 ;;
+    --require-descriptions) REQUIRE=1 ;;
     -*) echo "config-doc: unknown option $arg" >&2; exit 2 ;;
     *) ARGS+=("$arg") ;;
   esac
 done
-[ "${#ARGS[@]}" -le 2 ] || { echo "usage: config-doc.sh [--check] [metadata.json] [page.md]" >&2; exit 2; }
+[ "${#ARGS[@]}" -le 2 ] || { echo "usage: config-doc.sh [--check] [--require-descriptions] [metadata.json] [page.md]" >&2; exit 2; }
 META="${ARGS[0]:-$ROOT/backend/target/classes/META-INF/spring-configuration-metadata.json}"
 PAGE="${ARGS[1]:-$ROOT/docs/CONFIGURATION.md}"
 
 if [ ! -f "$META" ]; then
   echo "config-doc: no metadata at $META; build the backend first: (cd backend && mvn -o -q compile)" >&2
   exit 2
+fi
+
+if [ "$REQUIRE" = 1 ]; then
+  GAPS="$(jq -r '[.properties[] | select(.name | startswith("inspector."))
+                  | select((.description // "") | test("^\\s*$")) | .name] | unique | .[] | "  " + .' "$META")"
+  if [ -n "$GAPS" ]; then
+    echo "config-doc: these keys have no description:" >&2
+    echo "$GAPS" >&2
+    echo "config-doc: add a Javadoc @param to the record, or an entry in" >&2
+    echo "  backend/src/main/resources/META-INF/additional-spring-configuration-metadata.json" >&2
+    exit 1
+  fi
 fi
 
 render() {

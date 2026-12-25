@@ -243,7 +243,10 @@ engines, `access-admin` reads the access configuration.
 
 The reference of every bound `inspector.*` key is [CONFIGURATION.md](CONFIGURATION.md), generated
 from the configuration metadata of the build (`bash scripts/config-doc.sh`; `--check` fails on a
-stale page).
+stale page, `--require-descriptions` on a key without a description). A new key needs a Javadoc
+`@param` on its record, or an entry in
+`backend/src/main/resources/META-INF/additional-spring-configuration-metadata.json`, which also
+holds the code defaults.
 
 A value outside these ranges fails startup and the message names the property. Null keeps the
 code default. `inspector.triage.refresh-min-interval-s` is not checked (zero or negative disables

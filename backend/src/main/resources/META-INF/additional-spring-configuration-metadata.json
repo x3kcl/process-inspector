@@ -1,0 +1,352 @@
+{
+  "properties": [
+    {
+      "name": "inspector.engines",
+      "description": "Engines registered from configuration. With inspector.registry.source=db the list seeds the database once."
+    },
+    {
+      "name": "inspector.fanout-parallelism",
+      "description": "Engines queried at the same time in one fan-out.",
+      "defaultValue": 8
+    },
+    {
+      "name": "inspector.hierarchy-max-depth",
+      "description": "Parent levels followed at most when a failure in a called process is rolled up to its root instance.",
+      "defaultValue": 10
+    },
+    {
+      "name": "inspector.hierarchy-plan-max-age",
+      "description": "Age after which a stored hierarchy migration plan is refused at submit and deleted by the daily retention job.",
+      "defaultValue": "PT24H"
+    },
+    {
+      "name": "inspector.secret-names.additional",
+      "description": "Extra name parts that mark a variable as secret, so it is masked in audit rows. They add to the built-in list. 2 to 64 letters, digits, _ or -, a letter or digit at both ends."
+    },
+    {
+      "name": "inspector.triage.cache-ttl-s",
+      "description": "Seconds the triage aggregation is cached.",
+      "defaultValue": 20
+    },
+    {
+      "name": "inspector.triage.refresh-min-interval-s",
+      "description": "Seconds between two forced refreshes of the triage page at least. Zero or less turns the limit off.",
+      "defaultValue": 10
+    },
+    {
+      "name": "inspector.triage.stacktrace-sample-cap",
+      "description": "Stack traces fetched per aggregation round to refine the error class shown on a card.",
+      "defaultValue": 25
+    },
+    {
+      "name": "inspector.triage.ack-resurface-threshold-pct",
+      "description": "Growth in percent over the acknowledged count at which an acknowledged error group shows again.",
+      "defaultValue": 20
+    },
+    {
+      "name": "inspector.triage.attention-ordering",
+      "description": "true orders the triage cards by the attention score (docs/ALARM-COST-MODEL.md) instead of by count. The inspector.triage.attention keys have no effect while this is false.",
+      "defaultValue": false
+    },
+    {
+      "name": "inspector.triage.attention.recency-half-life",
+      "description": "Attention score: time after which the recency weight of an error class is halved.",
+      "defaultValue": "PT24H"
+    },
+    {
+      "name": "inspector.triage.attention.arrivals-window-days",
+      "description": "Attention score: trailing days over which arrivals are counted.",
+      "defaultValue": 28
+    },
+    {
+      "name": "inspector.triage.attention.min-closed-episodes",
+      "description": "Attention score: closed episodes an error class needs before its time to resolve is used. Below it the factor is neutral.",
+      "defaultValue": 3
+    },
+    {
+      "name": "inspector.triage.attention.mttr-clamp-low",
+      "description": "Attention score: lower bound of the time-to-resolve factor. At most mttr-clamp-high.",
+      "defaultValue": 0.5
+    },
+    {
+      "name": "inspector.triage.attention.mttr-clamp-high",
+      "description": "Attention score: upper bound of the time-to-resolve factor.",
+      "defaultValue": 2.0
+    },
+    {
+      "name": "inspector.triage.attention.self-heal-floor",
+      "description": "Attention score: lowest value of the self-heal factor, 0 to 1. A value up to 0.25 changes nothing.",
+      "defaultValue": 0.25
+    },
+    {
+      "name": "inspector.triage.attention.self-heal-horizon",
+      "description": "Attention score: self-heal time at which the demotion of a self-healing error class is halved.",
+      "defaultValue": "PT1H"
+    },
+    {
+      "name": "inspector.triage.attention.model-ttl",
+      "description": "Attention score: time the model of the error classes is cached.",
+      "defaultValue": "PT5M"
+    },
+    {
+      "name": "inspector.triage.attention.derived-resurface-threshold",
+      "description": "true derives the resurface threshold of an acknowledged group from the history of its error class instead of taking ack-resurface-threshold-pct.",
+      "defaultValue": false
+    },
+    {
+      "name": "inspector.triage.attention.resurface-floor-pct",
+      "description": "Lower bound in percent of the derived resurface threshold.",
+      "defaultValue": 10
+    },
+    {
+      "name": "inspector.triage.attention.resurface-false-budget-per30-ack-days",
+      "description": "False resurfaces per 30 acknowledged days the derived resurface threshold aims at.",
+      "defaultValue": 1.0
+    },
+    {
+      "name": "inspector.triage.attention.burst-window",
+      "description": "Attention score: width of the window in which arrivals count as a burst.",
+      "defaultValue": "PT10M"
+    },
+    {
+      "name": "inspector.triage.attention.burst-onset",
+      "description": "Attention score: arrivals in one burst window at which a burst starts.",
+      "defaultValue": 10
+    },
+    {
+      "name": "inspector.triage.attention.burst-exit",
+      "description": "Attention score: arrivals in one burst window at which a running burst continues. At most burst-onset.",
+      "defaultValue": 5
+    },
+    {
+      "name": "inspector.triage.attention.burst-weight",
+      "description": "Attention score: weight of an arrival inside a burst, relative to one outside.",
+      "defaultValue": 8.0
+    },
+    {
+      "name": "inspector.bulk.engine-permits",
+      "description": "Bulk dispatches in flight per engine at most, across all jobs.",
+      "defaultValue": 4
+    },
+    {
+      "name": "inspector.bulk.stagger-ms",
+      "description": "Milliseconds between two dispatch starts on one engine.",
+      "defaultValue": 250
+    },
+    {
+      "name": "inspector.bulk.circuit-pause-max-ms",
+      "description": "Milliseconds a bulk item waits at most for an open circuit breaker before it fails.",
+      "defaultValue": 20000
+    },
+    {
+      "name": "inspector.bulk.circuit-pause-poll-ms",
+      "description": "Milliseconds between two looks at the circuit breaker while a bulk item waits.",
+      "defaultValue": 1000
+    },
+    {
+      "name": "inspector.bulk.sse-subscriber-cap",
+      "description": "Live progress streams served at the same time. A browser above the cap falls back to polling.",
+      "defaultValue": 200
+    },
+    {
+      "name": "inspector.bulk.sse-coalesce-ms",
+      "description": "Milliseconds in which repeated progress events of one bulk job are merged into one.",
+      "defaultValue": 250
+    },
+    {
+      "name": "inspector.snapshot.enabled",
+      "description": "false stops the sampler that stores the job-lane counts for the trend charts. The incident ledger gets no data then either.",
+      "defaultValue": true
+    },
+    {
+      "name": "inspector.snapshot.sample-interval",
+      "description": "Time between two samples.",
+      "defaultValue": "PT1M"
+    },
+    {
+      "name": "inspector.snapshot.bucket-width",
+      "description": "Time grid a sample is stored on. A second sample in the same bucket replaces the first.",
+      "defaultValue": "PT1M"
+    },
+    {
+      "name": "inspector.snapshot.retention-days",
+      "description": "Days the samples are kept.",
+      "defaultValue": 400
+    },
+    {
+      "name": "inspector.incidents.enabled",
+      "description": "false stops the incident ledger from recording.",
+      "defaultValue": true
+    },
+    {
+      "name": "inspector.incidents.quiet-window",
+      "description": "Time without a new failure after which an incident is shown as quiet.",
+      "defaultValue": "PT24H"
+    },
+    {
+      "name": "inspector.incidents.regression-min-count",
+      "description": "Live failures at which a resolved incident opens again.",
+      "defaultValue": 1
+    },
+    {
+      "name": "inspector.incidents.retention-days",
+      "description": "Days the incident occurrences are kept.",
+      "defaultValue": 400
+    },
+    {
+      "name": "inspector.incidents.list-cap",
+      "description": "Incidents one list request returns at most. The oldest are left out and the response says that it is truncated.",
+      "defaultValue": 500
+    },
+    {
+      "name": "inspector.self-heal.enabled",
+      "description": "false stops the background update of the self-heal statistics. Reads keep working.",
+      "defaultValue": true
+    },
+    {
+      "name": "inspector.self-heal.window-days",
+      "description": "Days of history the self-heal statistics read.",
+      "defaultValue": 90
+    },
+    {
+      "name": "inspector.self-heal.floor",
+      "description": "Completed retry spells an error class needs before a self-heal rate is shown.",
+      "defaultValue": 10
+    },
+    {
+      "name": "inspector.self-heal.dwell-cycles",
+      "description": "Sampler cycles in a row a newly computed lane must hold before it is displayed.",
+      "defaultValue": 10
+    },
+    {
+      "name": "inspector.audit.ticket-required-on",
+      "defaultValue": "none"
+    },
+    {
+      "name": "inspector.audit.retention-days",
+      "defaultValue": 400
+    },
+    {
+      "name": "inspector.heat.sample-size",
+      "defaultValue": 200
+    },
+    {
+      "name": "inspector.heat.max-sample-size",
+      "defaultValue": 1000
+    },
+    {
+      "name": "inspector.registry.source",
+      "defaultValue": "db"
+    },
+    {
+      "name": "inspector.reveal.max-per-minute",
+      "defaultValue": 10
+    },
+    {
+      "name": "inspector.security.dev-password",
+      "defaultValue": "dev"
+    },
+    {
+      "name": "inspector.security.reload-ttl-s",
+      "defaultValue": 60
+    },
+    {
+      "name": "inspector.security.groups-claim",
+      "defaultValue": "groups"
+    },
+    {
+      "name": "inspector.security.registry-admin-group",
+      "defaultValue": "registry-admin"
+    },
+    {
+      "name": "inspector.security.scope-reads-enforced",
+      "defaultValue": false
+    },
+    {
+      "name": "inspector.security.break-glass.enabled",
+      "defaultValue": false
+    },
+    {
+      "name": "inspector.security.break-glass.username",
+      "defaultValue": "break-glass"
+    },
+    {
+      "name": "inspector.security.break-glass.session-cap-hours",
+      "defaultValue": 4
+    },
+    {
+      "name": "inspector.security.break-glass.sink-file",
+      "defaultValue": "break-glass-audit.jsonl"
+    },
+    {
+      "name": "inspector.security.http.csp",
+      "defaultValue": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    },
+    {
+      "name": "inspector.security.http.csp-report-only",
+      "defaultValue": false
+    },
+    {
+      "name": "inspector.security.http.permissions-policy",
+      "defaultValue": "geolocation=(), camera=(), microphone=(), usb=(), payment=(), magnetometer=(), gyroscope=()"
+    },
+    {
+      "name": "inspector.security.http.hsts-enabled",
+      "defaultValue": false
+    },
+    {
+      "name": "inspector.security.http.hsts-max-age-s",
+      "defaultValue": 31536000
+    },
+    {
+      "name": "inspector.security.http.session-absolute-cap-hours",
+      "defaultValue": 24
+    },
+    {
+      "name": "inspector.security.mapping.source",
+      "defaultValue": "file"
+    },
+    {
+      "name": "inspector.security.oidc.resolve-overage",
+      "defaultValue": false
+    },
+    {
+      "name": "inspector.security.oidc.freshness-window-s",
+      "defaultValue": 900
+    },
+    {
+      "name": "inspector.audit.partition-maintenance.enabled",
+      "type": "java.lang.Boolean",
+      "description": "false stops the scheduled job that creates the monthly audit partitions ahead of time.",
+      "defaultValue": true
+    },
+    {
+      "name": "inspector.audit.retention-purge.enabled",
+      "type": "java.lang.Boolean",
+      "description": "false stops the scheduled purge of audit partitions older than inspector.audit.retention-days.",
+      "defaultValue": true
+    },
+    {
+      "name": "inspector.health.probe-parallelism",
+      "type": "java.lang.Integer",
+      "description": "Engines the health check probes at the same time.",
+      "defaultValue": 8
+    },
+    {
+      "name": "inspector.health.activity-history-probe-ttl",
+      "type": "java.time.Duration",
+      "description": "Time a probed engine capability is remembered before it is probed again.",
+      "defaultValue": "PT6H"
+    },
+    {
+      "name": "inspector.housekeeping.held-definition-keys",
+      "type": "java.lang.String",
+      "description": "Comma-separated process definition keys whose history may not be deleted."
+    },
+    {
+      "name": "inspector.housekeeping.held-business-keys",
+      "type": "java.lang.String",
+      "description": "Comma-separated business keys whose history may not be deleted. A key that ends in * is a prefix."
+    }
+  ]
+}

@@ -11,162 +11,188 @@ entry are not listed: the metadata holds the whole list as one key.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.engines` | `List<EngineConfig>` | | |
-| `inspector.fanout-parallelism` | `Integer` | | |
-| `inspector.hierarchy-max-depth` | `Integer` | | |
-| `inspector.hierarchy-plan-max-age` | `Duration` | | |
+| `inspector.engines` | `List<EngineConfig>` | | Engines registered from configuration. With inspector.registry.source=db the list seeds the database once. |
+| `inspector.fanout-parallelism` | `Integer` | `8` | Engines queried at the same time in one fan-out. |
+| `inspector.hierarchy-max-depth` | `Integer` | `10` | Parent levels followed at most when a failure in a called process is rolled up to its root instance. |
+| `inspector.hierarchy-plan-max-age` | `Duration` | `PT24H` | Age after which a stored hierarchy migration plan is refused at submit and deleted by the daily retention job. |
 
 ## `inspector.audit`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.audit.retention-days` | `Integer` | | |
-| `inspector.audit.ticket-id-pattern` | `String` | | |
-| `inspector.audit.ticket-required-on` | `TicketRequiredOn` | | |
-| `inspector.audit.ticket-url-template` | `String` | | |
+| `inspector.audit.retention-days` | `Integer` | `400` | Days an audit partition is kept before the purge may drop it. At least 400. |
+| `inspector.audit.ticket-id-pattern` | `String` | | Regular expression a ticket id must match. Unset: every non-blank id is accepted. |
+| `inspector.audit.ticket-required-on` | `TicketRequiredOn` | `none` | Where a mutation needs a ticket id: none, prod (production engines only) or all. |
+| `inspector.audit.ticket-url-template` | `String` | | http or https URL with exactly one {ticketId} token. The UI turns ticket ids into links with it. |
+
+## `inspector.audit.partition-maintenance`
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `inspector.audit.partition-maintenance.enabled` | `Boolean` | `true` | false stops the scheduled job that creates the monthly audit partitions ahead of time. |
+
+## `inspector.audit.retention-purge`
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `inspector.audit.retention-purge.enabled` | `Boolean` | `true` | false stops the scheduled purge of audit partitions older than inspector.audit.retention-days. |
 
 ## `inspector.bulk`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.bulk.circuit-pause-max-ms` | `Integer` | | |
-| `inspector.bulk.circuit-pause-poll-ms` | `Integer` | | |
-| `inspector.bulk.engine-permits` | `Integer` | | |
-| `inspector.bulk.sse-coalesce-ms` | `Integer` | | |
-| `inspector.bulk.sse-subscriber-cap` | `Integer` | | |
-| `inspector.bulk.stagger-ms` | `Integer` | | |
+| `inspector.bulk.circuit-pause-max-ms` | `Integer` | `20000` | Milliseconds a bulk item waits at most for an open circuit breaker before it fails. |
+| `inspector.bulk.circuit-pause-poll-ms` | `Integer` | `1000` | Milliseconds between two looks at the circuit breaker while a bulk item waits. |
+| `inspector.bulk.engine-permits` | `Integer` | `4` | Bulk dispatches in flight per engine at most, across all jobs. |
+| `inspector.bulk.sse-coalesce-ms` | `Integer` | `250` | Milliseconds in which repeated progress events of one bulk job are merged into one. |
+| `inspector.bulk.sse-subscriber-cap` | `Integer` | `200` | Live progress streams served at the same time. A browser above the cap falls back to polling. |
+| `inspector.bulk.stagger-ms` | `Integer` | `250` | Milliseconds between two dispatch starts on one engine. |
+
+## `inspector.health`
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `inspector.health.activity-history-probe-ttl` | `Duration` | `PT6H` | Time a probed engine capability is remembered before it is probed again. |
+| `inspector.health.probe-parallelism` | `Integer` | `8` | Engines the health check probes at the same time. |
 
 ## `inspector.heat`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.heat.max-sample-size` | `Integer` | | |
-| `inspector.heat.sample-size` | `Integer` | | |
+| `inspector.heat.max-sample-size` | `Integer` | `1000` | Largest sample a request may ask for. 1 to 1000. |
+| `inspector.heat.sample-size` | `Integer` | `200` | Finished instances a definition heat map reads by default. 1 to 1000, at most max-sample-size. |
+
+## `inspector.housekeeping`
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `inspector.housekeeping.held-business-keys` | `String` | | Comma-separated business keys whose history may not be deleted. A key that ends in * is a prefix. |
+| `inspector.housekeeping.held-definition-keys` | `String` | | Comma-separated process definition keys whose history may not be deleted. |
 
 ## `inspector.incidents`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.incidents.enabled` | `Boolean` | | |
-| `inspector.incidents.list-cap` | `Integer` | | |
-| `inspector.incidents.quiet-window` | `Duration` | | |
-| `inspector.incidents.regression-min-count` | `Integer` | | |
-| `inspector.incidents.retention-days` | `Integer` | | |
+| `inspector.incidents.enabled` | `Boolean` | `true` | false stops the incident ledger from recording. |
+| `inspector.incidents.list-cap` | `Integer` | `500` | Incidents one list request returns at most. The oldest are left out and the response says that it is truncated. |
+| `inspector.incidents.quiet-window` | `Duration` | `PT24H` | Time without a new failure after which an incident is shown as quiet. |
+| `inspector.incidents.regression-min-count` | `Integer` | `1` | Live failures at which a resolved incident opens again. |
+| `inspector.incidents.retention-days` | `Integer` | `400` | Days the incident occurrences are kept. |
 
 ## `inspector.registry`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.registry.egress-allowlist` | `List<String>` | | |
-| `inspector.registry.egress-ports` | `Set<Integer>` | | |
-| `inspector.registry.source` | `Source` | | |
+| `inspector.registry.egress-allowlist` | `List<String>` | | Host patterns (for example *.corp.example.com) and CIDR blocks an engine URL may point to. Empty permits nothing. |
+| `inspector.registry.egress-ports` | `Set<Integer>` | | TCP ports an engine URL may use. Empty: every port on an allowed host. |
+| `inspector.registry.source` | `Source` | `db` | db: engines are stored in the database and edited in the application; inspector.engines seeds it once. config: engines come from configuration only and cannot be edited in the application. |
 
 ## `inspector.reveal`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.reveal.max-per-minute` | `Integer` | | |
+| `inspector.reveal.max-per-minute` | `Integer` | `10` | Secret reveals one user may make in any 60 seconds. 1 to 1000. |
 
 ## `inspector.secret-names`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.secret-names.additional` | `List<String>` | | |
+| `inspector.secret-names.additional` | `List<String>` | | Extra name parts that mark a variable as secret, so it is masked in audit rows. They add to the built-in list. 2 to 64 letters, digits, _ or -, a letter or digit at both ends. |
 
 ## `inspector.security`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.security.alert-webhook-url-ref` | `String` | | |
-| `inspector.security.dev-password` | `String` | | |
-| `inspector.security.groups-claim` | `String` | | |
-| `inspector.security.metrics-group` | `String` | | |
-| `inspector.security.public-password` | `String` | | |
-| `inspector.security.public-users` | `List<String>` | | |
-| `inspector.security.registry-admin-group` | `String` | | |
-| `inspector.security.reload-ttl-s` | `Integer` | | |
-| `inspector.security.scope-mapping-file` | `String` | | |
-| `inspector.security.scope-reads-enforced` | `Boolean` | | |
+| `inspector.security.alert-webhook-url-ref` | `String` | | Name of the environment variable that holds the URL of the security- alert webhook, never the URL itself. Unset: alerts go to the log only. |
+| `inspector.security.dev-password` | `String` | `dev` | Password of the built-in users of the non-OIDC sign-in. For development and demos only. |
+| `inspector.security.groups-claim` | `String` | `groups` | Token claim that lists the groups of the user. |
+| `inspector.security.metrics-group` | `String` | | Group whose members may read the metrics. Blank: no group grants it. |
+| `inspector.security.public-password` | `String` | | Password of the public demo users named in public-users, on the non-OIDC sign-in. Set it together with public-users; it must differ from dev-password, which must then be set too. |
+| `inspector.security.public-users` | `List<String>` | | Sign-in names that use public-password. Every other built-in user keeps dev- password. |
+| `inspector.security.registry-admin-group` | `String` | `registry-admin` | Group whose members may register and edit engines. |
+| `inspector.security.reload-ttl-s` | `Integer` | `60` | Seconds after which the mapping file is read again. A value above 60 counts as 60. |
+| `inspector.security.scope-mapping-file` | `String` | | Path of the mounted YAML file that maps identity-provider groups to scopes. Blank: no group grant resolves. |
+| `inspector.security.scope-reads-enforced` | `Boolean` | `false` | true limits search and triage results to the engines and tenants the grants of the user cover. The oidc profile sets it to true. |
 
 ## `inspector.security.break-glass`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.security.break-glass.enabled` | `Boolean` | | |
-| `inspector.security.break-glass.session-cap-hours` | `Integer` | | |
-| `inspector.security.break-glass.sink-file` | `String` | | |
-| `inspector.security.break-glass.username` | `String` | | |
+| `inspector.security.break-glass.enabled` | `Boolean` | `false` | true turns the sealed local admin account on. The account also needs the environment variable INSPECTOR_BREAK_GLASS_PASSWORD. |
+| `inspector.security.break-glass.session-cap-hours` | `Integer` | `4` | Hours after which a break-glass session ends. A value above 4 counts as 4. |
+| `inspector.security.break-glass.sink-file` | `String` | `break-glass-audit.jsonl` | File that receives the break-glass audit records while the database is unreachable. |
+| `inspector.security.break-glass.username` | `String` | `break-glass` | Sign-in name of the break-glass account. |
 
 ## `inspector.security.http`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.security.http.csp` | `String` | | |
-| `inspector.security.http.csp-report-only` | `Boolean` | | |
-| `inspector.security.http.hsts-enabled` | `Boolean` | `false` | |
-| `inspector.security.http.hsts-max-age-s` | `Long` | | |
-| `inspector.security.http.permissions-policy` | `String` | | |
-| `inspector.security.http.session-absolute-cap-hours` | `Integer` | | |
+| `inspector.security.http.csp` | `String` | `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` | Content-Security-Policy value. Blank uses the built-in policy, which fits the bundled UI. |
+| `inspector.security.http.csp-report-only` | `Boolean` | `false` | true sends the policy as Content-Security-Policy-Report-Only instead of enforcing it. |
+| `inspector.security.http.hsts-enabled` | `Boolean` | `false` | true makes the application send Strict-Transport-Security. Leave it off when the reverse proxy sends the header. |
+| `inspector.security.http.hsts-max-age-s` | `Long` | `31536000` | max-age of Strict-Transport-Security in seconds. Used only when hsts-enabled is true. |
+| `inspector.security.http.permissions-policy` | `String` | `geolocation=(), camera=(), microphone=(), usb=(), payment=(), magnetometer=(), gyroscope=()` | Permissions-Policy value. Blank uses the built-in policy, which denies geolocation, camera, microphone, USB, payment and motion sensors. |
+| `inspector.security.http.session-absolute-cap-hours` | `Integer` | `24` | Hours after which a session ends, whatever its activity. Zero or less uses the default. The idle timeout is server.servlet.session.timeout. |
 
 ## `inspector.security.mapping`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.security.mapping.access-admin-group` | `String` | | |
-| `inspector.security.mapping.source` | `String` | | |
+| `inspector.security.mapping.access-admin-group` | `String` | | Group whose members always administer access, whatever the file or the database holds. Blank: no such floor. |
+| `inspector.security.mapping.source` | `String` | `file` | Where the mapping of groups to scopes lives. file: the mounted YAML file, read- only in the application. db: the database, editable in the application. |
 
 ## `inspector.security.oidc`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.security.oidc.freshness-window-s` | `Integer` | | |
-| `inspector.security.oidc.issuer` | `String` | | |
-| `inspector.security.oidc.resolve-overage` | `Boolean` | `false` | |
+| `inspector.security.oidc.freshness-window-s` | `Integer` | `900` | Seconds after a sign-in in which a dangerous action needs no new sign- in. A value above 900 counts as 900. |
+| `inspector.security.oidc.issuer` | `String` | | The one trusted issuer URI. Groups in a token of any other issuer are ignored. Blank turns this extra check off. |
+| `inspector.security.oidc.resolve-overage` | `Boolean` | `false` | What happens when Microsoft Entra sends a groups overage instead of the groups. false: the sign-in fails with a clear message. true: an installed OverageGroupResolver looks the groups up; without one the sign-in still fails. |
 
 ## `inspector.self-heal`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.self-heal.dwell-cycles` | `Integer` | | |
-| `inspector.self-heal.enabled` | `Boolean` | | |
-| `inspector.self-heal.floor` | `Integer` | | |
-| `inspector.self-heal.window-days` | `Integer` | | |
+| `inspector.self-heal.dwell-cycles` | `Integer` | `10` | Sampler cycles in a row a newly computed lane must hold before it is displayed. |
+| `inspector.self-heal.enabled` | `Boolean` | `true` | false stops the background update of the self-heal statistics. Reads keep working. |
+| `inspector.self-heal.floor` | `Integer` | `10` | Completed retry spells an error class needs before a self-heal rate is shown. |
+| `inspector.self-heal.window-days` | `Integer` | `90` | Days of history the self-heal statistics read. |
 
 ## `inspector.snapshot`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.snapshot.bucket-width` | `Duration` | | |
-| `inspector.snapshot.enabled` | `Boolean` | | |
-| `inspector.snapshot.retention-days` | `Integer` | | |
-| `inspector.snapshot.sample-interval` | `Duration` | | |
+| `inspector.snapshot.bucket-width` | `Duration` | `PT1M` | Time grid a sample is stored on. A second sample in the same bucket replaces the first. |
+| `inspector.snapshot.enabled` | `Boolean` | `true` | false stops the sampler that stores the job-lane counts for the trend charts. The incident ledger gets no data then either. |
+| `inspector.snapshot.retention-days` | `Integer` | `400` | Days the samples are kept. |
+| `inspector.snapshot.sample-interval` | `Duration` | `PT1M` | Time between two samples. |
 
 ## `inspector.triage`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.triage.ack-resurface-threshold-pct` | `Integer` | | |
-| `inspector.triage.attention-ordering` | `Boolean` | | |
-| `inspector.triage.cache-ttl-s` | `Integer` | | |
-| `inspector.triage.refresh-min-interval-s` | `Integer` | | |
-| `inspector.triage.stacktrace-sample-cap` | `Integer` | | |
+| `inspector.triage.ack-resurface-threshold-pct` | `Integer` | `20` | Growth in percent over the acknowledged count at which an acknowledged error group shows again. |
+| `inspector.triage.attention-ordering` | `Boolean` | `false` | true orders the triage cards by the attention score (docs/ALARM-COST-MODEL.md) instead of by count. The inspector.triage.attention keys have no effect while this is false. |
+| `inspector.triage.cache-ttl-s` | `Integer` | `20` | Seconds the triage aggregation is cached. |
+| `inspector.triage.refresh-min-interval-s` | `Integer` | `10` | Seconds between two forced refreshes of the triage page at least. Zero or less turns the limit off. |
+| `inspector.triage.stacktrace-sample-cap` | `Integer` | `25` | Stack traces fetched per aggregation round to refine the error class shown on a card. |
 
 ## `inspector.triage.attention`
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.triage.attention.arrivals-window-days` | `Integer` | | |
-| `inspector.triage.attention.burst-exit` | `Integer` | | |
-| `inspector.triage.attention.burst-onset` | `Integer` | | |
-| `inspector.triage.attention.burst-weight` | `Double` | | |
-| `inspector.triage.attention.burst-window` | `Duration` | | |
-| `inspector.triage.attention.derived-resurface-threshold` | `Boolean` | | |
-| `inspector.triage.attention.min-closed-episodes` | `Integer` | | |
-| `inspector.triage.attention.model-ttl` | `Duration` | | |
-| `inspector.triage.attention.mttr-clamp-high` | `Double` | | |
-| `inspector.triage.attention.mttr-clamp-low` | `Double` | | |
-| `inspector.triage.attention.recency-half-life` | `Duration` | | |
-| `inspector.triage.attention.resurface-false-budget-per30-ack-days` | `Double` | | |
-| `inspector.triage.attention.resurface-floor-pct` | `Integer` | | |
-| `inspector.triage.attention.self-heal-floor` | `Double` | | |
-| `inspector.triage.attention.self-heal-horizon` | `Duration` | | |
+| `inspector.triage.attention.arrivals-window-days` | `Integer` | `28` | Attention score: trailing days over which arrivals are counted. |
+| `inspector.triage.attention.burst-exit` | `Integer` | `5` | Attention score: arrivals in one burst window at which a running burst continues. At most burst-onset. |
+| `inspector.triage.attention.burst-onset` | `Integer` | `10` | Attention score: arrivals in one burst window at which a burst starts. |
+| `inspector.triage.attention.burst-weight` | `Double` | `8` | Attention score: weight of an arrival inside a burst, relative to one outside. |
+| `inspector.triage.attention.burst-window` | `Duration` | `PT10M` | Attention score: width of the window in which arrivals count as a burst. |
+| `inspector.triage.attention.derived-resurface-threshold` | `Boolean` | `false` | true derives the resurface threshold of an acknowledged group from the history of its error class instead of taking ack-resurface-threshold-pct. |
+| `inspector.triage.attention.min-closed-episodes` | `Integer` | `3` | Attention score: closed episodes an error class needs before its time to resolve is used. Below it the factor is neutral. |
+| `inspector.triage.attention.model-ttl` | `Duration` | `PT5M` | Attention score: time the model of the error classes is cached. |
+| `inspector.triage.attention.mttr-clamp-high` | `Double` | `2` | Attention score: upper bound of the time-to-resolve factor. |
+| `inspector.triage.attention.mttr-clamp-low` | `Double` | `0.5` | Attention score: lower bound of the time-to-resolve factor. At most mttr-clamp-high. |
+| `inspector.triage.attention.recency-half-life` | `Duration` | `PT24H` | Attention score: time after which the recency weight of an error class is halved. |
+| `inspector.triage.attention.resurface-false-budget-per30-ack-days` | `Double` | `1` | False resurfaces per 30 acknowledged days the derived resurface threshold aims at. |
+| `inspector.triage.attention.resurface-floor-pct` | `Integer` | `10` | Lower bound in percent of the derived resurface threshold. |
+| `inspector.triage.attention.self-heal-floor` | `Double` | `0.25` | Attention score: lowest value of the self-heal factor, 0 to 1. A value up to 0.25 changes nothing. |
+| `inspector.triage.attention.self-heal-horizon` | `Duration` | `PT1H` | Attention score: self-heal time at which the demotion of a self-healing error class is halved. |
