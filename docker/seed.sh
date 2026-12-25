@@ -16,6 +16,8 @@
 # reset the harness (docker compose down -v) or deploy the new version manually.
 # Instance starts are NOT idempotent by design: every run adds one instance per arc
 # (the dev playground grows; CI runners are ephemeral).
+# The demo extras (seed_demo_extras, 6.8+) ARE idempotent: a second run adds none of them
+# (scripts/seed-selftest.sh pins that).
 set -euo pipefail
 
 # The flowable-rest images' well-known account. Reassigned per engine during discovery —
@@ -78,6 +80,24 @@ deploy_if_missing() { # engine key file
     fi
   else
     echo "  definition '$key' present — skipping deploy."
+  fi
+}
+
+# A further version of a key that deploy_if_missing already put there: posts the file only
+# while that version number is missing, so a re-run never adds a third version.
+deploy_version_if_missing() { # engine key version file
+  local engine="$1" key="$2" version="$3" file="$4" total
+  total=$(curl -sfu "$CRED" "$engine/repository/process-definitions?key=$key&version=$version" | json_total)
+  if [ "$total" = "0" ]; then
+    echo "  deploying $file (version $version of '$key') ..."
+    curl -sfu "$CRED" -F "file=@$DIR/processes/$file" "$engine/repository/deployments" >/dev/null
+    total=$(curl -sfu "$CRED" "$engine/repository/process-definitions?key=$key&version=$version" | json_total)
+    if [ "$total" = "0" ]; then
+      echo "  ERROR: $file deployed but version $version of '$key' did not appear — parse failure or wrong key?" >&2
+      exit 1
+    fi
+  else
+    echo "  definition '$key' version $version present — skipping deploy."
   fi
 }
 
@@ -180,6 +200,96 @@ seed_acme() { # engine
   done
   deliver_message "$E" "$first" catchPayment paymentConfirmed
   echo "  -> delivered correlated paymentConfirmed to $first (order shipped)"
+}
+
+# What the demo needs beyond the failure arcs (#874): a definition with two versions, a
+# recurring timer, finished runs for the definition heat tab and one CMMN case. Gated to 6.8+
+# like the ACME suite. Unlike the arcs above every item is guarded, so a re-run (the demo stack
+# seeds on each deploy) adds nothing.
+HEAT_RUNS=5
+seed_demo_extras() { # engine
+  local E="$1" C pid n have running try ex routes
+  if ! engine_is_68plus "$E"; then
+    echo "  demo extras skipped — engine predates 6.8."
+    return
+  fi
+  echo "  -- demo extras --"
+
+  # Second version of acmeLeaveRequest (same ids, one renamed task). The leave instance
+  # seed_acme started before this is on version 1; later runs start theirs on version 2.
+  deploy_version_if_missing "$E" acmeLeaveRequest 2 acme-leave-request-v2.bpmn20.xml
+
+  # Recurring timer: one instance, its boundary timer fires every 30 days and re-arms.
+  deploy_if_missing "$E" demoRecurringTimer demo-recurring-timer.bpmn20.xml
+  running=$(curl -sfu "$CRED" "$E/runtime/process-instances?processDefinitionKey=demoRecurringTimer&size=1" | json_total)
+  if [ "$running" = "0" ]; then
+    pid=$(start_instance "$E" '{"processDefinitionKey":"demoRecurringTimer","businessKey":"REVIEW-MONTHLY"}')
+    echo "  demoRecurringTimer $pid (R/P30D boundary timer — recurring, due in 30 days)"
+  else
+    echo "  demoRecurringTimer already live — skipping."
+  fi
+
+  # Finished heatProbe runs for the heat tab (the recipe of HeatITBase): each run waits 3 s on
+  # a timer, then on the message heatProbeGo, which is delivered here. Only the missing runs are
+  # started; a run an earlier seed left waiting is picked up by the same loop.
+  deploy_if_missing "$E" heatProbe heat-probe.bpmn20.xml
+  have=$(curl -sfu "$CRED" "$E/history/historic-process-instances?processDefinitionKey=heatProbe&finished=true&size=1" | json_total)
+  if [ "$have" -ge "$HEAT_RUNS" ]; then
+    echo "  heatProbe          $have finished runs present — skipping."
+  else
+    running=$(curl -sfu "$CRED" "$E/runtime/process-instances?processDefinitionKey=heatProbe&size=1" | json_total)
+    routes="A B A A B"
+    n=$((have + running))
+    while [ "$n" -lt "$HEAT_RUNS" ]; do
+      n=$((n + 1))
+      start_instance "$E" "{\"processDefinitionKey\":\"heatProbe\",\"businessKey\":\"HEAT-$n\",\"variables\":[{\"name\":\"route\",\"type\":\"string\",\"value\":\"$(echo "$routes" | cut -d' ' -f"$n")\"}]}" >/dev/null
+    done
+    try=0
+    while [ "$have" -lt "$HEAT_RUNS" ] && [ "$try" -lt 60 ]; do
+      [ "$try" = "0" ] || sleep "${SEED_POLL_SECONDS:-1}"
+      try=$((try + 1))
+      for ex in $(curl -sfu "$CRED" "$E/runtime/executions?processDefinitionKey=heatProbe&messageEventSubscriptionName=heatProbeGo&size=100" \
+        | python3 -c 'import sys,json;print(" ".join(x["id"] for x in json.load(sys.stdin)["data"]))'); do
+        curl -sfu "$CRED" -X PUT -H 'Content-Type: application/json' \
+          -d '{"action":"messageEventReceived","messageName":"heatProbeGo"}' "$E/runtime/executions/$ex" >/dev/null
+      done
+      have=$(curl -sfu "$CRED" "$E/history/historic-process-instances?processDefinitionKey=heatProbe&finished=true&size=1" | json_total)
+    done
+    if [ "$have" -lt "$HEAT_RUNS" ]; then
+      echo "  WARNING: heatProbe has $have of $HEAT_RUNS finished runs after $try polls — the next seed run completes them." >&2
+    else
+      echo "  heatProbe          $have finished runs (heat tab fixture)"
+    fi
+  fi
+
+  # One CMMN case. The CMMN API sits next to the process API: /service (flowable-rest) or
+  # /process-api (embedded engine) -> /cmmn-api. An engine without it keeps the seed green.
+  case "$E" in
+    */service) C="${E%/service}/cmmn-api" ;;
+    */process-api) C="${E%/process-api}/cmmn-api" ;;
+    *) C="" ;;
+  esac
+  if [ -z "$C" ] || ! have=$(curl -sfu "$CRED" "$C/cmmn-repository/case-definitions?key=demoCaseDetail" | json_total 2>/dev/null); then
+    echo "  demoCaseDetail skipped — no CMMN API next to $E."
+    return
+  fi
+  if [ "$have" = "0" ]; then
+    echo "  deploying demo-case-detail.cmmn.xml ..."
+    curl -sfu "$CRED" -F "file=@$DIR/processes/demo-case-detail.cmmn.xml" "$C/cmmn-repository/deployments" >/dev/null
+    have=$(curl -sfu "$CRED" "$C/cmmn-repository/case-definitions?key=demoCaseDetail" | json_total)
+    if [ "$have" = "0" ]; then
+      echo "  ERROR: demo-case-detail.cmmn.xml deployed but case definition 'demoCaseDetail' did not appear." >&2
+      exit 1
+    fi
+  fi
+  running=$(curl -sfu "$CRED" "$C/cmmn-runtime/case-instances?caseDefinitionKey=demoCaseDetail&size=1" | json_total)
+  if [ "$running" = "0" ]; then
+    pid=$(curl -sfu "$CRED" -H 'Content-Type: application/json' \
+      -d '{"caseDefinitionKey":"demoCaseDetail","businessKey":"CASE-DEMO-1"}' "$C/cmmn-runtime/case-instances" | json_id)
+    echo "  demoCaseDetail     $pid (CMMN case: one open human task, one dead-lettered service task)"
+  else
+    echo "  demoCaseDetail     already live — skipping."
+  fi
 }
 
 seed_engine() { # base-url
@@ -303,6 +413,7 @@ seed_engine() { # base-url
   fi
 
   seed_acme "$E"
+  seed_demo_extras "$E"
 }
 
 seed_descriptors() { # newline-separated port|path|cred descriptors

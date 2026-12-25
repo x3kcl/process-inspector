@@ -105,6 +105,20 @@ executor's acquire poll adds ~9-10 s to every retry, so the budget is wall clock
 nominal cycle (see TEST-STRATEGY §9). Both outcomes remain real engine behavior: the escalation
 is an organic retry exhaustion, never a job moved to the dead-letter lane by the test.
 
+#### 1.1c Demo extras (#874)
+
+*Status: landed, started by `docker/seed.sh` (`seed_demo_extras`) after the ACME suite, by default (no opt-in), gated to
+Flowable **6.8+**. Unlike the FIX-PROC and FIX-ACME arcs, every item is guarded: a second seed run adds none of
+them (`scripts/seed-selftest.sh`). They give the definition, timer, heat and case views something
+to show; no IT depends on them.*
+
+| ID | Key | Shape | Manufactures |
+|---|---|---|---|
+| FIX-DEMO-01 | `acmeLeaveRequest` version 2 (`acme-leave-request-v2.bpmn20.xml`) | same element ids as version 1; `validateBalance` renamed to "Validate balance and blackout dates" | a definition with two versions; the leave instance of the first seed run stays on version 1, later runs start on version 2 |
+| FIX-DEMO-02 | `demoRecurringTimer` | user task with a non-interrupting boundary timer, `timeCycle` `R/P30D`; started only while no instance is running | one repeating timer job, due about 30 days out (never overdue) |
+| FIX-DEMO-03 | `heatProbe` (`heat-probe.bpmn20.xml`, the file of `HeatITBase`) | runs started with `route` A or B and driven to their end by delivering `heatProbeGo`; only while fewer than 5 are finished | 5 finished runs with both outcomes for the definition heat tab. The heat ITs delete every `heatProbe` instance before and after their run |
+| FIX-DEMO-04 | `demoCaseDetail` (CMMN, `demo-case-detail.cmmn.xml`) | deployed and started once on the CMMN API next to the process API (`/service` or `/process-api` → `/cmmn-api`); skipped when that API does not answer | one live case: an open human task and a dead-lettered async service task, so one out-of-scope (CMMN) dead-letter job per seeded 6.8+ engine |
+
 ### 1.2 The SPEC §3 flag matrix → fixture map (mandatory cells, TEST-STRATEGY §6)
 
 | Matrix cell | Recipe (all over REST; poll-with-deadline, never sleeps) | Fixture ID |
