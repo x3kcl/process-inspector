@@ -264,7 +264,7 @@ Replaced by:
 
 **Main navigation (#870):** the topbar holds one `<nav aria-label="Main">` with the entries
 grouped as Operate (Ops log, Find tasks, Task browser, Jobs, Incidents), Browse (Definitions,
-Deployments) and Admin (Housekeeping, Engines, Access, Demand check). The link of the current
+Deployments, Cases) and Admin (Housekeeping, Engines, Access, Demand check). The link of the current
 page, sub-routes included, carries `aria-current="page"`. An entry the user may not open stays
 visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTRY_ADMIN",
 "needs ACCESS_ADMIN"); it is not a link and not a tab stop. An admin-only user sees only the
@@ -1024,6 +1024,11 @@ once on Enter, and every column sorts in the browser; an ADMIN deletes one throu
 tier-3 verb (cascade off unless set, live-instance count re-checked at execute, typed
 deployment id on prod). Case definitions on a 6.8+ engine appear in the catalog; their
 diagram and BPMN job lanes say so instead of pretending to be process definitions.
+`/cases` ("Cases" in the navigation, #905) is the CMMN entry point: the latest case
+definitions from the same catalog, on the engines with the `scopeType` capability, each with
+links to the definition and to its versions; an engine without CMMN is named, and with no
+such engine the page says so and asks for nothing. It lists case definitions, not case
+instances: one case opens through the ID box.
 Uploading a deployment stays out (§11, decision #505).
 
 **Definition heat (#784 API, #785 Heat tab).** `GET

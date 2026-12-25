@@ -26,6 +26,7 @@ const ENTRIES: readonly NavEntryDef[] = [
   { group: 'Operate', label: 'Incidents', to: '/incidents' },
   { group: 'Browse', label: 'Definitions', to: '/definitions' },
   { group: 'Browse', label: 'Deployments', to: '/deployments' },
+  { group: 'Browse', label: 'Cases', to: '/cases' },
   { group: 'Admin', label: 'Housekeeping', to: '/admin/housekeeping', needs: 'ADMIN' },
   { group: 'Admin', label: 'Engines', to: '/admin/engines', needs: 'REGISTRY_ADMIN' },
   { group: 'Admin', label: 'Access', to: '/admin/access', needs: 'ACCESS_ADMIN' },
