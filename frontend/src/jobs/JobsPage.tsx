@@ -2,10 +2,13 @@
 // On the list kit (P-31-jobs, #902): lane, age and sort live in the URL (useUrlFilters), a
 // typed age reaches the request after 400 ms (useDebouncedValue) or at once on Enter, the
 // states come from QueryState and the rows from DataTable.
+// P-32b (#903): engine, due window and definition narrow the list through the URL keys
+// engine, dueWithin and definition; the three system views are links that set them.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
+import { useEngines } from '../api/useEngines'
 import type { components } from '../api/schema'
 import { DataTable, formatSort, parseSort, type Column } from '../components/DataTable'
 import { QueryState } from '../components/QueryState'
@@ -31,6 +34,17 @@ function epoch(iso: string | undefined): number | null {
   return Number.isNaN(ms) ? null : ms
 }
 
+/** The value, or a dash when the engine sent none. */
+function orDash(value: string | number | undefined) {
+  return value == null || value === '' ? '—' : value
+}
+
+const VIEWS = [
+  { label: 'Timers due in the next hour', to: '/jobs?lane=timer&dueWithin=60' },
+  { label: 'Executable older than 15 min', to: '/jobs?lane=executable&older=15' },
+  { label: 'Dead-letter', to: '/jobs?lane=deadletter' },
+]
+
 const COLUMNS: Column<Row>[] = [
   { id: 'engine', header: 'Engine', cell: (row) => row.engineId, sortValue: (row) => row.engineId },
   { id: 'job', header: 'Job', cell: (row) => <code>{row.jobId}</code> },
@@ -47,6 +61,45 @@ const COLUMNS: Column<Row>[] = [
       ),
   },
   {
+    id: 'definition',
+    header: 'Definition',
+    cell: (row) =>
+      row.processDefinitionId != null && row.engineId != null ? (
+        <Link to={`/definitions/${row.engineId}/${encodeURIComponent(row.processDefinitionId)}`}>
+          {row.processDefinitionId}
+        </Link>
+      ) : (
+        '—'
+      ),
+    sortValue: (row) => row.processDefinitionId,
+  },
+  { id: 'element', header: 'Element', cell: (row) => orDash(row.elementId) },
+  {
+    id: 'retries',
+    header: 'Retries',
+    cell: (row) => orDash(row.retries),
+    sortValue: (row) => row.retries,
+    align: 'right',
+  },
+  {
+    id: 'due',
+    header: 'Due',
+    cell: (row) => (row.dueDate == null ? '—' : <Ts iso={row.dueDate} />),
+    sortValue: (row) => epoch(row.dueDate),
+  },
+  {
+    id: 'exception',
+    header: 'Exception',
+    // First line only; the full text is one hover away.
+    cell: (row) =>
+      row.exceptionMessage == null || row.exceptionMessage === '' ? (
+        '—'
+      ) : (
+        <span title={row.exceptionMessage}>{row.exceptionMessage.split('\n')[0]}</span>
+      ),
+  },
+  { id: 'lock', header: 'Lock owner', cell: (row) => orDash(row.lockOwner) },
+  {
     id: 'created',
     header: 'Created',
     cell: (row) => (row.createTime == null ? '—' : <Ts iso={row.createTime} />),
@@ -55,7 +108,15 @@ const COLUMNS: Column<Row>[] = [
 ]
 
 export function JobsPage() {
-  const [filters, setFilters] = useUrlFilters({ lane: 'executable', older: '', sort: '' })
+  const [filters, setFilters] = useUrlFilters({
+    lane: 'executable',
+    older: '',
+    engine: '',
+    dueWithin: '',
+    definition: '',
+    sort: '',
+  })
+  const engines = useEngines()
   const [draft, setDraft] = useState(filters.older)
   const debounced = useDebouncedValue(draft)
   // The URL changed. The page's own writes equal the trimmed draft or its debounced value;
@@ -71,14 +132,19 @@ export function JobsPage() {
     setFilters({ older: debounced.trim() })
   }, [debounced, setFilters])
   const older = minutes(filters.older)
+  const dueWithin = minutes(filters.dueWithin)
+  const { lane, engine, definition } = filters
   const query = useQuery({
-    queryKey: ['jobs', filters.lane, older],
+    queryKey: ['jobs', lane, older, engine, dueWithin, definition],
     queryFn: async (): Promise<JobsPageDto> => {
       const { data, error, response } = await api.GET('/api/jobs', {
         params: {
           query: {
-            lane: filters.lane,
+            lane,
             ...(older === undefined ? {} : { olderThanMinutes: older }),
+            ...(engine === '' ? {} : { engineId: engine }),
+            ...(dueWithin === undefined ? {} : { dueWithinMinutes: dueWithin }),
+            ...(definition === '' ? {} : { definitionId: definition }),
           },
         },
       })
@@ -89,9 +155,34 @@ export function JobsPage() {
   })
   const capped = query.data?.cappedEngines ?? []
   const invalid = draft.trim() !== '' && minutes(draft) === undefined
+  const engineIds = (engines.data ?? []).flatMap((dto) => (dto.id == null ? [] : [dto.id]))
+  // Due window and definition have no field: they come from a view or a link. Name them.
+  const narrowed = [
+    definition !== '' && (
+      <>
+        of definition <code>{definition}</code>
+      </>
+    ),
+    dueWithin !== undefined && `due within ${String(dueWithin)} min`,
+  ].filter((part) => part !== false)
+  const rest = new URLSearchParams()
+  for (const key of ['lane', 'older', 'engine', 'sort'] as const) {
+    if (filters[key] !== '' && (key !== 'lane' || lane !== 'executable')) {
+      rest.set(key, filters[key])
+    }
+  }
+  const showAll = rest.size === 0 ? '/jobs' : `/jobs?${rest.toString()}`
   return (
     <section>
       <h1>Jobs</h1>
+      <nav aria-label="Job views">
+        {VIEWS.map((view, index) => (
+          <span key={view.to}>
+            {index > 0 && ' · '}
+            <Link to={view.to}>{view.label}</Link>
+          </span>
+        ))}
+      </nav>
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -102,14 +193,34 @@ export function JobsPage() {
           Lane{' '}
           <select
             aria-label="Lane"
-            value={filters.lane}
+            value={lane}
             onChange={(event) => {
               setFilters({ lane: event.target.value })
             }}
           >
-            {LANES.map((lane) => (
-              <option key={lane} value={lane}>
-                {lane}
+            {LANES.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        <label>
+          Engine{' '}
+          <select
+            aria-label="Engine"
+            value={engine}
+            onChange={(event) => {
+              setFilters({ engine: event.target.value })
+            }}
+          >
+            <option value="">All engines</option>
+            {engine !== '' && !engineIds.includes(engine) && (
+              <option value={engine}>{engine}</option>
+            )}
+            {engineIds.map((id) => (
+              <option key={id} value={id}>
+                {id}
               </option>
             ))}
           </select>
@@ -134,6 +245,12 @@ export function JobsPage() {
           </span>
         )}
       </form>
+      {narrowed.length > 0 && (
+        <p>
+          Only jobs {narrowed[0]}
+          {narrowed.length > 1 && <>, {narrowed[1]}</>}. <Link to={showAll}>Show all</Link>
+        </p>
+      )}
       {capped.length > 0 && (
         <p role="status">Lower bound. Capped or unread engines: {capped.join(', ')}</p>
       )}
