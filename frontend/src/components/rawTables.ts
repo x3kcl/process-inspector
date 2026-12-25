@@ -13,7 +13,6 @@ export const RAW_TABLES: Record<string, number> = {
   'catalog/heat/HeatTab.tsx': 1,
   'components/StatusEvidenceModal.tsx': 1,
   'incidents/IncidentBreakdownTable.tsx': 1,
-  'inspect/DefinitionVersionsPage.tsx': 1,
   'inspect/comparison/VariableDiffPane.tsx': 1,
   'inspect/tabs/AuditTab.tsx': 1,
   'inspect/tabs/DecisionsTab.tsx': 1,

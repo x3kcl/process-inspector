@@ -5,9 +5,10 @@
 // search scoped to that version.
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { useDefinitionVersions } from '../api/migrate'
+import { useDefinitionVersions, type DefinitionVersion } from '../api/migrate'
 import { roleOn, useMe } from '../api/me'
 import { ActionHint } from '../components/ActionHint'
+import { DataTable, type Column } from '../components/DataTable'
 import { RoleHint } from '../components/RoleHint'
 import { Breadcrumbs } from '../shell/Breadcrumbs'
 import { definitionVersionCrumbs } from '../shell/breadcrumbs'
@@ -22,6 +23,66 @@ export function DefinitionVersionsPage() {
   const [protectOpen, setProtectOpen] = useState(false)
   const [migrateFrom, setMigrateFrom] = useState<string | undefined>(undefined)
   const isProtected = versions.data?.protectedDefinition === true
+  // Built here: the action cell needs the role, the engine and the migrate setter.
+  const columns: Column<DefinitionVersion>[] = [
+    {
+      id: 'version',
+      header: 'Version',
+      sortValue: (v) => v.version,
+      cell: (v) => (
+        <>
+          v{String(v.version ?? '?')}
+          {v.latest === true && <span className="badge badge-latest"> latest</span>}
+        </>
+      ),
+    },
+    { id: 'name', header: 'Name', sortValue: (v) => v.name, cell: (v) => v.name ?? '—' },
+    {
+      id: 'running',
+      header: 'Running',
+      align: 'right',
+      sortValue: (v) => v.runningInstanceCount ?? 0,
+      cell: (v) => String(v.runningInstanceCount ?? 0),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      cell: (v) =>
+        (v.runningInstanceCount ?? 0) > 0 && (
+          <>
+            <Link
+              className="link-button"
+              to={`/search?engineId=${engineId ?? ''}&processDefinitionId=${encodeURIComponent(v.definitionId ?? '')}`}
+            >
+              View instances
+            </Link>{' '}
+            <button
+              type="button"
+              className="link-button"
+              disabled={roleHint !== 'ADMIN'}
+              aria-describedby={
+                roleHint === 'ADMIN' ? undefined : `migrate-hint-${v.definitionId ?? ''}`
+              }
+              onClick={() => {
+                setMigrateFrom(v.definitionId)
+              }}
+            >
+              Migrate instances…
+            </button>
+            {roleHint !== 'ADMIN' && (
+              <>
+                {' '}
+                <RoleHint
+                  id={`migrate-hint-${v.definitionId ?? ''}`}
+                  floor="ADMIN"
+                  role={roleHint}
+                />
+              </>
+            )}
+          </>
+        ),
+    },
+  ]
 
   return (
     <div className="page">
@@ -117,65 +178,14 @@ export function DefinitionVersionsPage() {
               {String(versions.data.totalVersions ?? 0)} deployed versions.
             </p>
           )}
-          <table className="versions-table">
-            <thead>
-              <tr>
-                <th>Version</th>
-                <th>Name</th>
-                <th className="num">Running</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {(versions.data.versions ?? []).map((v) => (
-                <tr key={v.definitionId}>
-                  <td>
-                    v{String(v.version ?? '?')}
-                    {v.latest === true && <span className="badge badge-latest"> latest</span>}
-                  </td>
-                  <td>{v.name ?? '—'}</td>
-                  <td className="num">{String(v.runningInstanceCount ?? 0)}</td>
-                  <td>
-                    {(v.runningInstanceCount ?? 0) > 0 && (
-                      <>
-                        <Link
-                          className="link-button"
-                          to={`/search?engineId=${engineId ?? ''}&processDefinitionId=${encodeURIComponent(v.definitionId ?? '')}`}
-                        >
-                          View instances
-                        </Link>{' '}
-                        <button
-                          type="button"
-                          className="link-button"
-                          disabled={roleHint !== 'ADMIN'}
-                          aria-describedby={
-                            roleHint === 'ADMIN'
-                              ? undefined
-                              : `migrate-hint-${v.definitionId ?? ''}`
-                          }
-                          onClick={() => {
-                            setMigrateFrom(v.definitionId)
-                          }}
-                        >
-                          Migrate instances…
-                        </button>
-                        {roleHint !== 'ADMIN' && (
-                          <>
-                            {' '}
-                            <RoleHint
-                              id={`migrate-hint-${v.definitionId ?? ''}`}
-                              floor="ADMIN"
-                              role={roleHint}
-                            />
-                          </>
-                        )}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            caption={`Versions of ${key ?? ''}`}
+            className="versions-table"
+            columns={columns}
+            rows={versions.data.versions ?? []}
+            rowKey={(v) => v.definitionId ?? ''}
+            empty="No deployed versions."
+          />
         </>
       )}
     </div>
