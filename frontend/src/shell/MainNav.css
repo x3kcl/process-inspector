@@ -1,10 +1,19 @@
 /* The main navigation in the topbar (#870). The topbar is a dark bar in both themes, so the
    colours here are literals tuned for it, like .topbar-link. */
+/* The nav sits beside the title when at least 600px are left for it, else on its own row;
+   it wraps inside itself. Tight lines and a small row gap keep the header about as tall as the
+   flat link row was, so the first view of a page keeps its height (instance page at 1024x700). */
+header.topbar {
+  row-gap: 8px;
+}
 .main-nav {
+  flex: 1 1 min(820px, calc(100% - 280px));
+  min-width: min(100%, 600px);
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 20px;
+  align-items: baseline;
+  gap: 0 20px;
+  line-height: 16px;
 }
 .main-nav-group {
   display: flex;
@@ -21,7 +30,7 @@
 .main-nav ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 0 12px;
   margin: 0;
   padding: 0;
   list-style: none;
