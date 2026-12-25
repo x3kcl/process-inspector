@@ -53,7 +53,9 @@ describe('actionGate — R-SAFE-05 protected instance (usability W3 sliver)', ()
       const gate = actionGate({ meta, roleHint: 'OPERATOR', instanceProtected: true })
       expect(gate.enabled).toBe(false)
       expect(gate.reason).toBe('Protected — L3 action required')
-      expect(gate.detail).toContain('R-SAFE-05')
+      expect(gate.detail).toContain(
+        'this instance is protected — an L3 (ADMIN) operator must act on it',
+      )
     }
   })
 
