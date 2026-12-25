@@ -105,7 +105,7 @@ describe('Shell main navigation (#870)', () => {
       'Jobs',
       'Incidents',
     ])
-    expect(entries('Browse')).toEqual(['Definitions', 'Deployments'])
+    expect(entries('Browse')).toEqual(['Definitions', 'Deployments', 'Cases'])
     expect(entries('Admin')).toEqual([
       'Housekeeping needs ADMIN',
       'Engines needs REGISTRY_ADMIN',
