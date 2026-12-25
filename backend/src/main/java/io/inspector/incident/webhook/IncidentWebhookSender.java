@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Sends one signed incident event (P-71a). Synchronous and bounded: at most {@value #ATTEMPTS}
+ * Sends one signed incident event (P-71a) or storm digest (P-71b). Synchronous and bounded: at most {@value #ATTEMPTS}
  * tries, each with a 2 s connect and a 3 s response timeout, no redirects. A 5xx answer or an I/O
  * error is tried again at once; any other non-2xx answer (a redirect included) fails without
  * another try. The caller must be on a virtual thread, never in a request or the ledger
@@ -63,11 +63,14 @@ public class IncidentWebhookSender {
 
     /** Sends one storm digest (P-71b), with the bounds of {@link #send}. */
     public Outcome sendDigest(IncidentWebhookDigest digest) {
-        return Outcome.FAILED; // stub
+        return post(digest.toJson(), digest.dedupKey());
     }
 
     public Outcome send(IncidentWebhookEvent event) {
-        byte[] body = event.toJson();
+        return post(event.toJson(), event.dedupKey());
+    }
+
+    private Outcome post(byte[] body, String dedupKey) {
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Optional<URI> uri = target.get();
             if (uri.isEmpty()) {
@@ -87,14 +90,14 @@ public class IncidentWebhookSender {
                 if (status >= 200 && status < 300) {
                     return Outcome.SENT;
                 }
-                log.warn("INCIDENT_WEBHOOK_FAILED event={} try={} status={}", event.dedupKey(), attempt, status);
+                log.warn("INCIDENT_WEBHOOK_FAILED event={} try={} status={}", dedupKey, attempt, status);
                 if (status < 500) {
                     return Outcome.FAILED;
                 }
             } catch (IOException e) {
                 log.warn(
                         "INCIDENT_WEBHOOK_FAILED event={} try={} error={}",
-                        event.dedupKey(),
+                        dedupKey,
                         attempt,
                         e.getClass().getSimpleName());
             } catch (InterruptedException e) {

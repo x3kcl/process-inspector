@@ -4,6 +4,8 @@ import io.inspector.registry.RegistryEgressPolicy;
 import java.util.List;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Binds {@code inspector.incident-webhook} (P-71a). Deploy config only: nothing here is editable
@@ -26,7 +28,7 @@ public record IncidentWebhookProperties(
         List<String> egressAllowlist,
         Set<Integer> egressPorts,
         String linkBaseUrl,
-        int stormCapPerMinute) {
+        @DefaultValue("20") int stormCapPerMinute) {
 
     /** Without a storm cap of its own: the default. */
     public IncidentWebhookProperties(
@@ -35,10 +37,12 @@ public record IncidentWebhookProperties(
             List<String> egressAllowlist,
             Set<Integer> egressPorts,
             String linkBaseUrl) {
-        this(urlRef, secretRef, egressAllowlist, egressPorts, linkBaseUrl, 0);
+        this(urlRef, secretRef, egressAllowlist, egressPorts, linkBaseUrl, 20);
     }
 
+    @ConstructorBinding
     public IncidentWebhookProperties {
+        stormCapPerMinute = Math.max(0, stormCapPerMinute);
         egressAllowlist = egressAllowlist != null ? List.copyOf(egressAllowlist) : List.of();
         egressPorts = egressPorts != null ? Set.copyOf(egressPorts) : Set.of();
     }

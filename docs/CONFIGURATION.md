@@ -77,6 +77,7 @@ entry are not listed: the metadata holds the whole list as one key.
 | `inspector.incident-webhook.egress-ports` | `Set<Integer>` | | allowed ports; empty means any port on an allowlisted host |
 | `inspector.incident-webhook.link-base-url` | `String` | | public base URL of this inspector, for the deep link in the payload; blank means no link |
 | `inspector.incident-webhook.secret-ref` | `String` | | name of the env var that holds the HMAC secret (never the secret itself) |
+| `inspector.incident-webhook.storm-cap-per-minute` | `Integer` | `20` | how many single events may be sent per minute before the pending transitions are sent as one digest event instead; 0 turns the digest off |
 | `inspector.incident-webhook.url-ref` | `String` | | name of the env var that holds the webhook URL (never the URL itself) |
 
 ## `inspector.incidents`

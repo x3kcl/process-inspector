@@ -187,6 +187,17 @@ groups:
           summary: "An action's outcome is unknown: its audit row was swept from PENDING"
           runbook: "RUNBOOK.md §7"
 
+      # P-71b: a failed delivery is retried on the next sampler cycle, so one failure can heal by
+      # itself; failures still showing after 5 minutes mean the receiver is not getting events.
+      - alert: IncidentWebhookFailing
+        expr: increase(incident_webhook_events_total{result="failed"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Incident webhook deliveries are failing"
+          runbook: "RUNBOOK.md §7"
+
       # An empty purge (nothing aged out) does not increment the counter.
       - alert: AuditRetentionPurgeFailing
         expr: increase(audit_retention_purge_failures_total[1h]) > 0

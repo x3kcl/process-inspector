@@ -353,6 +353,7 @@ inspector:
     egress-allowlist: "${INSPECTOR_INCIDENT_WEBHOOK_EGRESS_ALLOWLIST:}"
     egress-ports: "${INSPECTOR_INCIDENT_WEBHOOK_EGRESS_PORTS:}"
     link-base-url: "${INSPECTOR_INCIDENT_WEBHOOK_LINK_BASE_URL:}"
+    storm-cap-per-minute: "${INSPECTOR_INCIDENT_WEBHOOK_STORM_CAP_PER_MINUTE:20}"
   # RETRYING risk lane self-heal statistics (RETRYING-RISK-LANE.md, #351, gated on the locked
   # design #347). Pure derive-on-read over the incident ledger's own occurrence + audit stores
   # (zero new engine calls, zero new persistence) — enabled=true only starts the §4.2
