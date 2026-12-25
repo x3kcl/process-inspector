@@ -23,6 +23,17 @@ afterEach(() => {
   get.mockReset()
 })
 
+/** The page reads two paths: the engine list (health panel, #879) and this engine's system info. */
+function answer(system: unknown, engines: unknown[] = []) {
+  get.mockImplementation((path: string) =>
+    Promise.resolve({
+      data: path === '/api/engines' ? engines : system,
+      error: undefined,
+      response: { status: 200 },
+    }),
+  )
+}
+
 function recordedTables(major: string): { name: string; count: number }[] {
   const raw = readFileSync(
     `../backend/src/test/resources/wire/${major}/management-tables.json`,
@@ -50,17 +61,13 @@ function renderPage() {
 describe('EngineSystemPage (#627)', () => {
   it.each(['6.8', '7.1'])('renders one row per table from a recorded %s answer', async (major) => {
     const tables = recordedTables(major)
-    get.mockResolvedValue({
-      data: {
-        engineId: 'engine-a',
-        version: major,
-        properties: {},
-        tables,
-        failures: [],
-        metricsStatus: 'disabled',
-      },
-      error: undefined,
-      response: { status: 200 },
+    answer({
+      engineId: 'engine-a',
+      version: major,
+      properties: {},
+      tables,
+      failures: [],
+      metricsStatus: 'disabled',
     })
 
     renderPage()
@@ -73,5 +80,48 @@ describe('EngineSystemPage (#627)', () => {
     const row = within(table).getByText('ACT_RE_PROCDEF').closest('tr')
     expect(row?.textContent).toBe(`ACT_RE_PROCDEF${String(procdef?.count)}`)
     expect(screen.queryByText(/Unavailable/)).toBeNull()
+  })
+})
+
+describe('EngineSystemPage health view (#879)', () => {
+  const VERSION_ONLY = {
+    engineId: 'engine-a',
+    version: '7.1.0',
+    properties: {},
+    tables: [],
+    failures: [],
+    metricsStatus: 'disabled',
+  }
+
+  it('shows the health of the engine from the engine list, also without the admin-only read', async () => {
+    answer(VERSION_ONLY, [
+      {
+        id: 'engine-a',
+        reachable: true,
+        adviceLevel: 'CRIT',
+        advice: 'Dead-letter jobs are piling up.',
+        jobLanes: { executable: 1, timer: 2, suspended: 3, deadletter: 4 },
+      },
+    ])
+
+    renderPage()
+
+    const health = await screen.findByRole('region', { name: 'Health' })
+    const verdict = await within(health).findByText('Verdict')
+    expect(verdict.nextElementSibling?.textContent).toBe('CRIT — Dead-letter jobs are piling up.')
+    expect(within(health).getByText('Dead-letter jobs').nextElementSibling?.textContent).toBe('4')
+    expect(get).toHaveBeenCalledWith('/api/engines')
+  })
+
+  it('says why there are no table counts instead of drawing an empty table', async () => {
+    answer(VERSION_ONLY)
+
+    renderPage()
+
+    expect(await screen.findByText('Version: 7.1.0')).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(
+      screen.getByText('No table counts to show. They need ADMIN on this engine.'),
+    ).toBeTruthy()
   })
 })
