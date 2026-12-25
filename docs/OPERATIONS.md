@@ -456,7 +456,7 @@ then calls `release.yml`; the ruleset targets `refs/heads/main` only, so a tag p
 blocked. It is not re-dispatched here: a dispatch cuts a real release and publishes images.
 
 **Merge queue (ci-lib, bodo/ci-lib#177).** `ci.yml` calls the ci-lib gate (`gate.sh ci-light|ci-heavy`; contract in
-`ci/manifest.env` + `ci/contract.sh`, library pinned by `CI_LIB_TAG` in `ci.yml` and `nightly.yml`, fetched from the operator's Gitea with the
+`ci/manifest.env` + `ci/contract.sh`, library pinned by `CI_LIB_TAG` in `ci.yml`, `nightly.yml` and `supply-chain.yml`, fetched from the operator's Gitea with the
 `CI_LIB_TOKEN` secret, also under Dependabot secrets). The job ids are the ruleset's check names, unchanged. A pull
 request runs `lint`, `unit`, `frontend`, `e2e` (ci-light); a push to `mq/**` runs those plus `docker` and the
 `integration` legs (ci-heavy), and there is no push trigger for `main` (the queue fast-forwards a batch that already
@@ -482,7 +482,9 @@ suite (#362 — the `SCOPE_COLLAPSE_TOKEN_LOSS` tier-3 blocker must not be able 
 regress silently).
 **Landed in `.github/workflows/nightly.yml` (NOT merge-blocking — 02:17 UTC + `workflow_dispatch`;
 a companion `nightly-watchdog.yml` at 08:41 UTC re-dispatches and opens a `ci`/`P4` alert issue if
-GitHub's scheduler silently drops the cron — issue #290):**
+GitHub's scheduler silently drops the cron — issue #290; a red run opens one `Nightly is red` issue
+naming the failed jobs, and while it is open the watchdog comments once whenever the set of failing
+jobs changes, not per night — #847):**
 a **Testcontainers Postgres/Keycloak suite** (`container-its` job, 19 self-provisioning ITs —
 audit partition/retention/roles + fail-closed, shared/team-view governance, mapping/registry
 store CRUD, the ledger native queries and the two audit-repository scope predicates
@@ -490,21 +492,27 @@ store CRUD, the ledger native queries and the two audit-repository scope predica
 and **a real Keycloak `oidc` leg** — `OidcKeycloakIT`, sealed-login + `max_age`/
 `auth_time` semantics a lightweight stub can't exercise), an **`engine-its` job** (15 ITs — the mutating corrective-action/flow-surgery/migration/bulk
 set plus `SelfHealDwellSuppressionIT`, `SelfHealLikelyLaneIT` and `SelfHealMixedLaneIT` —
-which the PR gate skips for the zero-flake doctrine), a **`supply-chain` job** (Trivy image scans of **both** shipping images —
-BFF and web — plus fs-scans of `backend/pom.xml` and `frontend/package-lock.json`,
-HIGH/CRITICAL fixed-in-upstream hard-fails; a CycloneDX SBOM artifact per image; the frontend
-npm-audit gate below). The steps live in `.github/actions/supply-chain` so the job name stays
-`supply-chain`. A red run upserts one open issue titled `[supply-chain] Nightly advisory triage`
-(body marker `supply-chain-triage`, label `supply-chain`); a later green run closes that issue
-and no other `supply-chain` issue (#447). `workflow_dispatch` input `triage-drill=red|green`
-exercises the upsert without building images. And a **`perf-p1` job** (k6
+which the PR gate skips for the zero-flake doctrine), a **`perf-p1` job** (k6
 against the seeded FIX-REF-01 reference dataset, asserting the SPEC §2 R-NFR-01/02 latency
 budgets), and an **`e2e-real` job** (#466: Playwright → Vite → BFF jar → flowable-6 engines,
 no `page.route`, `frontend/e2e-real/`; a red run uploads `playwright-report-real` with traces
 and the BFF log — TEST-STRATEGY §12). A red nightly is a morning-routine triage, not a push gate.
-Every job except `supply-chain` (its composite action) runs its commands through the ci-lib gate,
+Every job runs its commands through the ci-lib gate,
 `gate.sh ci-nightly` with `CI_PART=<job id>`; they live in `ci/contract.sh`, so a nightly job
 reproduces by hand as `CI_PART=engine-its bash ci/contract.sh ci-nightly` (#641).
+
+**Supply-chain scan: `.github/workflows/supply-chain.yml` (own schedule, 03:47 UTC +
+`workflow_dispatch`, NOT merge-blocking — #847).** It was a nightly job until #847; an upstream CVE
+then made the whole test nightly red and hid real test failures. Now a red scan is red for this
+workflow only, and the nightly watchdog does not see it. The `supply-chain` job: Trivy image scans of **both** shipping images —
+BFF and web — plus fs-scans of `backend/pom.xml` and `frontend/package-lock.json`,
+HIGH/CRITICAL fixed-in-upstream hard-fails; a CycloneDX SBOM artifact per image; the frontend
+npm-audit gate below. The steps live in `.github/actions/supply-chain` so the job name stays
+`supply-chain`. A red run upserts one open issue titled `[supply-chain] Nightly advisory triage`
+(body marker `supply-chain-triage`, label `supply-chain`); a later green run closes that issue
+and no other `supply-chain` issue (#447). `workflow_dispatch` input `triage-drill=red|green`
+on `supply-chain.yml` exercises the upsert without building images (its commands are the
+`supply-chain-triage-drill` part of `ci-nightly` in `ci/contract.sh`).
 
 **Frontend npm-audit gate — dated-exception allowlist (issue #297).** A bare
 `npm audit --audit-level=high` goes permanently red the instant any high+ advisory has no
@@ -555,7 +563,7 @@ logging `CACHED`: the scanned image was a byte-identical replay of the run-65 bu
 number of re-runs could ever have gone green. The runtime stage is therefore **named**
 (`FROM eclipse-temurin:25-jre-alpine AS runtime`) and every workflow that builds a BFF image
 for scanning or for publication passes `no-cache-filters: runtime` to
-`docker/build-push-action` — `.github/actions/supply-chain` (called by `nightly.yml` and
+`docker/build-push-action` — `.github/actions/supply-chain` (called by `supply-chain.yml` and
 `supply-chain-pr.yml`), `publish-edge.yml` and `release.yml` alike. Scoping it to the runtime stage keeps the expensive maven `build` stage
 cached, so the cost is seconds. **Applying it to the publish workflows is not optional:** if
 only the scan build were uncached, the gate would certify one artifact while users pulled a
@@ -629,15 +637,15 @@ setup that would have worked. The cron's last cycle is at
 `/tmp/pi-ci-dashboard-push.log` (overwritten each run, so it never grows); read that first
 when the board goes stale, since `>/dev/null` is what made the original breakage invisible.
 
-**Build in the merge gate, scan on nightly and on dependency PRs — for BOTH images (issues #409, #412, #446).**
+**Build in the merge gate, scan on a schedule and on dependency PRs — for BOTH images (issues #409, #412, #446).**
 `ci.yml`'s `docker` job builds the BFF **and** the web image (`context: frontend`); it still
 does not scan them. A vulnerability scan on *every* PR goes red the moment upstream publishes
 a CVE overnight, reddening work that did not touch a dependency. So ordinary PRs answer
-*does it still build?* and the nightly answers *is it still clean?*. The exception is
+*does it still build?* and the scheduled `supply-chain.yml` answers *is it still clean?*. The exception is
 `.github/workflows/supply-chain-pr.yml`: a pull request whose paths include `backend/pom.xml`,
 `frontend/package.json` / `package-lock.json`, either Dockerfile, `docker/ci-runner/**`, a
 Trivy ignore, or `frontend/npm-audit-allowlist.json` runs the same `.github/actions/supply-chain`
-composite as the nightly. It does not file the advisory issue (the nightly owns that). Image
+composite as the scheduled scan. It does not file the advisory issue (`supply-chain.yml` owns that). Image
 tags include the Actions run id because every slot shares the host Docker daemon. Until #412
 the web image had neither a build nor a scan — a PR could break `frontend/Dockerfile` and
 merge green.
@@ -693,7 +701,7 @@ Trivy image steps scan *after* `apk upgrade`, so a base that has aged but is sti
 scans **green** — the drift is invisible exactly because the compensating mechanism is
 working, and only becomes visible once a CVE lands that `apk upgrade` can no longer reach,
 i.e. after it is already a problem. A green scan is evidence of a patched image, never of a
-current base. `scripts/check-base-image-currency.sh` (nightly `supply-chain`, runnable
+current base. `scripts/check-base-image-currency.sh` (scheduled `supply-chain`, runnable
 locally) measures what the scan structurally cannot:
 
 1. **drift** — every `FROM … AS runtime` base against current Alpine stable, failing past

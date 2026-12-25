@@ -24,7 +24,7 @@ cd "$(dirname "$0")/.." || exit 2
 
 REPO="${PI_CI_REPO:-x3kcl/process-inspector}"
 # The workflows worth a row, in the order an operator cares about them.
-WORKFLOWS="ci.yml nightly.yml publish-edge.yml release.yml"
+WORKFLOWS="ci.yml nightly.yml supply-chain.yml publish-edge.yml release.yml"
 MAX_PRS="${PI_CI_MAX_PRS:-8}"
 
 [[ -n "${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]] || {

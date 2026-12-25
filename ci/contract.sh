@@ -5,7 +5,8 @@
 #
 #   ci-light  lint · unit · frontend · e2e      what a pull request and a mq/** batch both run
 #   ci-heavy  docker · integration              what only a mq/** batch runs
-#   ci-nightly one part per nightly.yml job     what the nightly runs (CI_PART=<job id>)
+#   ci-nightly one part per nightly.yml job     what the nightly runs (CI_PART=<job id>); plus
+#                                               supply-chain.yml's triage drill
 #
 # CI_PART picks one part (a space-separated list works too): the workflow runs each part as its
 # own job so the check names the main ruleset requires (lint, unit, frontend, e2e, docker,
@@ -28,6 +29,7 @@ lint() {
   part lint
   (cd backend && mvn -B spotless:check)
   bash scripts/contract-selftest.sh
+  bash scripts/nightly-split-selftest.sh
   ./scripts/security-audit.sh
   ./scripts/shell-syntax-check.sh
   ./scripts/pr-queue-selftest.sh
@@ -107,7 +109,7 @@ e2e() {
 # ---- ci-heavy ---------------------------------------------------------------------------------
 docker_build() {
   part docker
-  # Build only, no push, no scan (the scan is nightly.yml's: a new CVE must not redden every open PR).
+  # Build only, no push, no scan (the scan is supply-chain.yml's: a new CVE must not redden every open PR).
   # The BFF image, then the web image — a PR that breaks frontend/Dockerfile must fail here (#412).
   docker build -t "pi-ci-bff:${CI_GATE_SHA:-local}" .
   docker build -t "pi-ci-web:${CI_GATE_SHA:-local}" frontend
@@ -192,7 +194,9 @@ integration() {
 # ---- ci-nightly -------------------------------------------------------------------------------
 # One part per nightly.yml job, named by its job id (CI_PART=<job id>). The workflow keeps the
 # triggers, Java/Node setup, logins, timeouts and artifact uploads; the commands live here.
-# supply-chain is not a part: its logic is marketplace actions (.github/actions/supply-chain).
+# The scan is not a part: it is marketplace actions (.github/actions/supply-chain) on its own
+# schedule in supply-chain.yml (#847). That workflow's drill job is a part here
+# (supply-chain-triage-drill), under this target because gate.sh knows no other.
 # A part that needs docker skips loudly when run by hand without a daemon; in the workflow
 # (CI_EVENT set) an unreachable daemon is red.
 NIGHTLY_COMPOSE=docker/docker-compose.dev.yml
@@ -313,7 +317,7 @@ nightly_e2e_real() {
 nightly_supply_chain_triage_drill() { # synthetic red/green for #447: upserts the advisory issue only
   part supply-chain-triage-drill
   if [ -z "${CI_TRIAGE_DRILL:-}" ]; then
-    echo "contract: SKIPPED supply-chain-triage-drill — CI_TRIAGE_DRILL (red|green) is unset (the workflow's dispatch input sets it)"
+    echo "contract: SKIPPED supply-chain-triage-drill — CI_TRIAGE_DRILL (red|green) is unset (supply-chain.yml's dispatch input sets it)"
     return 0
   fi
   node scripts/supply-chain-triage.mjs --drill "$CI_TRIAGE_DRILL" --file-issue

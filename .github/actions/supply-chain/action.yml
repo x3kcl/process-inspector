@@ -1,7 +1,7 @@
 name: Supply-chain scans
 description: >-
   Trivy image and filesystem scans, CycloneDX SBOMs, dated npm-audit allowlist,
-  and base-image currency. Shared by nightly.yml (job name stays supply-chain)
+  and base-image currency. Shared by supply-chain.yml (job name stays supply-chain)
   and supply-chain-pr.yml. workflow_call would prefix the job name and break the
   CI dashboard, so this is a composite action instead (#446).
 
@@ -10,7 +10,7 @@ inputs:
     description: Local image tag suffix. Include the run id — slots share one Docker daemon.
     required: true
   file-issue:
-    description: Upsert the nightly advisory issue when true.
+    description: Upsert the advisory issue (#447) when true. Only the scheduled supply-chain.yml sets it.
     required: true
     default: "false"
   dockerhub-username:

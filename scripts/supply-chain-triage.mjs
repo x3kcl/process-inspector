@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 //
-// supply-chain-triage.mjs — one open issue for a red nightly supply-chain job (#447).
+// supply-chain-triage.mjs — one open issue for a red scheduled supply-chain job (#447).
 //
 // Reads Trivy JSON (trivy-*.json) and the npm-audit sidecar (npm-audit.json, written by
 // scripts/check-npm-audit-allowlist.mjs when SUPPLY_CHAIN_NPM_REPORT is set). Prints a
@@ -125,7 +125,7 @@ export function renderBody({ findings, scanFailed, runUrl }) {
   const lines = [
     MARKER,
     '',
-    'Opened by the nightly `supply-chain` job (#447). One issue for the current red streak; a later green run closes it. Not an auto-fix.',
+    'Opened by the scheduled `supply-chain` workflow (#447). One issue for the current red streak; a later green run closes it. Not an auto-fix.',
     '',
   ]
   if (runUrl) lines.push(`Run: ${runUrl}`, '')
