@@ -79,7 +79,7 @@ runs:
         image: process-inspector:${{ inputs.image-tag }}
         format: cyclonedx-json
         output-file: sbom-image.cdx.json
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: steps.build_bff.outcome == 'success'
       with:
         name: sbom-image
@@ -116,7 +116,7 @@ runs:
         image: process-inspector-web:${{ inputs.image-tag }}
         format: cyclonedx-json
         output-file: sbom-web-image.cdx.json
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: steps.build_web.outcome == 'success'
       with:
         name: sbom-web-image
