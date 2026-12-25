@@ -197,3 +197,11 @@ jobs:
           if [ "$BFF_REV" != "$GREEN_SHA" ] || [ "$WEB_REV" != "$GREEN_SHA" ] || [ "$SEED_REV" != "$GREEN_SHA" ]; then
             echo "::error::image revision label is not $GREEN_SHA (BFF $BFF_REV, web $WEB_REV, seed $SEED_REV)"; exit 1
           fi
+
+      - name: Install smoke (the demo profile, from the images just pushed)
+        # Starts the release compose the way a first user does and waits for a seeded triage
+        # page (scripts/install-smoke.sh, #886). The project name and the UI port come from the
+        # runner slot, so two slots can run it at once.
+        env:
+          PI_VERSION: sha-${{ steps.src.outputs.short }}
+        run: bash scripts/install-smoke.sh demo

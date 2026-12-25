@@ -184,6 +184,14 @@ jobs:
           cp docker/docker-compose.release.yml "$RUNNER_TEMP/release-download/"
           bash scripts/check-release-body.sh "$RUNNER_TEMP/release-body.md" "$RUNNER_TEMP/release-download"
 
+      - name: Install smoke (the demo profile, from the images just pushed)
+        # Starts the release compose the way a first user does and waits for a seeded triage
+        # page (scripts/install-smoke.sh, #886). Before the GitHub Release on purpose: a
+        # release whose quick start does not come up is not announced.
+        env:
+          PI_VERSION: ${{ env.IMAGE_VERSION }}
+        run: bash scripts/install-smoke.sh demo
+
       - name: GitHub Release (quick-start compose attached)
         uses: softprops/action-gh-release@v3
         with:

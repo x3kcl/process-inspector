@@ -290,9 +290,16 @@ and mark the GitHub Release as prerelease), then creates the Release with
 Hub; `PI_REGISTRY=ghcr.io/x3kcl` overrides). Auth: the workflow `GITHUB_TOKEN`
 (`packages: write`) for ghcr, plus the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` repo secrets
 (a Read-&-Write Docker Hub access token) for Docker Hub. One-time after first publish: flip
-both ghcr packages to public visibility, and set both Docker Hub repos (auto-created on first
+every ghcr package to public visibility, and set every Docker Hub repo (auto-created on first
 push) to Public.
-**Continuous edge builds:** every **green** merge-queue batch auto-publishes the same two
+**Install smoke:** both publish workflows end the image part with `scripts/install-smoke.sh demo`
+against the tag they just pushed: the release compose file alone in an empty directory,
+`--profile demo`, then a bounded wait (`INSTALL_SMOKE_BUDGET`, default 600 s) until `/api/me`
+answers 200 for `operator` and `/api/triage` has an error group with every engine reachable.
+Compose project (`pi-smoke-s<slot>`) and UI port come from the runner slot; the stack is removed
+on every path. In `release.yml` the step runs before the GitHub Release is created, so a release
+whose quick start does not come up is not announced (the images are already pushed by then).
+**Continuous edge builds:** every **green** merge-queue batch auto-publishes the same three
 images to both registries as `:edge` + `:sha-<short7>` (`publish-edge.yml`; `workflow_run`-triggered
 by the `ci` run on the `mq/**` batch branch, so a red batch never ships a build — the green-main
 doctrine applied to publishing). The job waits (bounded, 5 minutes) until the queue has
