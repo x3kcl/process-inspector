@@ -40,10 +40,12 @@ suspend/activate, and what the migration pre-check honestly is (and isn't).
 5. **Take the offered follow-on.** On success the ledger re-renders from re-fetched server
    truth, and the tool offers **"Retry the failed job?"** — the #1 incident sequence
    (fix data → retry), offered, never automatic. Accept it (or go to Errors & Jobs and use
-   the inline "Retry job …?" confirm). The outcome toast states the explicit delta: the job
+   the inline "Retry job …?" confirm). The outcome line above the job lanes states the explicit delta: the job
    moved back to the executable queue, retries reset.
 6. **Verify.** Within seconds the async executor re-runs the step — this time `100 % 1`
-   succeeds. Refresh the detail: status chip **COMPLETED**, dead-letter lane empty, the
+   succeeds. While Errors & Jobs stays open the outcome line follows up by itself (a re-read
+   every 5 s, for at most 2 minutes): "Retry sent … — step completed" here, "— job failed
+   again …" in the tutorial-02 case. Refresh the detail: status chip **COMPLETED**, dead-letter lane empty, the
    Timeline tab shows the completed path. Compare this with tutorial 02, where retrying
    *without* fixing the data boomeranged: same verb, opposite outcome, and only the
    data fix distinguished them.
@@ -51,7 +53,7 @@ suspend/activate, and what the migration pre-check honestly is (and isn't).
    definition `demoUserTask`) and open it. The **Suspend** button wears its `REVERSIBLE`
    badge on the button itself. On this dev engine it acts on a single click (on prod,
    irreversible-side-effect tier-0 verbs get a two-step inline confirm) — click it and read
-   the toast: it names the delta *and the compensating verb* ("… suspended — reversible;
+   the outcome line under the buttons: it names the delta *and the compensating verb* ("… suspended — reversible;
    Activate resumes it"), and claims nothing the call doesn't guarantee (a dead-letter job
    would stay dead-lettered — suspend touches executable jobs only). Click **Activate** to
    restore it. Both actions are in the instance's Audit & Notes tab with your name — no

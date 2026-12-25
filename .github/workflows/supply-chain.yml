@@ -1,0 +1,85 @@
+# Supply-chain scans on their own schedule (#847). Until then `supply-chain` was a job of nightly.yml,
+# and a fresh upstream CVE made the whole test nightly red (20 of 26 red nightlies in 60 days) and hid
+# real test failures behind it. Here a red scan is red only for this workflow: it upserts the advisory
+# issue (#447), a green scan closes it, and nightly-watchdog.yml (which reads nightly.yml runs only)
+# never sees it. NOT merge-blocking. Pull requests that touch a dependency or image input run the
+# same composite action from supply-chain-pr.yml.
+#
+# Drill: Actions → supply-chain → Run workflow with triage-drill=red, then green. It only upserts and
+# closes the advisory issue; no image is built. The drill's commands are the ci-nightly part
+# `supply-chain-triage-drill` in ci/contract.sh (gate.sh knows no other target name).
+name: supply-chain
+
+on:
+  schedule:
+    # 03:47 UTC daily: after nightly.yml's 02:17 slot, and off :00 where GitHub drops crons (#290).
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+    inputs:
+      triage-drill:
+        description: "off runs the scan. red/green only upserts the advisory issue (#447) and skips the scan."
+        type: choice
+        options: ["off", red, green]
+        default: "off"  # quoted: YAML 1.1 reads bare off as false (#611)
+
+env:
+  CI_LIB_TAG: v0.26   # keep equal to ci.yml
+
+concurrency:
+  group: supply-chain
+  cancel-in-progress: false
+
+jobs:
+  # Supply-chain gates (Q9/issue #93, path-filtered PRs in #446, own workflow since #847). The steps live in
+  # .github/actions/supply-chain so this job's name stays `supply-chain` (CI dashboard).
+  # A fresh CVE must not redden unrelated PRs; PRs that touch a dependency or image input
+  # run the same action from supply-chain-pr.yml. A red run upserts one advisory issue
+  # (#447); a green run closes it.
+  #
+  # Trivy DB caching: aquasecurity/trivy-action@v0.36.0 (pinned in the action) already
+  # restores/saves the Trivy DB via actions/cache, keyed on the UTC date. Do not add a
+  # second cache step. Run 30207549362's timeout was a cold DB pull, not a missing cache.
+  supply-chain:
+    runs-on: self-hosted
+    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/supply-chain
+        with:
+          image-tag: scan-${{ github.run_id }}
+          file-issue: "true"
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  # Synthetic red/green for #447. Does not build images. Default dispatch (off) skips this job.
+  supply-chain-triage-drill:
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["red","green"]'), inputs.triage-drill)
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: ./.github/actions/ci-lib
+        with:
+          tag: ${{ env.CI_LIB_TAG }}
+          token: ${{ secrets.CI_LIB_TOKEN }}
+      - name: ci-nightly (supply-chain-triage-drill)
+        env:
+          CI_PART: supply-chain-triage-drill
+          CI_GATE_HOST: ${{ runner.name }}
+          CI_EVENT: ${{ github.event_name }}
+          CI_TRIAGE_DRILL: ${{ inputs.triage-drill }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .ci-lib/gate/gate.sh ci-nightly

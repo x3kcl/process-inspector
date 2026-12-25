@@ -4889,3 +4889,44 @@ button.skip-link {
   background: var(--color-text-secondary);
   border-radius: 2px;
 }
+
+/* wave1 actions */
+/* The outcome line of an inline verb (#848): a full-width row under the header verbs and
+   above the job lanes. */
+.instance-actions {
+  flex-wrap: wrap;
+}
+.action-outcome {
+  flex-basis: 100%;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.action-outcome-failure {
+  background: var(--color-danger-bg-alt);
+  color: var(--color-danger-deep);
+}
+.action-outcome-success {
+  background: var(--color-success-bg, #e8f5e9);
+  color: var(--color-text-body);
+}
+.action-outcome-followup {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+}
+/* #851: the Actions cell stays a table cell; its flex row is the inner wrapper, and the
+   opened cURL preview sits in a full-width row under the job row. */
+td.job-actions {
+  display: table-cell;
+}
+.job-actions-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+.ledger-expansion .curl-preview-body {
+  margin: 4px 0;
+}

@@ -8,7 +8,7 @@ Security fixes go to the latest minor line only. That line is the newest `v*` re
 
 Do not open a public issue for a suspected vulnerability.
 
-Email the maintainer who owns [CODEOWNERS](.github/CODEOWNERS) with:
+Use **Security > Report a vulnerability** on the repository page ([open the private report form](https://github.com/x3kcl/process-inspector/security/advisories/new)) and include:
 
 - what you can reach and what you cannot
 - the version or image digest

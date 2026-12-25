@@ -69,7 +69,8 @@ updates:
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
-    directory: /
+    # "/" reads only .github/workflows; the composite actions need their own pattern (#841).
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
       day: monday
@@ -90,6 +91,11 @@ updates:
       timezone: Etc/UTC
     labels: [supply-chain]
     open-pull-requests-limit: 5
+    ignore:
+      # The tag carries the JDK (3.9-eclipse-temurin-25). The JDK moves by hand, together with
+      # the pom (ADR-001: Java 25 LTS), not by a lone image bump to a non-LTS JDK (#841).
+      - dependency-name: maven
+        update-types: [version-update:semver-major, version-update:semver-minor]
 
   - package-ecosystem: docker
     directory: /frontend
@@ -100,9 +106,29 @@ updates:
       timezone: Etc/UTC
     labels: [supply-chain]
     open-pull-requests-limit: 5
+    ignore:
+      # Odd Node majors never become LTS; stay on 24 until 26 (#841). Docker ignores take
+      # Bundler version syntax: "~> 25.0" is every 25.x tag.
+      - dependency-name: node
+        versions: ["~> 25.0", "~> 27.0"]
 
   - package-ecosystem: docker
     directory: /docker/ci-runner
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:17"
+      timezone: Etc/UTC
+    labels: [supply-chain]
+    open-pull-requests-limit: 5
+
+  # Images outside the product build: the two MCP dev-tooling images and the Keycloak the
+  # OidcKeycloakIT starts (its tag lives in a one-line Dockerfile so it is visible here, #840).
+  - package-ecosystem: docker
+    directories:
+      - /docker/copilot-mcp
+      - /docker/gemini-mcp
+      - /backend/src/test/resources/keycloak
     schedule:
       interval: weekly
       day: monday

@@ -138,6 +138,23 @@ jobs:
             echo "- web: \`ghcr.io/${{ github.repository }}-web@${{ steps.build-web.outputs.digest }}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Render the release body
+        # The body lives in scripts/release-body.sh, not inline here, so it can be checked (#843).
+        env:
+          BFF_DIGEST: ${{ steps.build-bff.outputs.digest }}
+          WEB_DIGEST: ${{ steps.build-web.outputs.digest }}
+        run: |
+          bash scripts/release-body.sh "$RELEASE_TAG" "$GITHUB_REPOSITORY" "$BFF_DIGEST" "$WEB_DIGEST" \
+            > "$RUNNER_TEMP/release-body.md"
+          cat "$RUNNER_TEMP/release-body.md"
+      - name: Check the release body's compose commands (docker compose config)
+        # A reader has only the downloaded compose file and an empty environment: run the
+        # body's compose lines that way before anything is published.
+        run: |
+          rm -rf "$RUNNER_TEMP/release-download" && mkdir "$RUNNER_TEMP/release-download"
+          cp docker/docker-compose.release.yml "$RUNNER_TEMP/release-download/"
+          bash scripts/check-release-body.sh "$RUNNER_TEMP/release-body.md" "$RUNNER_TEMP/release-download"
+
       - name: GitHub Release (quick-start compose attached)
         uses: softprops/action-gh-release@v3
         with:
@@ -147,16 +164,4 @@ jobs:
           # v1.2.3-rc1 / -beta etc. are marked prerelease automatically.
           prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
           files: docker/docker-compose.release.yml
-          body: |
-            Pull the images (set the version you want, or omit `PI_VERSION` for `latest`):
-            ```bash
-            curl -LO https://github.com/${{ github.repository }}/releases/download/${{ env.RELEASE_TAG }}/docker-compose.release.yml
-            PI_VERSION=${{ env.IMAGE_VERSION }} docker compose -f docker-compose.release.yml up -d
-            ```
-            Images (published to both registries — compose defaults to Docker Hub, override with `PI_REGISTRY`):
-            - Docker Hub: `docker.io/x3kcl/process-inspector-bff` · `docker.io/x3kcl/process-inspector-web`
-            - GHCR: `ghcr.io/${{ github.repository }}-bff` · `ghcr.io/${{ github.repository }}-web`
-
-            Digests (issue #92 — pin these, not the floating `${{ env.IMAGE_VERSION }}`/`latest` tag, for anything that must stay attributable to this exact build):
-            - `ghcr.io/${{ github.repository }}-bff@${{ steps.build-bff.outputs.digest }}`
-            - `ghcr.io/${{ github.repository }}-web@${{ steps.build-web.outputs.digest }}`
+          body_path: ${{ runner.temp }}/release-body.md

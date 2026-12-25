@@ -2,12 +2,18 @@
 // closes, and Enter NEVER submits — confirms are explicit button clicks only. Reused by
 // the tier-3 destructive modal and the §4a verification modal.
 //
+// P-14 (#860): rendered through a portal into document.body — an ancestor with a CSS transform
+// (an AG Grid row) would otherwise become the containing block of the fixed backdrop and clip
+// it. React events still bubble to the React parent, so callers keep their stopPropagation.
+// The environment badge is printed only when the caller names an environment.
+//
 // U2 (#88): a real FOCUS TRAP — Tab (and Shift+Tab) cycle within the modal instead of
 // escaping to the page behind it (an accessibility + mis-click hazard on a destructive
 // dialog), and focus is RESTORED to whatever opened the modal when it closes. Applied here,
 // in the shared shell, so every modal that uses it inherits the trap at once.
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 interface Props {
   title: string
@@ -71,7 +77,7 @@ export function ModalShell({ title, environment, onClose, children, footer }: Pr
 
   const env = environment?.toLowerCase() ?? 'unknown'
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onKeyDown={onKeyDown}>
       <div
         ref={cardRef}
@@ -80,13 +86,16 @@ export function ModalShell({ title, environment, onClose, children, footer }: Pr
         aria-label={title}
         className={`modal-card env-band-${env}`}
       >
-        <header className="modal-header">
-          <span className={`env-badge env-${env}`}>{env.toUpperCase()}</span>
+        <div className="modal-header">
+          {environment !== undefined && (
+            <span className={`env-badge env-${env}`}>{env.toUpperCase()}</span>
+          )}
           <h2>{title}</h2>
-        </header>
+        </div>
         <div className="modal-body">{children}</div>
-        <footer className="modal-footer">{footer}</footer>
+        <div className="modal-footer">{footer}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

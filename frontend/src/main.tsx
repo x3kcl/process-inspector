@@ -1,13 +1,14 @@
 import { StrictMode, Suspense, lazy, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Navigate, createBrowserRouter, useSearchParams } from 'react-router'
+import { Navigate, createBrowserRouter, useSearchParams, type RouteObject } from 'react-router'
 // react-router v8: DOM-specific APIs (RouterProvider's hydration/ViewTransition/scroll-restoration
 // wiring) moved to the 'react-router/dom' subpath; everything else stays on 'react-router'
 // (the migration guide: only this import path changes for a data-mode SPA with no loaders/actions).
 import { RouterProvider } from 'react-router/dom'
 import { ApiError } from './api/client'
 import { ChunkErrorBoundary } from './routing/ChunkErrorBoundary'
+import { appRoutes } from './routing/routes'
 import { hasSearch } from './search/urlState'
 import { Shell } from './shell/Shell'
 import { TriagePage } from './triage/TriagePage'
@@ -122,104 +123,101 @@ const chunkErrorElement = <ChunkErrorBoundary />
 
 // SPEC §4: three stages, three routes — triage lands first, search is Stage 1,
 // /inspect/{engineId}/{id} is the full-page, deep-linkable Stage 2.
-const router = createBrowserRouter([
+// The shell route, the index route's boundary and the Not Found catch-all live in
+// routing/routes.tsx (#856); this is the list of lazy pages.
+const pages: RouteObject[] = [
+  { path: 'search', element: lazyRoute(<SearchPage />), errorElement: chunkErrorElement },
+  { path: 'jobs', element: lazyRoute(<JobsExplorerPage />), errorElement: chunkErrorElement },
   {
-    path: '/',
-    element: <Shell />,
-    children: [
-      { index: true, element: <HomeRoute /> },
-      { path: 'search', element: lazyRoute(<SearchPage />), errorElement: chunkErrorElement },
-      { path: 'jobs', element: lazyRoute(<JobsExplorerPage />), errorElement: chunkErrorElement },
-      {
-        path: 'tasks',
-        element: lazyRoute(<PersonTaskSearchPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'task-browser',
-        element: lazyRoute(<TaskBrowsePage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'incidents',
-        element: lazyRoute(<IncidentsPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'incidents/:id',
-        element: lazyRoute(<IncidentDetail />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'inspect/:engineId/:instanceId',
-        element: lazyRoute(<InspectPage />),
-        errorElement: chunkErrorElement,
-      },
-      // Case Inspector Phase 2: the polymorphic CMMN sibling of /inspect (read-only, 6.8+).
-      {
-        path: 'case/:engineId/:caseInstanceId',
-        element: lazyRoute(<CasePage />),
-        errorElement: chunkErrorElement,
-      },
-      { path: 'audit', element: lazyRoute(<AuditLogPage />), errorElement: chunkErrorElement },
-      {
-        path: 'admin/housekeeping',
-        element: lazyRoute(<HousekeepingPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'admin/engines',
-        element: lazyRoute(<AdminEnginesPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'admin/engines/:id/system',
-        element: lazyRoute(<EngineSystemPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'admin/access',
-        element: lazyRoute(<AdminAccessPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'admin/remediation-demand',
-        element: lazyRoute(<RemediationDemandPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'definitions',
-        element: lazyRoute(<DefinitionsPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'definitions/:engineId/:key/versions',
-        element: lazyRoute(<DefinitionVersionsPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'case-definitions/:engineId/:key/versions',
-        element: lazyRoute(<CaseVersionsPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'definitions/:engineId/:definitionId',
-        element: lazyRoute(<DefinitionDetailPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'deployments',
-        element: lazyRoute(<DeploymentsPage />),
-        errorElement: chunkErrorElement,
-      },
-      {
-        path: 'deployments/:engineId/:deploymentId',
-        element: lazyRoute(<DeploymentDetailPage />),
-        errorElement: chunkErrorElement,
-      },
-    ],
+    path: 'tasks',
+    element: lazyRoute(<PersonTaskSearchPage />),
+    errorElement: chunkErrorElement,
   },
-])
+  {
+    path: 'task-browser',
+    element: lazyRoute(<TaskBrowsePage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'incidents',
+    element: lazyRoute(<IncidentsPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'incidents/:id',
+    element: lazyRoute(<IncidentDetail />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'inspect/:engineId/:instanceId',
+    element: lazyRoute(<InspectPage />),
+    errorElement: chunkErrorElement,
+  },
+  // Case Inspector Phase 2: the polymorphic CMMN sibling of /inspect (read-only, 6.8+).
+  {
+    path: 'case/:engineId/:caseInstanceId',
+    element: lazyRoute(<CasePage />),
+    errorElement: chunkErrorElement,
+  },
+  { path: 'audit', element: lazyRoute(<AuditLogPage />), errorElement: chunkErrorElement },
+  {
+    path: 'admin/housekeeping',
+    element: lazyRoute(<HousekeepingPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'admin/engines',
+    element: lazyRoute(<AdminEnginesPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'admin/engines/:id/system',
+    element: lazyRoute(<EngineSystemPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'admin/access',
+    element: lazyRoute(<AdminAccessPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'admin/remediation-demand',
+    element: lazyRoute(<RemediationDemandPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'definitions',
+    element: lazyRoute(<DefinitionsPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'definitions/:engineId/:key/versions',
+    element: lazyRoute(<DefinitionVersionsPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'case-definitions/:engineId/:key/versions',
+    element: lazyRoute(<CaseVersionsPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'definitions/:engineId/:definitionId',
+    element: lazyRoute(<DefinitionDetailPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'deployments',
+    element: lazyRoute(<DeploymentsPage />),
+    errorElement: chunkErrorElement,
+  },
+  {
+    path: 'deployments/:engineId/:deploymentId',
+    element: lazyRoute(<DeploymentDetailPage />),
+    errorElement: chunkErrorElement,
+  },
+]
+
+const router = createBrowserRouter(appRoutes({ shell: <Shell />, home: <HomeRoute />, pages }))
 
 const rootElement = document.getElementById('root')
 if (rootElement === null) throw new Error('missing #root element')

@@ -174,10 +174,12 @@ export function ErrorGroupCard({ group, enginesById, lowerBound, asOf }: Props) 
       )}
       {/* Usability round 2 (Theme E2): the card total spans every engine/definition/version,
           but each "Retry group" button covers ONE slice — say so, and point at the grid
-          drill (now class-scoped) as the one-action path for the whole class. */}
+          drill (now class-scoped) as the one-action path for the whole class. #854: the drill
+          holds RETRYING too, so the note names the narrowing step the retry needs. */}
       <p className="strip-note">
-        The count opens this one class in the grid — one bulk action there covers all of it. Each
-        "Retry group" below covers a single definition + version.
+        The count opens this one class in the grid (FAILED + RETRYING). To retry all of it in one
+        bulk action there: "Select all matching filter", then "Narrow to FAILED". Each "Retry group"
+        below covers a single definition + version.
       </p>
       {/* W2 #7 (T9): the lanes count JOBS, the total counts INSTANCES — two families that
           look comparable but aren't; every count wears its unit token. */}

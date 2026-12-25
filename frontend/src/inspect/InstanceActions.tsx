@@ -8,11 +8,11 @@ import { useQuery } from '@tanstack/react-query'
 import type { EngineDto, InstanceDetail } from '../api/model'
 import { useInstanceAction } from '../api/actions'
 import { fetchInstanceHierarchy } from '../api/queries'
+import { InstanceActionOutcome, outcomeScope } from '../actions/ActionOutcome'
 import { DestructiveModal } from '../actions/DestructiveModal'
 import { InlineConfirm } from '../actions/InlineConfirm'
 import { VERBS, actionGate, needsTwoStepConfirm } from '../actions/catalog'
 import { cascadeVictims } from '../actions/cascade'
-import { problemBanner } from '../actions/problem'
 import type { ActionProblem } from '../actions/problem'
 import { roleOn, useMe } from '../api/me'
 import { ActionHint } from '../components/ActionHint'
@@ -107,6 +107,9 @@ export function InstanceActions({
       { verb, body },
       {
         onSuccess: (result) => {
+          // Suspend/activate report in the outcome line below (#849); only the modal verb
+          // (terminate) toasts, because its modal closes here.
+          if (outcomeScope(verb) !== undefined) return
           setTerminateOpen(false)
           toast({
             kind: 'success',
@@ -114,10 +117,8 @@ export function InstanceActions({
             auditPath,
           })
         },
-        onError: (error) => {
-          // The modal renders its own problem banner; inline verbs toast the failure.
-          if (!terminateOpen) toast({ kind: 'error', text: problemBanner(error.problem) })
-        },
+        // No error toast: the terminate modal renders its own problem banner, and a failed
+        // suspend/activate shows in the outcome line below (#848).
       },
     )
   }
@@ -162,7 +163,7 @@ export function InstanceActions({
         />
       )}
       {/* W2 #2 (T11): single-click stays (§5.0 queue-state doctrine — no confirm), but the
-          REVERSIBLE badge is visible and the outcome toast names the compensating verb. */}
+          REVERSIBLE badge is visible and the outcome line names the compensating verb. */}
       <InlineConfirm
         meta={pauseMeta}
         gate={pauseGate}
@@ -331,6 +332,7 @@ export function InstanceActions({
           }}
         />
       )}
+      <InstanceActionOutcome engineId={engineId} instanceId={instanceId} scope="instance" />
       {terminateOpen && (
         <TerminateModal
           engineId={engineId}

@@ -9,12 +9,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -56,17 +61,34 @@ class OidcKeycloakIT {
     private static final String REALM = "inspector";
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
+    /** The image tag lives in one place Dependabot can see: the FROM line of keycloak/Dockerfile. */
+    private static String keycloakImage() {
+        try (InputStream in = OidcKeycloakIT.class.getResourceAsStream("/keycloak/Dockerfile")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .filter(line -> line.startsWith("FROM "))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no FROM line in keycloak/Dockerfile"))
+                    .substring("FROM ".length())
+                    .trim();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    // 3 minutes: on a loaded nightly runner Keycloak was still in Infinispan init at the 60 s default.
     @SuppressWarnings("resource")
-    private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:25.0")
+    private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>(keycloakImage())
             .withExposedPorts(8080)
-            .withEnv("KEYCLOAK_ADMIN", "admin")
-            .withEnv("KEYCLOAK_ADMIN_PASSWORD", "admin")
+            .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
+            .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
             .withCopyFileToContainer(
                     MountableFile.forClasspathResource("keycloak/inspector-realm.json"),
                     "/opt/keycloak/data/import/inspector-realm.json")
             .withCommand("start-dev", "--import-realm")
             .waitingFor(Wait.forHttp("/realms/" + REALM + "/.well-known/openid-configuration")
-                    .forStatusCode(200));
+                    .forStatusCode(200)
+                    .withStartupTimeout(Duration.ofMinutes(3)));
 
     static {
         POSTGRES.start();
@@ -272,9 +294,16 @@ class OidcKeycloakIT {
                 .isEqualTo(200);
         String formAction = extractFormAction(loginPage.body());
 
+        // Keycloak 26 marks its login cookies Secure even over plain http. A browser still sends them to
+        // localhost (a secure context); java.net.CookieManager does not, so replay them by hand.
+        String keycloakCookies = loginPage.headers().allValues("set-cookie").stream()
+                .map(cookie -> cookie.substring(0, cookie.indexOf(';')))
+                .collect(java.util.stream.Collectors.joining("; "));
+
         HttpResponse<String> loginResult = client.send(
                 HttpRequest.newBuilder(URI.create(formAction))
                         .header("Content-Type", "application/x-www-form-urlencoded")
+                        .header("Cookie", keycloakCookies)
                         .POST(BodyPublishers.ofString("username=alice&password=alice-pw"))
                         .build(),
                 BodyHandlers.ofString());

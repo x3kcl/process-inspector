@@ -262,6 +262,17 @@ The v1.0 IDE-style fixed split (Search | Results | Details) starved the detail s
 incident time is spent, and landed users on an empty search form (IBM's documented mistake).
 Replaced by:
 
+**Unknown URL and render errors (#856):** a URL no route matches shows "Page not found"
+inside the shell (topbar and omnibox stay) with the path and links to triage and search. A
+page that throws shows the app error panel; the root and index routes have it too, so no
+route falls back to the router's default error screen.
+
+**Sign-in required (#857):** while the shell asks for sign-in (no session, or a `401` that
+is not `reauth-required`) it renders no routed page, engine strip, ops drawer or live
+stream, the omnibox reads no engines, and the topbar is inert behind the dialog. A `401`
+older than the last successful `GET /api/me` does not count, so a valid sign-in brings the
+page back; a later `401` asks again. Unsaved state of the routed page is lost.
+
 ### Stage 0 — Triage landing (the default route)
 Answers "what is broken, how much, where" in zero keystrokes:
 - **Engine health strip** — per engine: badge (environment-colored), version, reachability,
@@ -1025,8 +1036,8 @@ remains v2.
   non-idempotent job). Retry verbs carry the honesty note: *"the queue move is reversible;
   the side effects of the executed job are not."* For modal-less tier-0 verbs the badge is
   visible ON the button (suspend/activate wear `REVERSIBLE` next to the label — a hover
-  title is not a badge), and the §6 outcome toast repeats it with the compensating verb
-  named: *"Instance 12345 suspended — reversible; Activate resumes it."* An outcome toast
+  title is not a badge), and the §6 outcome line repeats it with the compensating verb
+  named: *"Instance 12345 suspended — reversible; Activate resumes it."* An outcome line
   states only deltas the call itself guarantees — it never asserts a job-lane move
   (suspend touches executable jobs only; a dead-letter job stays dead-lettered and its
   Retry stays available).
@@ -1167,7 +1178,7 @@ terminate; edit-variable) are out of scope and refused for a CMMN case. Route:
 
 | Tier | Guard |
 |---|---|
-| **0** — reversible-ish, single target | No modal. In-flight row state → **outcome toast with an explicit delta statement** ("Job 8123 moved to executable queue; retries reset to 3") + audit link. Never a bare "success". A `REVERSIBLE` verb's toast also names the compensating verb ("— reversible; Activate resumes it", §5.0) and claims only deltas the call guarantees (§5.0 — no job-lane claims). |
+| **0** — reversible-ish, single target | No modal. In-flight row state → **outcome with an explicit delta statement** ("Job 8123 moved to executable queue; retries reset to 3") + audit link. Never a bare "success". On the instance page the outcome is a **persistent line** (`role=status`; under the header verbs for suspend/activate, above the job lanes for job verbs) that stays until the next action — not a toast, because a retried job leaves its lane before the request settles and an 8 s toast is easy to miss. A failure uses the same line as `role=alert`; a request that got **no response** reads "outcome unknown — it MAY have executed", never "not sent". After a successful **Retry job** the line adds what happened next: "Retry sent <time> — job failed again <time>" or "— step completed". That is decided from a later re-read of the job lanes and vitals (every 5 s, at most 2 minutes, only while Errors & Jobs is open), never from the retry call itself; nothing of it is written to the audit row and it is lost on reload. Other surfaces (case page) keep the toast. A `REVERSIBLE` verb's outcome also names the compensating verb ("— reversible; Activate resumes it", §5.0) and claims only deltas the call guarantees (§5.0 — no job-lane claims). |
 | **1** — data mutation, single target | Diff confirm (old → new, name, scope). Reason optional on dev/test, **required on prod**. |
 | **2** — flow surgery, single target | Confirm + **required reason** + plan-as-a-sentence + raw REST body preview. |
 | **3** — destructive, single target | Modal restates the target **server-fresh** (warns if state changed since the grid snapshot), enumerates cascade victims, environment color band. Required reason. On prod: **typed token = the business key** (target-specific — never a generic "yes"/"DELETE"). Cancel-focused; Enter never submits. |
@@ -1222,7 +1233,7 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
   earlier §7↔ARCH §4 ambiguity: one machinery, restart-safe), with per-item result report
   (successful IDs vs id→error table, Conductor `BulkResponse` style) and an **aggregate
   readout** "N of M dispatched · ok/failed/skipped/unknown" (R-SEM-11).
-- **Delete completed history** (`delete-history` / `delete-case-history`, ADMIN): finished instances only, an ended-before bound is mandatory, a definition key is mandatory on prod, a run over 5,000 matches is refused, a prod run types the count, and a protected definition key or an `inspector.housekeeping.held-*` hold refuses. Per-id DELETE on the housekeeping lane. Stop leaves the rest `not_run`. The CMMN delete route takes no delete reason. The id-list bulk POST is not the dispatcher (no per-id body). See `docs/reviews/HOUSEKEEPING-WIRE-SHAPE-2026-10-22.md`.
+- **Delete completed history** (`delete-history` / `delete-case-history`, ADMIN): finished instances only, an ended-before bound is mandatory, a definition key is mandatory on prod, a run over 5,000 matches is refused, a prod run types the count (the page never fills it in; the delete is offered only for a preview of the filter on screen, and a filter edit discards the preview), and a protected definition key or an `inspector.housekeeping.held-*` hold refuses. Per-id DELETE on the housekeeping lane. Stop leaves the rest `not_run`. The CMMN delete route takes no delete reason. The id-list bulk POST is not the dispatcher (no per-id body). See `docs/reviews/HOUSEKEEPING-WIRE-SHAPE-2026-10-22.md`.
 - **Job state machine** (normative): job `PENDING → RUNNING → (COMPLETED | CANCELLED |
   INTERRUPTED)`; item `pending → dispatched → (ok | failed | skipped | skipped (protected) |
   unknown | not_run)`. On BFF startup a reconciliation sweep marks RUNNING → INTERRUPTED;
@@ -1300,7 +1311,11 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
   subset; stricter than the error-class path, which stays scoped to one signature — one
   definition key, optionally one version — and records truncation as provenance rather
   than refusing). Filter-scope verbs derive from the status chips (intersection
-  doctrine: a verb is offered only when every chip implies eligibility). Tier-3 confirm
+  doctrine: a verb is offered only when every chip implies eligibility). When the chips
+  block the retry and include FAILED (the error-card link's FAILED + RETRYING) and the role
+  allows it, the bar offers **"Narrow to FAILED"**: it sets only the `status` URL param,
+  every other criterion and param stays. The filter scope follows that one search, also
+  while it loads; every other new search resets it to the checkbox selection. Tier-3 confirm
   restates the criteria + the snapshot count as context ("~N — applies to the
   server-resolved filter at execution, not this snapshot"); PROD typed token = the
   **definition key** (no key in the filter ⇒ the single prod engine id, else `ALL`) —
@@ -1485,7 +1500,12 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   operations** on the triage landing, and the **shift report** (R-AUD-05): a "My shift"
   preset (current user, since shift start = last 8 h) + one-click plain-text export
   ("Copy shift report", UTC ISO timestamps), UNKNOWN outcomes grouped first under
-  NEEDS VERIFICATION. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
+  NEEDS VERIFICATION. An `ok` single-instance retry (`retry-job`) whose instance has a
+  dead-letter job now is listed there too, as "re-queued, failed again (instance has a
+  dead-letter job now)" — a signal from the instance jobs read, not proof the same job failed.
+  At most 20 distinct instances are checked per page load; retries beyond the cap, or whose
+  read failed or has not answered, are stated as a count ("N re-queued retries not checked
+  for a new failure — verify by hand"). Audit rows are not rewritten. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
   operations log and its CSV export were the last fleet-wide reads at the VIEWER floor — under
   `inspector.security.scope-reads-enforced` they narrow to the caller's readable engines (an
   `_inspector` config-event row then requires fleet ADMIN); off ⇒ legacy fleet-wide reads

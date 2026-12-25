@@ -19,6 +19,11 @@
 #    the morning. Now it does: a red run opens a deduplicated `ci`/`P3` issue NAMING the
 #    failed jobs, and a later green run CLOSES it again — so the alert is self-clearing, and
 #    therefore trustworthy rather than one more stale issue to learn to ignore.
+#    While that issue is open, a later red night is silent ONLY if the same jobs fail: when the
+#    set of failing jobs changes, the watchdog comments the new list once (#847). The set it last
+#    reported is the `<!-- nightly-failed-jobs: a,b -->` marker in the issue body; the comparison
+#    is scripts/nightly-failed-set.sh. The supply-chain scan is not a nightly job any more
+#    (supply-chain.yml, own advisory issue #447), so it never shows up here.
 #
 # A red nightly is deliberately NOT auto-re-dispatched: unlike a skipped cron there is nothing
 # to recover, and re-running an hour-long suite that just failed for a real reason only burns
@@ -42,6 +47,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
+  contents: read # checkout for scripts/nightly-failed-set.sh
   actions: write # dispatch a recovery nightly.yml run
   issues: write # open the miss-alert issue
 
@@ -54,6 +60,7 @@ jobs:
     runs-on: self-hosted
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v7 # scripts/nightly-failed-set.sh
       - name: Recover a skipped nightly and alert (issue #290)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -131,26 +138,55 @@ jobs:
             # timed_out, cancelled, startup_failure.
             echo "::warning::Nightly #${RUN_NO} concluded '${CONCLUSION}' — ${RUN_URL}"
 
+            # Name the failing jobs: the difference between an alert and a triage starting point.
+            JOBS_JSON=$(api -G "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs" \
+                          --data-urlencode "per_page=100" \
+                        | jq -c '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]')
+            FAILED=$(printf '%s' "$JOBS_JSON" \
+                     | jq -r '[.[] | "- **\(.name)** — `\(.conclusion)` on `\(.runner_name // "unknown runner")`"] | join("\n")')
+            [ -n "$FAILED" ] || FAILED="- (no individual job reported a failure — check the run itself)"
+            # The set this run reports; scripts/nightly-failed-set.sh compares it with the issue's marker.
+            FAILED_SET=$(printf '%s' "$JOBS_JSON" | jq -r '[.[].name] | unique | join(",")')
+            SET_MARKER="<!-- nightly-failed-jobs: ${FAILED_SET} -->"
+
             if [ -n "$OPEN_RED" ]; then
-              echo "An open '${RED_MARKER}' issue already exists (#${OPEN_RED}); not opening a duplicate."
+              # One issue per red streak, and one comment per CHANGED set of failing jobs (#847):
+              # the same jobs failing again stay quiet, a new or a different failing job does not.
+              OLD_BODY=$(api "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/issues/${OPEN_RED}" | jq -r '.body // ""') \
+                || { echo "::warning::Could not read #${OPEN_RED} to compare the failing jobs (non-fatal); retried tomorrow."; exit 0; }
+              SAME=0
+              printf '%s\n' "$OLD_BODY" | bash scripts/nightly-failed-set.sh "$FAILED_SET" || SAME=$?
+              if [ "$SAME" = 1 ]; then
+                echo "Open '${RED_MARKER}' issue #${OPEN_RED} already names these failing jobs (${FAILED_SET}); no comment."
+                exit 0
+              fi
+              # Comment first, then move the marker: if the second call fails the worst case is the
+              # same comment again tomorrow, never a changed set nobody was told about.
+              COMMENT=$(printf '%s\n' \
+                "Failing jobs as of nightly [#${RUN_NO}](${RUN_URL}), which concluded **${CONCLUSION}** (the set differs from the one last reported here):" \
+                "" \
+                "$FAILED")
+              api -X POST "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/issues/${OPEN_RED}/comments" \
+                -d "$(jq -n --arg b "$COMMENT" '{body:$b}')" >/dev/null \
+                || { echo "::warning::Could not comment the changed failing jobs on #${OPEN_RED} (non-fatal); retried tomorrow."; exit 0; }
+              NEW_BODY=$(printf '%s\n' "$OLD_BODY" | grep -v 'nightly-failed-jobs:' || true)
+              api -X PATCH "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/issues/${OPEN_RED}" \
+                -d "$(jq -n --arg b "$(printf '%s\n\n%s\n' "$NEW_BODY" "$SET_MARKER")" '{body:$b}')" >/dev/null \
+                && echo "Commented the changed failing jobs (${FAILED_SET}) on #${OPEN_RED}." \
+                || echo "::warning::Commented on #${OPEN_RED}, but updating its marker failed; the comment repeats tomorrow."
               exit 0
             fi
-
-            # Name the failing jobs: the difference between an alert and a triage starting point.
-            FAILED=$(api -G "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs" \
-                       --data-urlencode "per_page=100" \
-                     | jq -r '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
-                                       | "- **\(.name)** — `\(.conclusion)` on `\(.runner_name // "unknown runner")`"] | join("\n")')
-            [ -n "$FAILED" ] || FAILED="- (no individual job reported a failure — check the run itself)"
 
             BODY=$(printf '%s\n' \
               "Nightly [#${RUN_NO}](${RUN_URL}) concluded **${CONCLUSION}**." \
               "" \
               "$FAILED" \
               "" \
-              "The nightly is not merge-blocking, but it is the only thing covering the mutating corrective-action, audit-integrity, governance, OIDC and incident-ledger ITs, plus the supply-chain and performance gates — so a red run means that coverage is not happening." \
+              "The nightly is not merge-blocking, but it is the only thing covering the mutating corrective-action, audit-integrity, governance, OIDC and incident-ledger ITs, plus the performance gates — so a red run means that coverage is not happening." \
               "" \
-              "This issue is opened once and **closes itself** when a later nightly is green; it is not reopened per night while the failure persists. It is NOT auto-re-dispatched — re-running an hour-long suite that failed for a real reason only burns capacity.")
+              "This issue is opened once and **closes itself** when a later nightly is green; it is not reopened per night while the failure persists. When the set of failing jobs changes, a comment names the new set. It is NOT auto-re-dispatched — re-running an hour-long suite that failed for a real reason only burns capacity." \
+              "" \
+              "$SET_MARKER")
             api -X POST "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/issues" \
               -d "$(jq -n --arg t "${RED_MARKER} — #${RUN_NO} ${CONCLUSION} ($(date -u +%F))" --arg b "$BODY" \
                    '{title:$t, body:$b, labels:["ci","P3"]}')" >/dev/null \

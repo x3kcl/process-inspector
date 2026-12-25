@@ -27,16 +27,24 @@ function target(entry: AuditEntryDto): string {
     : engine
 }
 
-function line(entry: AuditEntryDto): string {
-  const verdict = auditOutcomeView(entry.action, entry.outcome, entry.httpStatus).label
+function line(entry: AuditEntryDto, refailed: boolean): string {
+  const label = auditOutcomeView(entry.action, entry.outcome, entry.httpStatus).label
+  // #853: the signal is "the instance has a dead-letter job now" — say exactly that.
+  const verdict = refailed ? `${label}, failed again (instance has a dead-letter job now)` : label
   const parts = [`- ${toUtcIso(entry.ts)}  ${entry.action ?? '?'}  ${target(entry)} — ${verdict}`]
-  if (entry.reason !== undefined && entry.reason !== '') parts.push(`reason: ${entry.reason}`)
-  if (entry.ticketId !== undefined && entry.ticketId !== '') parts.push(`ticket: ${entry.ticketId}`)
+  if (entry.reason != null && entry.reason !== '') parts.push(`reason: ${entry.reason}`)
+  if (entry.ticketId != null && entry.ticketId !== '') parts.push(`ticket: ${entry.ticketId}`)
   return parts.join(' · ')
 }
 
-function block(entries: AuditEntryDto[]): string {
-  return entries.length === 0 ? '(none)' : entries.map(line).join('\n')
+function block(entries: AuditEntryDto[], refailed: ReadonlySet<string>): string {
+  return entries.length === 0
+    ? '(none)'
+    : entries.map((entry) => line(entry, isRefailed(entry, refailed))).join('\n')
+}
+
+function isRefailed(entry: AuditEntryDto, refailed: ReadonlySet<string>): boolean {
+  return entry.id !== undefined && refailed.has(entry.id)
 }
 
 const byTsAscending = (a: AuditEntryDto, b: AuditEntryDto) => (a.ts ?? '').localeCompare(b.ts ?? '')
@@ -47,12 +55,26 @@ export interface ShiftReportContext {
   /** The window start the log was filtered with (ISO); '' renders as "start of log". */
   sinceIso: string
   nowMs: number
+  /** #853: re-queued retries nobody could check for a new failure (cap, engine down). */
+  uncheckedRetries?: number
 }
 
-/** The plain-text handover report over the rows the operations log currently shows. */
-export function buildShiftReport(entries: AuditEntryDto[], context: ShiftReportContext): string {
-  const unknowns = entries.filter(needsVerification).sort(byTsAscending)
-  const rest = entries.filter((entry) => !needsVerification(entry)).sort(byTsAscending)
+const NO_REFAILED: ReadonlySet<string> = new Set()
+
+/**
+ * The plain-text handover report over the rows the operations log currently shows.
+ * `refailed` (#853) holds the audit ids of retries whose instance is in dead-letter again:
+ * those rows move up under NEEDS VERIFICATION instead of reading "re-queued" below.
+ */
+export function buildShiftReport(
+  entries: AuditEntryDto[],
+  context: ShiftReportContext,
+  refailed: ReadonlySet<string> = NO_REFAILED,
+): string {
+  const toVerify = (entry: AuditEntryDto) => needsVerification(entry) || isRefailed(entry, refailed)
+  const unknowns = entries.filter(toVerify).sort(byTsAscending)
+  const rest = entries.filter((entry) => !toVerify(entry)).sort(byTsAscending)
+  const unchecked = context.uncheckedRetries ?? 0
   const window = `${context.sinceIso === '' ? 'start of log' : toUtcIso(context.sinceIso)} → ${toUtcIso(
     new Date(context.nowMs).toISOString(),
   )}`
@@ -62,9 +84,14 @@ export function buildShiftReport(entries: AuditEntryDto[], context: ShiftReportC
     )} audited action${entries.length === 1 ? '' : 's'}`,
     '',
     'NEEDS VERIFICATION (outcome unknown — re-check instance state before handover):',
-    block(unknowns),
+    block(unknowns, refailed),
+    ...(unchecked > 0
+      ? [
+          `${String(unchecked)} re-queued ${unchecked === 1 ? 'retry' : 'retries'} not checked for a new failure — verify by hand.`,
+        ]
+      : []),
     '',
     'Other actions (chronological):',
-    block(rest),
+    block(rest, refailed),
   ].join('\n')
 }

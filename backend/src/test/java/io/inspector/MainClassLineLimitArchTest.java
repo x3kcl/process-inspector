@@ -22,8 +22,12 @@ import java.util.stream.Stream;
 /**
  * Size guard for issue #475: a top-level class under {@code backend/src/main} whose source is over
  * 800 lines ({@code wc -l}, newline count) fails the unit suite. The dated allowlist is only for
- * classes this change does not split; each entry names why and points at #475. The four targets
- * (BulkJobService, InstanceDetailService, SearchService, ProcessApiClient) must not be listed.
+ * classes this change does not split; each entry names why and points at an issue (#839, #475 or
+ * #474). The four targets (BulkJobService, InstanceDetailService, SearchService, ProcessApiClient)
+ * must not be listed.
+ *
+ * <p>An allowlisted class is not free to grow (#842): each entry pins the line count the class had
+ * when the pin was last set, and the class fails as soon as it is longer. The pin moves down only.
  */
 @AnalyzeClasses(packages = "io.inspector", importOptions = ImportOption.DoNotIncludeTests.class)
 class MainClassLineLimitArchTest {
@@ -32,19 +36,21 @@ class MainClassLineLimitArchTest {
 
     /**
      * Dated exceptions for classes this change does not split. Each reason names why and points at
-     * #475. The four targets (BulkJobService, InstanceDetailService, SearchService, ProcessApiClient)
-     * are not listed.
+     * an issue; {@code maxLines} is today's {@code wc -l} and may only be lowered. The four targets
+     * (BulkJobService, InstanceDetailService, SearchService, ProcessApiClient) are not listed.
      */
     private static final List<Allowance> ALLOWLIST = List.of(
             new Allowance(
                     "io.inspector.action.CorrectiveActionService",
-                    "2026-10-23: 1565-line corrective-action verb rail, outside the four #475 seams;"
-                            + " splitting it is a separate change (issue #475)"),
+                    1712,
+                    "2026-12-25: corrective-action verb rail, outside the four #475 seams; grew from"
+                            + " 1565 lines (2026-10-23) while unpinned; the split is issue #839"),
             new Allowance(
                     "io.inspector.config.InspectorProperties",
-                    "2026-10-23: 1122-line configuration binding after the #476 constraints,"
-                            + " not a service seam; splitting the property tree risks binding behavior"
-                            + " (issue #475)"));
+                    1198,
+                    "2026-12-25: configuration binding after the #476 constraints, not a service seam;"
+                            + " grew from 1122 lines (2026-10-23) while unpinned; splitting the property"
+                            + " tree risks binding behavior (issue #475)"));
 
     @ArchTest
     static final ArchRule MAIN_CLASSES_STAY_AT_OR_UNDER_800_LINES = classes()
@@ -52,7 +58,7 @@ class MainClassLineLimitArchTest {
             .areTopLevelClasses()
             .should(
                     new ArchCondition<JavaClass>(
-                            "stay at or under 800 source lines (wc -l), or be on the dated #475 allowlist") {
+                            "stay at or under 800 source lines (wc -l), or at or under their pinned allowlist maximum") {
                         @Override
                         public void check(JavaClass javaClass, ConditionEvents events) {
                             String name = javaClass.getName();
@@ -60,15 +66,14 @@ class MainClassLineLimitArchTest {
                                     .filter(entry -> entry.className().equals(name))
                                     .findFirst()
                                     .orElse(null);
-                            if (allowed != null) {
-                                String reason = allowed.datedReason();
-                                if (!reason.contains("#475") && !reason.contains("#474")) {
-                                    events.add(SimpleConditionEvent.violated(
-                                            javaClass,
-                                            name + " is allowlisted without an issue pointer (#475 or #474): "
-                                                    + reason));
-                                }
-                                return;
+                            if (allowed != null
+                                    && !ISSUE_POINTER
+                                            .matcher(allowed.datedReason())
+                                            .find()) {
+                                events.add(SimpleConditionEvent.violated(
+                                        javaClass,
+                                        name + " is allowlisted without an issue pointer (#839, #475 or #474): "
+                                                + allowed.datedReason()));
                             }
                             Path source = mainSource(javaClass);
                             if (source == null) {
@@ -77,7 +82,13 @@ class MainClassLineLimitArchTest {
                                 return;
                             }
                             int lines = lineCount(source);
-                            if (lines > MAX_LINES) {
+                            if (allowed != null && lines > allowed.maxLines()) {
+                                events.add(SimpleConditionEvent.violated(
+                                        javaClass,
+                                        name + " has " + lines + " lines (pinned max " + allowed.maxLines()
+                                                + ") in " + source
+                                                + "; an allowlist pin may only be lowered, shrink the class instead"));
+                            } else if (allowed == null && lines > MAX_LINES) {
                                 events.add(SimpleConditionEvent.violated(
                                         javaClass,
                                         name + " has " + lines + " lines in " + source + " (limit " + MAX_LINES + ")"));
@@ -85,7 +96,10 @@ class MainClassLineLimitArchTest {
                         }
                     })
             .because("issue #475: classes under backend/src/main must stay at or under 800 lines;"
-                    + " a dated allowlist entry must name why and point at #475");
+                    + " a dated allowlist entry must name why, point at an issue (#839, #475 or #474)"
+                    + " and pin a line maximum that may only be lowered (#842)");
+
+    private static final Pattern ISSUE_POINTER = Pattern.compile("#(839|475|474)\\b");
 
     private static final Pattern TOP_LEVEL_TYPE =
             Pattern.compile("^(?:(?:public|protected|private|abstract|final|sealed|non-sealed|static)\\s+)*"
@@ -154,5 +168,5 @@ class MainClassLineLimitArchTest {
         }
     }
 
-    private record Allowance(String className, String datedReason) {}
+    private record Allowance(String className, int maxLines, String datedReason) {}
 }

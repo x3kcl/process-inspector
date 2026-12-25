@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router'
 import { useDefinitionVersions } from '../api/migrate'
 import { roleOn, useMe } from '../api/me'
 import { ActionHint } from '../components/ActionHint'
+import { RoleHint } from '../components/RoleHint'
 import { Breadcrumbs } from '../shell/Breadcrumbs'
 import { definitionVersionCrumbs } from '../shell/breadcrumbs'
 import { CohortMigrateModal } from './CohortMigrateModal'
@@ -147,12 +148,27 @@ export function DefinitionVersionsPage() {
                           type="button"
                           className="link-button"
                           disabled={roleHint !== 'ADMIN'}
+                          aria-describedby={
+                            roleHint === 'ADMIN'
+                              ? undefined
+                              : `migrate-hint-${v.definitionId ?? ''}`
+                          }
                           onClick={() => {
                             setMigrateFrom(v.definitionId)
                           }}
                         >
                           Migrate instances…
                         </button>
+                        {roleHint !== 'ADMIN' && (
+                          <>
+                            {' '}
+                            <RoleHint
+                              id={`migrate-hint-${v.definitionId ?? ''}`}
+                              floor="ADMIN"
+                              role={roleHint}
+                            />
+                          </>
+                        )}
                       </>
                     )}
                   </td>

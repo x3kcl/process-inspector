@@ -6,7 +6,8 @@
 // v1.x #2 adds the FILTER SCOPE: selecting every visible row (or asking outright) flips
 // the bar from "these N checkboxes" to "everything matching the current filter" — the
 // scope is then the CRITERIA, re-resolved server-side at execution time, never a row list.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import type { EngineDto, ProcessInstanceRow, SearchRequest } from '../api/model'
 import { useSubmitBulk } from '../api/bulk'
 import type { BulkTarget } from '../api/bulk'
@@ -22,6 +23,7 @@ import { TicketField, ticketValue } from '../components/TicketField'
 import { useToast } from '../components/toast'
 import { useOpsDrawer } from '../ops/drawerState'
 import type { EngineFailure } from '../search/partials'
+import { encodeSearch } from '../search/urlState'
 import { enginesInScope, FilterBulkModal } from './FilterBulkModal'
 import {
   bulkCapNote,
@@ -32,6 +34,7 @@ import {
   targetEnvironment,
 } from './intersection'
 import type { BulkVerbOffer } from './intersection'
+import { retryNarrowing } from './narrowToRetry'
 
 const ROLE_FLOOR: RoleHint = 'RESPONDER'
 
@@ -88,9 +91,17 @@ export function BulkBar({
     [selected, selectionRoleHint],
   )
 
+  // #854: the one search the filter scope may follow — the "Narrow to FAILED" the operator
+  // just asked for from inside it (same criteria, fewer status chips).
+  const narrowedTo = useRef<string | null>(null)
+
   // A new search is a new scope — never carry filter mode across criteria.
   useEffect(() => {
-    setFilterScope(false)
+    // The narrowed search is still loading (SearchPage passes null until it has data).
+    if (criteria === null && narrowedTo.current !== null) return
+    const narrowed = criteria !== null && narrowedTo.current === encodeSearch(criteria).toString()
+    narrowedTo.current = null
+    setFilterScope(narrowed)
     setFilterVerb(null)
   }, [criteria])
 
@@ -114,6 +125,8 @@ export function BulkBar({
     const filterEngineIds = enginesInScope(criteria, engines).map((engine) => engine.id ?? '')
     const filterRoleHint = belowFloorRole(me, filterEngineIds)
     const offers = planFilterScope(criteria.statuses, filterRoleHint)
+    // #854: only when the status chips are what blocks the retry — not the role.
+    const narrowing = filterRoleHint === null ? retryNarrowing(criteria.statuses) : null
     return (
       <div className="bulk-bar bulk-bar-filter" role="toolbar" aria-label="bulk actions">
         <span className="bulk-count">
@@ -146,6 +159,14 @@ export function BulkBar({
             </button>
             {!offer.enabled && offer.reason !== undefined && (
               <ActionHint id={`filter-${offer.verb}-hint`} text={offer.reason} tone="gate" />
+            )}
+            {offer.verb === 'retry-job' && !offer.enabled && narrowing !== null && (
+              <NarrowToFailed
+                criteria={{ ...criteria, statuses: narrowing }}
+                onNarrow={(key) => {
+                  narrowedTo.current = key
+                }}
+              />
             )}
           </div>
         ))}
@@ -265,6 +286,39 @@ export function BulkBar({
         />
       )}
     </div>
+  )
+}
+
+/**
+ * #854: re-runs the current search with the status chips narrowed to FAILED, so the
+ * filter-scope retry is offered. A component of its own so the router hook only mounts
+ * inside the filter scope. Only the `status` param changes; everything else in the URL stays.
+ */
+function NarrowToFailed({
+  criteria,
+  onNarrow,
+}: {
+  criteria: SearchRequest
+  onNarrow: (criteriaKey: string) => void
+}) {
+  const [, setParams] = useSearchParams()
+  return (
+    <button
+      type="button"
+      className="copy-btn"
+      title="re-run this search with status FAILED only — retry then covers every match"
+      onClick={() => {
+        const narrowed = encodeSearch(criteria)
+        onNarrow(narrowed.toString())
+        setParams((current) => {
+          const next = new URLSearchParams(current)
+          next.set('status', narrowed.get('status') ?? '')
+          return next
+        })
+      }}
+    >
+      Narrow to FAILED
+    </button>
   )
 }
 

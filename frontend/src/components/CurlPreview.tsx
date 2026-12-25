@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { ActionCurlResponse } from '../api/actions'
 import type { Gate } from '../actions/catalog'
@@ -25,6 +26,14 @@ interface Props {
    * cannot open without the underlying action being permitted) can omit this.
    */
   gate?: Gate
+  /**
+   * #851: where the opened body goes. Omitted = inline under the toggle (modals, case page).
+   * Given = portalled into that element, so a toggle in a narrow table cell can show its
+   * command in a full-width row; null (target not mounted yet) renders no body.
+   */
+  bodyTarget?: HTMLElement | null
+  /** #851: lets the owner of bodyTarget mount it only while the preview is open. */
+  onExpandedChange?: (expanded: boolean) => void
 }
 
 /**
@@ -35,7 +44,7 @@ interface Props {
  * the operator opens the toggle) and re-fetched when queryKey changes, so what is shown
  * always matches what Confirm will send.
  */
-export function CurlPreview({ queryKey, fetchCurl, gate }: Props) {
+export function CurlPreview({ queryKey, fetchCurl, gate, bodyTarget, onExpandedChange }: Props) {
   const [open, setOpen] = useState(false)
   const locked = gate?.enabled === false
   // A gate can flip mid-session (e.g. #208's identity-switch scenario) while the preview
@@ -49,7 +58,30 @@ export function CurlPreview({ queryKey, fetchCurl, gate }: Props) {
     staleTime: Infinity,
     retry: false,
   })
+  useEffect(() => {
+    onExpandedChange?.(expanded)
+  }, [expanded, onExpandedChange])
   const hintId = `curl-preview-hint-${queryKey.join('-')}`
+
+  const body = expanded && (
+    <div className="curl-preview-body">
+      {query.isPending && <p className="zero-state">Rendering the request…</p>}
+      {query.isError && (
+        <p className="strip-note">Could not render the cURL: {query.error.message}</p>
+      )}
+      {query.data !== undefined && (
+        <>
+          <div className="curl-preview-head">
+            <span>The exact call this BFF will make — fill in your own credentials:</span>
+            <CopyButton text={query.data.curl ?? ''} />
+          </div>
+          <pre className="curl-block">
+            <code>{query.data.curl}</code>
+          </pre>
+        </>
+      )}
+    </div>
+  )
 
   return (
     <div className="curl-preview">
@@ -69,25 +101,7 @@ export function CurlPreview({ queryKey, fetchCurl, gate }: Props) {
       {locked && gate.reason !== undefined && (
         <ActionHint id={hintId} text={gate.reason} tone="gate" />
       )}
-      {expanded && (
-        <div className="curl-preview-body">
-          {query.isPending && <p className="zero-state">Rendering the request…</p>}
-          {query.isError && (
-            <p className="strip-note">Could not render the cURL: {query.error.message}</p>
-          )}
-          {query.data !== undefined && (
-            <>
-              <div className="curl-preview-head">
-                <span>The exact call this BFF will make — fill in your own credentials:</span>
-                <CopyButton text={query.data.curl ?? ''} />
-              </div>
-              <pre className="curl-block">
-                <code>{query.data.curl}</code>
-              </pre>
-            </>
-          )}
-        </div>
-      )}
+      {bodyTarget === undefined ? body : bodyTarget !== null && createPortal(body, bodyTarget)}
     </div>
   )
 }

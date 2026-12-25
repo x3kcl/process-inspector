@@ -93,7 +93,8 @@ export function zeroState(response: SearchResponse): ZeroState | null {
   if (summary.totalEngines > 0 && summary.okEngines === 0) return 'all-engines-failed'
   if (summary.lowerBound) return 'zero-under-partial-coverage'
   // The BFF only attaches this notice for a non-current-generation signature filter (#279).
-  if (response.signatureGeneration !== undefined) return 'stale-signature-generation'
+  // `!= null` on purpose (#855): an older BFF sends JSON null for "no notice", not an absent key.
+  if (response.signatureGeneration != null) return 'stale-signature-generation'
   return 'true-zero'
 }
 

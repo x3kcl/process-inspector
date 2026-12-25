@@ -1,0 +1,23 @@
+# Categories for GitHub's generated release notes (release.yml: generate_release_notes).
+# A pull request lands in the FIRST category one of its labels matches, so the order below is
+# also the priority. Label a pull request before it merges (.github/pull_request_template.md);
+# an unlabeled one falls into "Other".
+# `queue` is the merge-queue label on every landed pull request: never exclude it.
+changelog:
+  categories:
+    - title: Security
+      labels: [security]
+    - title: Fixes
+      labels: [bug, hotfix]
+    - title: Features
+      labels: [enhancement, product, ux, usability, accessibility]
+    - title: Operations
+      labels: [ops, observability, demo]
+    - title: Dependencies
+      labels: [supply-chain]
+    - title: Docs
+      labels: [docs, documentation]
+    - title: Internal
+      labels: [ci, testing, refactor]
+    - title: Other
+      labels: ["*"]

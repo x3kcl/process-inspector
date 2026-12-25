@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // R-SAFE-05 write path (#165): only an ADMIN on the engine sees the Protect/Unprotect trigger;
 // the modal enforces the reason floor before the mutation can fire.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -44,15 +45,18 @@ const UNPROTECTED_VITALS: InstanceDetail = {
 }
 
 function renderActions(vitals: InstanceDetail) {
+  // The toolbar reads the per-instance action outcome from the query cache (#848).
   render(
-    <MemoryRouter>
-      <InstanceActions
-        engineId="engine-a"
-        instanceId="pi-1"
-        vitals={vitals}
-        engine={{ id: 'engine-a', environment: 'dev', mode: 'read-write' }}
-      />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <InstanceActions
+          engineId="engine-a"
+          instanceId="pi-1"
+          vitals={vitals}
+          engine={{ id: 'engine-a', environment: 'dev', mode: 'read-write' }}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

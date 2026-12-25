@@ -41,8 +41,9 @@ public record SearchResponse(
         // — so an empty grid can say WHY (a retired fingerprint generation) instead of reading as
         // a confirmed zero. A known-mismatch (stamped, non-current) short-circuits to zero rows
         // without touching an engine; an unstamped legacy link runs the search but carries the
-        // advisory so a zero result is not misread. Omitted (NON_NULL) on every ordinary search.
-        SignatureGeneration signatureGeneration) {
+        // advisory so a zero result is not misread. Omitted (NON_NULL) on every ordinary search:
+        // the SPA reads a present key as "retired generation" (#855), so null must not be sent.
+        @JsonInclude(JsonInclude.Include.NON_NULL) SignatureGeneration signatureGeneration) {
 
     /**
      * The signature-generation notice attached to a signature-filtered search whose link was NOT

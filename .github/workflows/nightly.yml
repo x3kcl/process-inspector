@@ -11,8 +11,9 @@
 # Trigger manually to shake it out: Actions → nightly → Run workflow (workflow_dispatch).
 # Each job runs its part through the ci-lib gate (#641): `gate.sh ci-nightly` with CI_PART=<job id>;
 # the commands live in ci/contract.sh (reproduce one with `CI_PART=perf-p1 bash ci/contract.sh ci-nightly`).
-# This file keeps the triggers, toolchain setup, logins, timeouts and artifacts. supply-chain stays
-# on its composite action (marketplace scanners, no shell to move).
+# This file keeps the triggers, toolchain setup, logins, timeouts and artifacts.
+# The supply-chain scan is NOT here: it runs on its own schedule in supply-chain.yml (#847), so an
+# upstream CVE opens the advisory issue (#447) without turning this test run red.
 name: nightly
 
 on:
@@ -21,13 +22,7 @@ on:
     # documented drop/skip of schedule triggers) clusters at :00, which is what skipped this
     # cron on 2026-07-22 (issue #290). nightly-watchdog.yml recovers a miss regardless.
     - cron: "17 2 * * *"
-  workflow_dispatch:
-    inputs:
-      triage-drill:
-        description: "off runs the suite. red/green only upserts the advisory issue (#447) and skips every other job."
-        type: choice
-        options: ["off", red, green]
-        default: "off"  # quoted: YAML 1.1 reads bare off as false (#611)
+  workflow_dispatch: {}
 
 env:
   CI_LIB_TAG: v0.26   # keep equal to ci.yml
@@ -44,7 +39,6 @@ jobs:
   # OIDC resolver IT.
   container-its:
     runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +78,6 @@ jobs:
   # see the naming-collision note on issue #298).
   dlq-scan-cap-p2:
     runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -116,7 +109,6 @@ jobs:
   # on issue #298).
   fanout-partial-failure-p1:
     runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -144,7 +136,6 @@ jobs:
   # the bulk/audit rows live in, reached runner → container like container-its.
   soak-p3:
     runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -176,7 +167,6 @@ jobs:
   # is a Testcontainers Postgres, so the compose postgres profile is only there for parity.
   engine-its:
     runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -202,63 +192,8 @@ jobs:
           CI_EVENT: ${{ github.event_name }}
         run: bash .ci-lib/gate/gate.sh ci-nightly
 
-  # Supply-chain gates (Q9/issue #93, path-filtered PRs in #446). The steps live in
-  # .github/actions/supply-chain so this job's name stays `supply-chain` (CI dashboard).
-  # A fresh CVE must not redden unrelated PRs; PRs that touch a dependency or image input
-  # run the same action from supply-chain-pr.yml. A red run upserts one advisory issue
-  # (#447); a green run closes it.
-  #
-  # Trivy DB caching: aquasecurity/trivy-action@v0.36.0 (pinned in the action) already
-  # restores/saves the Trivy DB via actions/cache, keyed on the UTC date. Do not add a
-  # second cache step. Run 30207549362's timeout was a cold DB pull, not a missing cache.
-  supply-chain:
-    runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
-    permissions:
-      contents: read
-      issues: write
-      actions: write
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/supply-chain
-        with:
-          image-tag: scan-${{ github.run_id }}
-          file-issue: "true"
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
-
-  # Synthetic red/green for #447. Does not build images. Default dispatch (off) skips this job.
-  supply-chain-triage-drill:
-    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["red","green"]'), inputs.triage-drill)
-    runs-on: self-hosted
-    permissions:
-      contents: read
-      issues: write
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-      - uses: ./.github/actions/ci-lib
-        with:
-          tag: ${{ env.CI_LIB_TAG }}
-          token: ${{ secrets.CI_LIB_TOKEN }}
-      - name: ci-nightly (supply-chain-triage-drill)
-        env:
-          CI_PART: supply-chain-triage-drill
-          CI_GATE_HOST: ${{ runner.name }}
-          CI_EVENT: ${{ github.event_name }}
-          CI_TRIAGE_DRILL: ${{ inputs.triage-drill }}
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .ci-lib/gate/gate.sh ci-nightly
-
   perf-p1:
     runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -300,7 +235,6 @@ jobs:
   # PLAYWRIGHT_VERSION, in lockstep with frontend/package.json); Vite is the config's webServer.
   e2e-real:
     runs-on: self-hosted
-    if: github.event_name != 'workflow_dispatch' || !contains(fromJSON('["red","green"]'), inputs.triage-drill)
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

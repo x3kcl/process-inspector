@@ -1,5 +1,6 @@
 import { RawJsonExport } from '../RawJsonExport'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { ExternalWorkerJobDto, InstanceJobs, JobDto, JobLaneId } from '../../api/model'
 import { JOB_LANES } from '../../api/model'
 import { fetchActionCurl, useInstanceAction } from '../../api/actions'
@@ -7,11 +8,19 @@ import type { ActionRequest } from '../../api/actions'
 import { fetchJobStacktrace } from '../../api/queries'
 import { useEngines } from '../../api/useEngines'
 import { externalWorkerLaneVisible } from '../externalWorker'
+import {
+  ActionOutcomeLine,
+  InstanceActionOutcome,
+  outcomeScope,
+  useActionOutcome,
+} from '../../actions/ActionOutcome'
+import type { SuccessOutcome } from '../../actions/ActionOutcome'
 import { DestructiveModal } from '../../actions/DestructiveModal'
 import { InlineConfirm } from '../../actions/InlineConfirm'
 import { VERBS, actionGate, needsTwoStepConfirm } from '../../actions/catalog'
 import type { Gate } from '../../actions/catalog'
 import { problemBanner } from '../../actions/problem'
+import { retryFollowUp } from '../../actions/retryFollowUp'
 import type { ActionProblem } from '../../actions/problem'
 import { ActionHint } from '../../components/ActionHint'
 import { CopyButton } from '../../components/CopyButton'
@@ -21,7 +30,11 @@ import { Ts } from '../../lib/Ts'
 import { roleOn, useMe } from '../../api/me'
 import type { TabProps } from '../InspectPage'
 import { focusDeadLetterAction } from '../skipToRetry'
-import { useInstanceExternalWorkerJobs, useInstanceJobs } from '../useInstanceQueries'
+import {
+  useInstanceExternalWorkerJobs,
+  useInstanceJobs,
+  useInstanceVitals,
+} from '../useInstanceQueries'
 
 /** Lane metadata (SPEC §4): the lane IS the diagnosis, so each one explains itself. */
 const LANE_META: Record<JobLaneId, { title: string; diagnosis: string; wireLane: string }> = {
@@ -89,6 +102,7 @@ export default function ErrorsJobsTab({
   return (
     <div className="job-lanes-tab">
       <RawJsonExport data={jobs} filename={`${engineId}-${instanceId}-jobs.json`} />
+      <JobOutcome engineId={engineId} instanceId={instanceId} jobs={jobs} />
       {empty && (
         <p className="zero-state">
           No jobs in any lane — this instance is not failing, retrying, scheduled, or suspended at
@@ -114,6 +128,93 @@ export default function ErrorsJobsTab({
         />
       )}
     </div>
+  )
+}
+
+/** The outcome line above the lanes; a successful retry also gets its follow-up (#850). */
+function JobOutcome({
+  engineId,
+  instanceId,
+  jobs,
+}: {
+  engineId: string
+  instanceId: string
+  jobs: InstanceJobs
+}) {
+  const outcome = useActionOutcome(engineId, instanceId)
+  if (outcome?.kind === 'success' && outcome.verb === VERBS.retryJob.verb) {
+    return (
+      <RetryOutcome engineId={engineId} instanceId={instanceId} outcome={outcome} jobs={jobs} />
+    )
+  }
+  return <InstanceActionOutcome engineId={engineId} instanceId={instanceId} scope="job" />
+}
+
+const FOLLOW_UP_POLL_MS = 5000
+const FOLLOW_UP_MAX_MS = 120_000
+
+/**
+ * "Retry sent 10:45:37 — job failed again 10:45:48" / "— step completed" (#850). The answer is
+ * computed at render from the current job lanes and vitals, never from the retry call. Nothing
+ * else on this page polls, so while the answer is open the two reads are re-fetched every 5 s,
+ * for at most 2 minutes. Render-time only: no audit write, lost on reload.
+ */
+function RetryOutcome({
+  engineId,
+  instanceId,
+  outcome,
+  jobs,
+}: {
+  engineId: string
+  instanceId: string
+  outcome: SuccessOutcome
+  jobs: InstanceJobs
+}) {
+  const queryClient = useQueryClient()
+  const vitals = useInstanceVitals(engineId, instanceId)
+  const followUp = retryFollowUp(
+    { sentAt: outcome.sentAt, jobId: outcome.jobId },
+    jobs,
+    vitals.data?.whyStuck,
+  )
+  const open = followUp === null
+  const { sentAt } = outcome
+
+  useEffect(() => {
+    if (!open) return
+    const sentMs = Date.parse(sentAt)
+    const timer = window.setInterval(() => {
+      if (Date.now() - sentMs >= FOLLOW_UP_MAX_MS) {
+        window.clearInterval(timer)
+        return
+      }
+      for (const segment of ['jobs', 'vitals']) {
+        void queryClient.invalidateQueries({
+          queryKey: ['instance', engineId, instanceId, segment],
+        })
+      }
+    }, FOLLOW_UP_POLL_MS)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [open, sentAt, queryClient, engineId, instanceId])
+
+  return (
+    <ActionOutcomeLine
+      outcome={outcome}
+      followUp={
+        <>
+          Retry sent <Ts iso={sentAt} />
+          {followUp?.kind === 'failed-again' && (
+            <>
+              {' — job failed again '}
+              <Ts iso={followUp.failureTime} />
+            </>
+          )}
+          {followUp?.kind === 'completed' && ' — step completed'}
+        </>
+      }
+    />
   )
 }
 
@@ -300,6 +401,10 @@ function JobRow({
   const [stacktrace, setStacktrace] = useState<StacktraceState>()
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLTableRowElement | null>(null)
+  // #851: the opened cURL preview renders in its own full-width row (like the stacktrace),
+  // not inside the Actions cell. The row exists only while the preview is open.
+  const [curlOpen, setCurlOpen] = useState(false)
+  const [curlCell, setCurlCell] = useState<HTMLTableCellElement | null>(null)
 
   // Diagram→tab sync: the first row of the selected activity scrolls into view.
   useEffect(() => {
@@ -378,9 +483,23 @@ function JobRow({
           )}
         </td>
         <td className="job-actions">
-          <JobActions job={job} lane={lane} engineId={engineId} instanceId={instanceId} />
+          <div className="job-actions-row">
+            <JobActions
+              job={job}
+              lane={lane}
+              engineId={engineId}
+              instanceId={instanceId}
+              curlTarget={curlCell}
+              onCurlExpandedChange={setCurlOpen}
+            />
+          </div>
         </td>
       </tr>
+      {curlOpen && (
+        <tr className="ledger-expansion">
+          <td colSpan={7} ref={setCurlCell} />
+        </tr>
+      )}
       {open && (
         <tr className="ledger-expansion">
           <td colSpan={7}>
@@ -406,11 +525,16 @@ function JobActions({
   lane,
   engineId,
   instanceId,
+  curlTarget,
+  onCurlExpandedChange,
 }: {
   job: JobDto
   lane: JobLaneId
   engineId: string
   instanceId: string
+  /** #851: the full-width cell under the job row that takes the opened cURL preview. */
+  curlTarget: HTMLElement | null
+  onCurlExpandedChange: (expanded: boolean) => void
 }) {
   const toast = useToast()
   const engines = useEngines()
@@ -438,6 +562,9 @@ function JobActions({
       {
         onSuccess: (result) => {
           onDone?.()
+          // Inline verbs report in the outcome line above the lanes (#849): a retried job
+          // leaves its lane, and this callback is dropped with the unmounted row.
+          if (outcomeScope(verb) !== undefined) return
           toast({
             kind: 'success',
             text: result.deltaStatement ?? `${verb} on job ${job.id ?? '?'} completed`,
@@ -445,7 +572,12 @@ function JobActions({
           })
         },
         onError: (error) => {
-          if (!deleteOpen) toast({ kind: 'error', text: problemBanner(error.problem) })
+          // Inline verbs report in the outcome line above the lanes (#848); the dead-letter
+          // delete modal renders its own banner. Only a delete whose modal already closed
+          // still toasts.
+          if (!deleteOpen && outcomeScope(verb) === undefined) {
+            toast({ kind: 'error', text: problemBanner(error.problem) })
+          }
         },
       },
     )
@@ -485,6 +617,8 @@ function JobActions({
         <CurlPreview
           queryKey={['instance', engineId, instanceId, VERBS.retryJob.verb, job.id ?? '']}
           gate={gateFor(VERBS.retryJob)}
+          bodyTarget={curlTarget}
+          onExpandedChange={onCurlExpandedChange}
           fetchCurl={() =>
             fetchActionCurl(engineId, instanceId, VERBS.retryJob.verb, { jobId: job.id })
           }
