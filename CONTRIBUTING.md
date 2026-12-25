@@ -18,7 +18,7 @@ A behavior change updates the matching section of `docs/SPECIFICATION.md`, `docs
 
 ## Pull requests from a fork
 
-A pull request from a fork gets **no checks**. Every `ci.yml` job runs on the project's self-hosted runner slots and needs a repository secret, and the runners mount the host's Docker socket, so they never run code from a fork ([docs/OPERATIONS.md](docs/OPERATIONS.md) §5: "trusted-operator model — no fork PRs"). The checks will stay pending; that is expected.
+A pull request from a fork gets **no checks**. Every `ci.yml` job runs on the project's self-hosted runner slots and needs a repository secret, and the runners mount the host's Docker socket, so they never run code from a fork ([docs/OPERATIONS.md](docs/OPERATIONS.md) §8: "trusted-operator model — no fork PRs"). The checks will stay pending; that is expected.
 
 What happens instead: the maintainer reads the diff, pushes your commits (authorship kept) to a branch inside this repository, and opens a pull request from that branch that links yours. CI runs there, the merge queue lands it, and your pull request is closed with a pointer to the landed one. To make that quick: keep the change small, put the failing test in its own first commit ([docs/landing-rules.md](docs/landing-rules.md)), and run `cd backend && mvn -B test` and `cd frontend && npm ci && npm test && npm run lint` yourself; neither needs a runner. Step 1 and steps 4 to 5 of the dev loop above are for people with push access.
 

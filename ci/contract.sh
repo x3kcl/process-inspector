@@ -41,6 +41,9 @@ lint() {
   bash scripts/front-door-selftest.sh
   bash scripts/ci-coverage-selftest.sh
   bash scripts/compose-bind-selftest.sh
+  bash scripts/dependabot-selftest.sh
+  bash scripts/release-body-selftest.sh
+  bash scripts/readme-tested-against-selftest.sh
 }
 
 unit() {

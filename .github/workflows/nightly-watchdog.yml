@@ -47,6 +47,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
+  contents: read # checkout for scripts/nightly-failed-set.sh
   actions: write # dispatch a recovery nightly.yml run
   issues: write # open the miss-alert issue
 
