@@ -895,6 +895,9 @@ function DeleteJobButton({
                     href="https://github.com/flowable/flowable-engine/issues/4364"
                     target="_blank"
                     rel="noopener noreferrer"
+                    // No global link colour: the browser default blue is ~1.7:1 on the dark
+                    // modal card. Take the warning ink instead; the underline marks the link.
+                    style={{ color: 'inherit' }}
                   >
                     flowable-engine #4364
                   </a>
