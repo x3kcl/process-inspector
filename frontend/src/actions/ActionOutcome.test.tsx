@@ -95,3 +95,45 @@ describe('InstanceActionOutcome — reads the per-instance store (#848)', () => 
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+// #849 (P-12): a successful inline verb leaves the same line, as role=status, with the delta
+// statement and the audit link. It stays until the next action replaces it.
+describe('ActionOutcomeLine — success (#849)', () => {
+  const SUSPENDED = {
+    kind: 'success' as const,
+    verb: 'suspend',
+    text: 'Instance pi-1 suspended — reversible; Activate resumes it.',
+    auditPath: '/inspect/engine-a/pi-1?tab=audit',
+    sentAt: '2026-12-25T10:45:37.000Z',
+  }
+
+  it('renders the delta as a status line with the audit link, not as an alert', () => {
+    render(
+      <MemoryRouter>
+        <ActionOutcomeLine outcome={SUSPENDED} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('status')?.textContent ?? '').toContain(
+      'Instance pi-1 suspended — reversible; Activate resumes it.',
+    )
+    expect(screen.queryByRole('link', { name: 'view audit' })?.getAttribute('href')).toBe(
+      '/inspect/engine-a/pi-1?tab=audit',
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows a stored suspend success next to the header verbs', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(actionOutcomeKey('engine-a', 'pi-1'), SUSPENDED)
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <InstanceActionOutcome engineId="engine-a" instanceId="pi-1" scope="instance" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByRole('status')?.textContent ?? '').toContain('Instance pi-1 suspended')
+  })
+})

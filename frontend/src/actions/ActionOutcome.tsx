@@ -7,11 +7,24 @@ import type { QueryClient } from '@tanstack/react-query'
 import { problemBanner } from './problem'
 import type { ActionProblem } from './problem'
 
-export interface ActionOutcome {
+export interface FailureOutcome {
   kind: 'failure'
   verb: string
   problem: ActionProblem
 }
+
+export interface SuccessOutcome {
+  kind: 'success'
+  verb: string
+  /** The server's delta statement. */
+  text: string
+  auditPath: string
+  /** ISO time the request was sent. */
+  sentAt: string
+  jobId?: string
+}
+
+export type ActionOutcome = FailureOutcome | SuccessOutcome
 
 /** Where an outcome is shown: next to the header verbs, or above the job lanes. */
 export type OutcomeScope = 'instance' | 'job'
@@ -45,6 +58,8 @@ export function recordActionOutcome(
 }
 
 export function ActionOutcomeLine({ outcome }: { outcome: ActionOutcome }) {
+  // Stub for the RED commit of #849: a success renders nothing yet.
+  if (outcome.kind === 'success') return null
   return (
     <div className="action-outcome action-outcome-failure" role="alert">
       <span aria-hidden>✗ </span>
