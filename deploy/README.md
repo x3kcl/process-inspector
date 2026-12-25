@@ -35,12 +35,11 @@ and adds the default privileges itself. `ALTER DEFAULT PRIVILEGES` means objects
 **later** migrations (e.g. `legal_hold` at S5b) auto-grant to the runtime role — `DELETE` is
 deliberately excluded so future audit monthly partitions never become app-deletable.
 
-The file's full grant (`SELECT, INSERT, UPDATE, DELETE`) names only the operational tables that
-existed when it was written. Tables added since (`incident`, `shared_view`, `protected_definition`
-and eleven more) get only the default `SELECT, INSERT` from it, and the BFF's updates and deletes
-on them fail with `permission denied`. `docker/prod/db-roles.sh grants` adds the full grant for
-those tables after running the file; `scripts/prod-compose-selftest.sh` fails when a migration
-adds a table that neither names. Whoever runs the file by hand must add that grant too.
+The file's full grant (`SELECT, INSERT, UPDATE, DELETE`) names every operational table by hand. A
+table it does not name gets only the default `SELECT, INSERT`, and the BFF's updates and deletes on
+it fail with `permission denied`, so a migration that adds a table adds its name to that grant.
+`scripts/audit-grants-selftest.sh` fails when a migration creates a table the file does not name;
+`docker/prod/db-roles.sh grants` runs the file and adds nothing of its own.
 
 ```bash
 psql "$INSPECTOR_DB_ADMIN_URL" \

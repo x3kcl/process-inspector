@@ -111,9 +111,18 @@ GRANT USAGE ON SEQUENCE audit_entry_seq TO :"app_role";
 -- runtime role, either that table is reassigned to the app role or its
 -- CREATE/DROP moves behind a SECURITY DEFINER helper, mirroring purge_audit.
 -- Tracked for S5a; not required at S0 because dev/test still connect as owner.)
+-- A migration that adds an operational table adds its name HERE: the default
+-- privilege below is SELECT + INSERT only, so an unnamed table is one whose
+-- updates and deletes the backend is refused. scripts/audit-grants-selftest.sh
+-- checks this list against the migrations. Never audit_entry or a partition
+-- of it: the audit log stays append-only.
 GRANT SELECT, INSERT, UPDATE, DELETE ON
     engine_registry, triage_snapshot, bulk_job, bulk_job_item,
-    saved_view, recent_search, instance_note, protected_instance
+    saved_view, recent_search, instance_note, protected_instance,
+    access_grant_proposal, error_group_ack, group_fleet_grant, group_scope_grant,
+    incident, incident_episode, incident_occurrence,
+    migration_analysis, migration_hierarchy_group, migration_hierarchy_plan,
+    protected_definition, registry_write_proposal, shared_view, triage_start_by_key
     TO :"app_role";
 GRANT USAGE ON SEQUENCE triage_snapshot_seq TO :"app_role";
 -- USAGE only (not SELECT — reading a counter's currval is a needless grant,
