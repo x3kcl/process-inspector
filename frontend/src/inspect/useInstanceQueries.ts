@@ -90,10 +90,15 @@ export function useInstanceExternalWorkerJobs(
   })
 }
 
-export function useInstanceTasks(engineId: string, instanceId: string) {
+/**
+ * The Tasks tab's segment. The vitals header shares it (same key) to name who holds a current
+ * user task, and passes `enabled` so the fetch fires only when a user task is current (#872).
+ */
+export function useInstanceTasks(engineId: string, instanceId: string, enabled = true) {
   return useQuery({
     queryKey: key(engineId, instanceId, 'tasks'),
     queryFn: () => fetchInstanceTasks({ engineId, instanceId }),
+    enabled,
     staleTime: STALE_MS,
   })
 }

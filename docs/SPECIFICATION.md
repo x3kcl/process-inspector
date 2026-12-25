@@ -492,6 +492,12 @@ gap here: [link]" is the ticket-handover primitive.
   FAILED/FAILING, the **"why stuck" strip**: exception first line, retries state ("3/3
   exhausted" or "attempt 2 of 3, next retry 14:35"), failing activity, stacktrace expander.
   When waiting: **what it waits for** (message/signal subscription name, timer due date).
+  An ACTIVE instance folds current activity and waits into one **"Waiting on"** line, one
+  entry per thing: `user task 'Income verification' · held by kermit · since …` (assignee or
+  "unassigned"; several open tasks are counted), `timer at 'Cooling-off' · due …`,
+  `message 'x'` / `signal 'x'`, `called process 'x'`, `external worker 'x'`. The holder
+  comes from the Tasks segment, fetched for the header only when a user task is current
+  and never awaited (the line shows without the holder until it arrives).
 - **Diagram first** (top half, read-only bpmn-js from M3): token markers on active
   activities, red badge on dead-letter activities, synchronized selection with the tabs.
   **Collapsible** via a header toggle (state persisted): a small process leaves the fixed-

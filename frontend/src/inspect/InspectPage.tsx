@@ -20,7 +20,8 @@ import { InstanceActions } from './InstanceActions'
 import type { TabId } from './tabs'
 import { DEFAULT_TAB, TAB_LABELS, isTabId } from './tabs'
 import { buildErrorTicketText, buildTicketText } from './ticket'
-import { useInstanceDiagram, useInstanceVitals } from './useInstanceQueries'
+import { useInstanceDiagram, useInstanceTasks, useInstanceVitals } from './useInstanceQueries'
+import { describeWaits } from './waitingOn'
 import { useExecutionOverlay } from './diagram/useExecutionOverlay'
 
 // Every tab is its own chunk AND mounts (= fetches) only when opened — IBM's slow-detail
@@ -235,6 +236,8 @@ export function InspectPage() {
         )}
         {vitals.data !== undefined && (
           <VitalsBody
+            engineId={engineId}
+            instanceId={instanceId}
             vitals={vitals.data}
             onCompare={() => {
               selectTab('comparison')
@@ -367,9 +370,32 @@ function writeDiagramCollapsed(collapsed: boolean): void {
 }
 
 /** Everything the operator sees WITHOUT a tab or a click (SPEC §4). */
-function VitalsBody({ vitals, onCompare }: { vitals: InstanceDetail; onCompare: () => void }) {
+function VitalsBody({
+  engineId,
+  instanceId,
+  vitals,
+  onCompare,
+}: {
+  engineId: string
+  instanceId: string
+  vitals: InstanceDetail
+  onCompare: () => void
+}) {
   const definition =
     vitals.definitionName ?? vitals.definitionKey ?? vitals.processDefinitionId ?? '(unknown)'
+  // #872: an ACTIVE instance gets ONE "Waiting on" line (what, who holds it, since when) in
+  // place of the bare name list and the wait chips; every other status keeps both as they were.
+  const active = vitals.status === 'ACTIVE'
+  const currentActivities = vitals.currentActivities ?? []
+  // The holder of a user task lives in the Tasks segment: fetched here only when a user task
+  // is current (one call per page, shared with the Tasks tab's cache), never awaited.
+  const tasks = useInstanceTasks(
+    engineId,
+    instanceId,
+    active && currentActivities.some((activity) => activity.activityType === 'userTask'),
+  )
+  // The page renders each line's time with the live `Ts`, so the plain-text age is unused here.
+  const waits = active ? describeWaits(vitals, tasks.data?.tasks, Date.now()) : []
   return (
     <>
       <div className="vitals-grid">
@@ -421,10 +447,10 @@ function VitalsBody({ vitals, onCompare }: { vitals: InstanceDetail; onCompare: 
             </Link>
           </span>
         )}
-        {vitals.currentActivities !== undefined && vitals.currentActivities.length > 0 && (
+        {!active && currentActivities.length > 0 && (
           <span className="vital">
             <span className="vital-label">Currently at</span>
-            {vitals.currentActivities
+            {currentActivities
               .map((activity) => activity.activityName ?? activity.activityId ?? '?')
               .join(', ')}
           </span>
@@ -433,7 +459,24 @@ function VitalsBody({ vitals, onCompare }: { vitals: InstanceDetail; onCompare: 
 
       {vitals.whyStuck !== undefined && <WhyStuckStrip vitals={vitals} onCompare={onCompare} />}
 
-      {vitals.waitingFor !== undefined && vitals.waitingFor.length > 0 && (
+      {waits.length > 0 && (
+        <p className="waiting-for">
+          Waiting on:{' '}
+          {waits.map((wait, index) => (
+            <span key={`${String(index)}:${wait.lead}`} className="waiting-chip">
+              {wait.lead}
+              {wait.time !== undefined && (
+                <>
+                  {` · ${wait.time.label} `}
+                  <Ts iso={wait.time.iso} relative />
+                </>
+              )}
+            </span>
+          ))}
+        </p>
+      )}
+
+      {!active && vitals.waitingFor !== undefined && vitals.waitingFor.length > 0 && (
         <p className="waiting-for">
           Waiting for:{' '}
           {vitals.waitingFor.map((wait, index) => (
