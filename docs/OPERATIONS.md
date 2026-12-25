@@ -347,6 +347,14 @@ Digest payload (the complete list; it carries no message, exception class or eng
 | `link` | `<link-base-url>/incidents`, or null. |
 | `occurredAt` | ISO-8601: when the digest was built. |
 
+Receivers and the digest: a digest replaces the single events of its cycle, `RESOLVED`
+included; they are not sent later. A receiver that opens and closes its own alerts per event
+gets no `RESOLVED` for the episodes a digest covered: on `transition` = `DIGEST` it must re-read
+the incident list (the `link`, or `GET /api/incidents`), or its open alerts are closed by hand.
+A digest names no episode and at most 10 incident ids, so it cannot be mapped back to single
+alerts. To get single events only, set `storm-cap-per-minute=0`: no digest, at most 20 single
+events per cycle, the rest on the next cycles.
+
 Signature (scheme `v1`): `X-Inspector-Timestamp` is the send time in epoch seconds;
 `X-Inspector-Signature` is `v1=` plus the lowercase hex HMAC-SHA256, keyed with the secret, of
 `<timestamp>.<raw body>`. A receiver recomputes it over the raw bytes, compares in constant
@@ -374,6 +382,10 @@ PI_HOOK_URL='https://ntfy.example.com/inspector?auth=<base64url>&tpl=yes&t=%7B%7
 PI_HOOK_SECRET=<32 random bytes, e.g. openssl rand -hex 32>   # required even though ntfy ignores it
 ```
 
+A digest has no `message`: with this template its title reads `DIGEST:` plus ntfy's rendering
+of the missing field; `total` (transitions in the digest) and `link` (the incident list) are
+filled. With `storm-cap-per-minute=0` only single events arrive.
+
 A self-hosted ntfy must be reachable by `https` on a public address; an ntfy that is only
 on the LAN needs the relay below in front of it.
 
@@ -384,6 +396,10 @@ target accepted (a non-2xx answer makes the Inspector try again). Point `url-ref
 and allowlist the relay's host only. Map `OPEN`/`REGRESSED`/`REOPENED` to "trigger" and
 `RESOLVED` to "resolve", keyed by `<incidentId>:<episodeId>` (the `dedupKey` without its last
 part).
+Transition `DIGEST`: forward it as one informational message and do not map it to "trigger" or
+"resolve"; its `dedupKey` is `digest:<occurredAt>` and has no incident or episode part. The
+alerts the relay opened earlier stay open after a digest (see "Receivers and the digest"
+above): let the relay re-read the incident list then, or run with `storm-cap-per-minute=0`.
 
 ### Inspector knobs rejected at boot (#476)
 
