@@ -305,7 +305,7 @@ docker engine as `dev` AND `prod` manufactures the prod gates (R-TEST-07).
 | TS-AUD-04 | `audit-payload: full/redacted/metadata-only` honored per engine; denylisted names → `«redacted»`; payload bodies role-gated OPERATOR+ | S1/L3 | R-AUD-03 |
 | TS-AUD-05 | DB role cannot UPDATE/DELETE audit rows; tamper-evidence hash chain verifies over a seeded sequence | S1/L3 (Testcontainers) | R-AUD-03 |
 | TS-AUD-06 | notes: author+timestamp, "has notes" grid marker; per-instance Audit tab shows the engine-side attribution caveat text | S2/L4 + E2E | SPEC §9, R-AUD-09 |
-| TS-AUD-07 | shift report: "my activity, this shift" filter; UNKNOWNs grouped first as NEEDS VERIFICATION; copyable | E2E | R-AUD-05 |
+| TS-AUD-07 | shift report: "my activity, this shift" filter; UNKNOWNs grouped first as NEEDS VERIFICATION; an ok retry whose instance has a dead-letter job now is listed there as "re-queued, failed again", one read per distinct instance; a retry over the 20-instance cap or with a failed read is counted as "not checked"; copyable | E2E | R-AUD-05 |
 | TS-AUD-08 | streaming CSV export with formula-escaping (FIX-DATA-03 content exported harmlessly) | S1/L3 | R-AUD-08, R-OPS-08 |
 
 ## 10. Capability matrix — TS-CAP

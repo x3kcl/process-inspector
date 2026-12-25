@@ -262,6 +262,17 @@ The v1.0 IDE-style fixed split (Search | Results | Details) starved the detail s
 incident time is spent, and landed users on an empty search form (IBM's documented mistake).
 Replaced by:
 
+**Unknown URL and render errors (#856):** a URL no route matches shows "Page not found"
+inside the shell (topbar and omnibox stay) with the path and links to triage and search. A
+page that throws shows the app error panel; the root and index routes have it too, so no
+route falls back to the router's default error screen.
+
+**Sign-in required (#857):** while the shell asks for sign-in (no session, or a `401` that
+is not `reauth-required`) it renders no routed page, engine strip, ops drawer or live
+stream, the omnibox reads no engines, and the topbar is inert behind the dialog. A `401`
+older than the last successful `GET /api/me` does not count, so a valid sign-in brings the
+page back; a later `401` asks again. Unsaved state of the routed page is lost.
+
 ### Stage 0 — Triage landing (the default route)
 Answers "what is broken, how much, where" in zero keystrokes:
 - **Engine health strip** — per engine: badge (environment-colored), version, reachability,
@@ -1300,7 +1311,11 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
   subset; stricter than the error-class path, which stays scoped to one signature — one
   definition key, optionally one version — and records truncation as provenance rather
   than refusing). Filter-scope verbs derive from the status chips (intersection
-  doctrine: a verb is offered only when every chip implies eligibility). Tier-3 confirm
+  doctrine: a verb is offered only when every chip implies eligibility). When the chips
+  block the retry and include FAILED (the error-card link's FAILED + RETRYING) and the role
+  allows it, the bar offers **"Narrow to FAILED"**: it sets only the `status` URL param,
+  every other criterion and param stays. The filter scope follows that one search, also
+  while it loads; every other new search resets it to the checkbox selection. Tier-3 confirm
   restates the criteria + the snapshot count as context ("~N — applies to the
   server-resolved filter at execution, not this snapshot"); PROD typed token = the
   **definition key** (no key in the filter ⇒ the single prod engine id, else `ALL`) —
@@ -1485,7 +1500,12 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   operations** on the triage landing, and the **shift report** (R-AUD-05): a "My shift"
   preset (current user, since shift start = last 8 h) + one-click plain-text export
   ("Copy shift report", UTC ISO timestamps), UNKNOWN outcomes grouped first under
-  NEEDS VERIFICATION. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
+  NEEDS VERIFICATION. An `ok` single-instance retry (`retry-job`) whose instance has a
+  dead-letter job now is listed there too, as "re-queued, failed again (instance has a
+  dead-letter job now)" — a signal from the instance jobs read, not proof the same job failed.
+  At most 20 distinct instances are checked per page load; retries beyond the cap, or whose
+  read failed or has not answered, are stated as a count ("N re-queued retries not checked
+  for a new failure — verify by hand"). Audit rows are not rewritten. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
   operations log and its CSV export were the last fleet-wide reads at the VIEWER floor — under
   `inspector.security.scope-reads-enforced` they narrow to the caller's readable engines (an
   `_inspector` config-event row then requires fleet ADMIN); off ⇒ legacy fleet-wide reads
