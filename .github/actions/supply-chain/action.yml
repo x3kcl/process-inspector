@@ -34,7 +34,7 @@ runs:
         echo "TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2" >> "$GITHUB_ENV"
         echo "TRIVY_JAVA_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1" >> "$GITHUB_ENV"
         mkdir -p supply-chain-reports
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version: "24"
         cache: npm
