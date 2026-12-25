@@ -23,6 +23,10 @@ corrective-actions safety, operator-UX/product, Gemini adversarial, + adversaria
 **re-locked the design — see "P0 RE-LOCK DECISIONS" below.** Two decisive findings (full detail +
 evidence in §2):
 
+> ⚠️ **2026-12-25 (#967/#968):** finding 1 holds through 7.2.0 only. Flowable **8.0.0** has
+> `POST /runtime/process-instances/{id}/validate-migration` (§2.1). On 8.0+ the pre-check asks it
+> and shows its messages as advice (§2.2); everything below is unchanged for 6.5 to 7.2.
+
 1. **There is NO migration *validate* endpoint in the Flowable REST API — on ANY version.**
    `ProcessInstanceResource` exposes exactly one migration method,
    `migrateProcessInstance(id, documentJson) → void` (execute). The engine's
@@ -44,7 +48,8 @@ The panel was **unanimous on Option A** and hardened it. These decisions govern 
 §0/§3/§5/§6/§8 text is preserved with inline `⚠️ P0:` markers where superseded.
 
 **Core decision — the "preview" is a BFF *static auto-map check*, an honest estimate, NOT an engine
-validation.** The engine is the ground truth only at execute; there is no REST validator to call.
+validation.** The engine is the ground truth only at execute; there is no REST validator to call
+(up to 7.2; on 8.0+ the engine's validator adds advisory messages to the same estimate, §2.2).
 
 1. **Diff scope = the instance's currently-ACTIVE activity IDs** (from `listExecutions`, exactly as
    change-state reads active activities), diffed against the **target** model — *not* the full
@@ -95,8 +100,9 @@ validation.** The engine is the ground truth only at execute; there is no REST v
    (§3 rail 2, §5 Panel B) — it would 404 on every engine, forever; a flag for a universally-absent
    feature is itself dishonest. The `migration` cap (≥6.5) gates **execute**; pre-6.5 (6.3.1
    confirmed no `/migrate` route) → greyed with reason (ProblemDetail, never a dead 404 passthrough).
-   **No engine ever earns an "engine checked" badge** — one uniform "Inspector estimate" banner for
-   every migration-capable engine (the pre-spike three-state "checked / UNCHECKED / off" model is
+   **No engine ever earns an "engine checked" badge** (⚠️ superseded for 8.0+ by §2.2: the banner
+   there says the engine's validator was asked, and still calls both checks advice) — one uniform
+   "Inspector estimate" banner for every migration-capable engine (the pre-spike three-state "checked / UNCHECKED / off" model is
    dead).
 9. **Definition-versions on-ramp ships in slice-1 regardless** — read-only, count-only Stage-0
    ("37 running on v3 · latest v5"). Standalone diagnostic value (answers "how bad, how many, which
@@ -199,6 +205,8 @@ against the extracted `flowable-rest-*.jar` resource classes + `flowable-engine-
 | `POST /runtime/process-instances/{id}/migrate` (execute) | **404 — no endpoint** (capability cliff, pre-6.5) | **200** ✓ token moved v1→v2, `processDefinitionId` advanced | **200** ✓ |
 | any validate path (`…/migrate/validate`, `…/migration/validate`, `runtime/process-instance-migration/validate`, by-definition `repository/process-definitions/{id}/migrate/validate`) | 404 | **404 — does not exist** | **500 "No endpoint" — does not exist** |
 
+(7.2.0 and 8.0.0 were measured later: §2.1. 8.0.0 has `…/validate-migration`.)
+
 - **Execute — CONFIRMED:** `POST /runtime/process-instances/{id}/migrate`, body = the migration
   document (raw JSON, parsed by the engine, not a REST DTO), returns **`void`/empty 200**. Bytecode:
   `ProcessInstanceResource.migrateProcessInstance(String id, String documentJson)` — the ONLY
@@ -238,6 +246,60 @@ against the extracted `flowable-rest-*.jar` resource classes + `flowable-engine-
 - **6.x↔7.x drift note for ARCH §2.5:** unknown routes differ — 6.8 returns a clean **404**, 7.1
   wraps them as **500 `"No endpoint POST …"`**. Capability probing must treat *both* as "route
   absent"; do not assume 404 is the only "not-supported" signal.
+
+### 2.1 Spike 2026-12-25: `validate-migration` on 7.2.0 and 8.0.0 (#967)
+The "absent on all versions" finding above holds through **7.2.0**. Flowable **8.0.0** adds the
+route. Measured on dockerized `flowable/flowable-rest:7.2.0` and `:8.0.0` with the
+`demoMigration` v1/v2 pair and one instance parked on `reviewTask`; pinned by
+`MigrationValidateWireIT`, bodies saved under `backend/src/test/resources/wire/8.0/`.
+
+| `POST /runtime/process-instances/{id}/validate-migration` | 7.2.0 | 8.0.0 |
+|---|---|---|
+| valid document (explicit `reviewTask`→`approveTask`) | **500** `{"message":"Internal server error","exception":"No endpoint POST …/validate-migration."}` | **200** `{"validationMessages":[]}` |
+| missing mapping (`{"toProcessDefinitionId"}` only) | 500, same | **200** `{"validationMessages":["Process instance (id:'…') has a running Activity (id:'reviewTask') that is not mapped for migration (Or its Multi-Instance parent)"]}` |
+| mapping to an activity the target lacks | 500, same | **200**, `"Invalid mapping for 'reviewTask' to 'ghost', cannot be found in the process definition with id 'demoMigration'"` |
+| unknown target definition id | 500, same | **200**, `"Cannot find the process definition to migrate to, with [id:'nope:1:x']"` |
+| unknown instance id | 500, same | **404** `"Could not find a process instance with id '…'."` |
+| `{}` or unparsable body | 500, same | **500** (`"Process definition key cannot be null"` / `"Error parsing Process Instance Migration Document"`) |
+
+- **Request body** is the same migration document as execute (`toProcessDefinitionId` or key +
+  version, `activityMappings`).
+- **Response body has exactly one key, `validationMessages`** (string list). There is **no
+  `migrationValid` flag** on the wire: an empty list is the "valid" answer, and a rejected document
+  is also a 200. A client must read the list, never the status.
+- **Absent on 7.2 is a 500, not a 404** (the 7.x "No endpoint" wrapper, as in the drift note above).
+  It cannot be told apart from an engine fault by status, so the call must be gated by version, not
+  probed.
+- **Side-effect-free:** after every call the instance still had the old `processDefinitionId`, the
+  same single active activity and the same task id.
+- **No by-definition twin:** `POST /repository/process-definitions/{id}/validate-migration` and
+  `…/batch-validate-migration` answer "No endpoint" on 8.0.0. Validation is per instance only.
+- **CMMN twin exists on 8.0.0 (noted, not built):**
+  `POST /cmmn-api/cmmn-runtime/case-instances/{id}/validate-migration` with `{"toCaseDefinitionId"}`
+  answered 200 `{"validationMessages":[]}`; on 7.2.0 it is the same 500 "No endpoint".
+- **Known gap in the validator (upstream #4360, not reproduced here):** it can pass a document whose
+  migrate then fails when loop characteristics changed. An empty list is advice, not clearance.
+
+### 2.2 Engine-validated pre-check on 8.0+ (#968, built)
+- **Capability `migrationValidation`** = engine version ≥ 8.0, derived from the version like the
+  other cliffs. It is never probed: on 7.x the absent route answers 500, which would count against
+  the engine's circuit breaker.
+- **Pre-check only.** When the capability is set, `POST /api/instances/{engineId}/{id}/migrate/preview`
+  sends the exact document it shows (`restBody`) to `validate-migration`: read client and read
+  timeout, interactive lane, one call, never retried, no audit row (the call changes nothing on the
+  engine). The response gains `engineValidated:true` and `engineMessages` (the engine's sentences,
+  verbatim; an empty list means it reported nothing).
+- **Advisory, like the findings.** The messages never change `executable`, never block and never
+  unlock: every rail in §4 is the same with zero or ten messages. An empty list is not a clearance
+  (upstream #4360). The modal lists them in their own block under the banner.
+- **A validator that does not answer never blocks.** Timeout, 5xx or an open breaker ⇒
+  `engineValidated:false`, no `engineMessages` key, and a banner that says the validator did not
+  answer and the result is the Inspector's estimate only.
+- **Engines below 8.0 are byte-identical to before:** `engineValidated:false`, the old banner, and
+  no `engineMessages` key at all (absent, not `[]`, so "no messages" can never be read as a pass).
+- **Execute is unchanged.** It does not call the validator; its audit payload keeps
+  `engineValidated:false`, which is the truth for that row. The engine's apply-time rejection stays
+  the only binding check.
 
 ## 3. Guardrails — pre-flight, BFF-side, run for BOTH validate and execute
 Mirror `FlowSurgeryService.planChangeState` ORDER exactly:
@@ -818,7 +880,7 @@ the resolution.
 > what were design proposals are now shipped as described. spec-sync lockstep edits (SPEC §5 row
 > wording, ARCH §4 table, REQUIREMENTS-REGISTER R-SEM-21) landed with the build.
 >
-> **As built:** `MigrationFinding` (8 codes, 3 severities, `TAXONOMY_VERSION = 2`),
+> **As built:** `MigrationFinding` (9 codes since §14.13, 3 severities, `TAXONOMY_VERSION = 3`),
 > `MigrationDiff`'s node-kind ladder + `instanceFindings()`, `ActivityDiffEntry.findings[]` with
 > severity DERIVED from findings (so `SCOPE_REMOVED`/`BOUNDARY_REMOVED` are statuses, not
 > severities), `MigrationPreview.findings[]`, the `migrate-instance/v2` audit payload, and
@@ -1003,6 +1065,7 @@ down each ladder; first match wins.
 | `ACTIVE_IN_REMOVED_SCOPE` | `WARNING` | LEAF active id that maps by id, but some scope id on its SOURCE `nestingPath` has `!target.has(scopeId)` (takes precedence over `NESTING_PATH_CHANGED`) | compliance/state-mapping: position preserved, containing state is not | [M2] [M3] — `stepA` `[scopeA] → []`, engine 200 |
 | `NESTING_PATH_CHANGED` | `WARNING` | same id + type, `sourcePath ≠ targetPath`, every source-path scope still exists in the target | change-region reasoning (moved between still-existing regions) | existing status, retyped; live-proven shape in [M1]-family runs |
 | `TYPE_CHANGED_SAME_ID` | `WARNING` (loud, distinct — decision P0-5 unchanged) | same id, different source/target element type | compliance violated silently: same position, different behavior | [M6] — wording MUST now say the new behavior **can execute immediately during the migrate call** (calibrated: a sync serviceTask ran the instance to completion) |
+| `MULTI_INSTANCE_CHANGED` | `WARNING` | a MAPPED entry (auto or operator override) whose source activity and target activity differ in multi-instance presence, `sequential` flag or `loopCardinality`; appended to the ladder's result, never replacing it | compliance: same position, a different instance set | §14.13 — hand-calibrated on 6.8.0, 7.1.0, 7.2.0, 8.0.0 (#970) |
 | `BOUNDARY_SUBSCRIPTION_REMOVED` | `WARNING` | active id whose source type is `boundaryEvent` with `!target.has(id)` | loss of an event-region: a deadline/compensation path silently disappears | [M2] [M4] — engine 200 on 6.8.0 AND 7.1.0, timer job dropped without trace; **downgraded from today's false blocker (P14-B; see the downgrade-asymmetry note below)** |
 | `BOUNDARY_CLOCK_RESET` | `INFO` | ANY active `boundaryEvent`-typed execution exists (changed or not) | temporal-state non-preservation under re-subscription | [M5] — **version-divergent**: an IDENTICAL PT72H timer restarted at migrate time on 6.8.0 but kept its original due date on 7.1.0. Wording says "may reset", never "will"; the estimate never models per-version behavior (ceiling). Instance-specific surfacing of the existing banner clause |
 
@@ -1115,7 +1178,8 @@ Each candidate below is dropped under P14-C, with the residual risk labelled ins
   refinement of `BOUNDARY_SUBSCRIPTION_REMOVED`/`BOUNDARY_CLOCK_RESET`, and [M5] proves the
   dominant risk (clock reset) is change-independent anyway. DROPPED — id-presence form only.
 - **MI mapping-rule modelling** (one-to-many/many-to-one legality, MI-body re-entry): engine
-  rules. DROPPED beyond the single MI-root blocker retention argued in §14.3.
+  rules. DROPPED beyond the single MI-root blocker retention argued in §14.3. (Still dropped:
+  §14.13 later added only a comparison of two loop settings, after calibration.)
 - **Event-subprocess / event-registry / message-signal re-correlation analysis**: engine +
   registry semantics. DROPPED — banner.
 - **Call-activity child reasoning**: stays what it is today — a counted blast-radius guard
@@ -1180,7 +1244,7 @@ Contract precedent (R-AUD-02: "per-verb versioned schemas"; §7: version now so 
     `MAPPED_BY_OVERRIDE`-resolved history (execute refuses 422 while any is unresolved — [M8]);
     warnings/info CAN now appear for the two downgraded cases ([M3]/[M4]) that previously could
     not reach execute at all.
-  - **ADD `taxonomyVersion`** (`1` as shipped by #355; **`2` since §14.11** — a code addition AND a
+  - **ADD `taxonomyVersion`** (`1` as shipped by #355; **`2` since §14.11**, **`3` since §14.13**; v2 was a code addition AND a
     predicate/severity split of an existing code, both of which the rule below requires a bump for)
     — the findings-vocabulary generation, so a future vocabulary
     change is detectable without another schema bump. Bump `taxonomyVersion` on ANY vocabulary
@@ -1386,7 +1450,7 @@ land green.
 
 ### 14.12 Cohort aggregation (#495)
 
-A cohort analysis runs the same preview — the §14 findings, `taxonomyVersion` 2, no extra engine
+A cohort analysis runs the same preview — the §14 findings, the current `taxonomyVersion`, no extra engine
 call per instance — across the S2 filter (one page, cap 500 — #496). Each instance is counted
 once: any `BLOCKER_ADVICE` is a blocker and is left out of the executable id set, with the finding
 detail as its reason; otherwise a `WARNING` is a warning; otherwise the instance is clean (`INFO`
@@ -1400,3 +1464,126 @@ interactive lane preview already uses, one instance at a time. Each previewed in
 `activityStateDigest` is stored in the payload (`digests`): it is the compare-and-set baseline the
 bulk `migrate-instance` job asserts per item (§7.1). The analysis itself does not migrate, and it
 does not call by-definition batch-migrate.
+
+**Engine validation in the cohort (#969, Flowable 8.0+).** On an engine with the
+`migrationValidation` capability each preview already carries the validator's answer (§2.2), so
+the analysis makes **one `validate-migration` read per analyzed instance** and none anywhere else:
+the bulk job's execute path never validates. The call runs where the rest of that instance's
+preview reads run (interactive lane, one instance at a time); it is not moved to a lane of its own,
+because the whole per-instance chain shares one. The stored row and the view gain:
+
+- `engineValidatedCount`: instances the validator answered for, out of `instanceTotal`. An
+  instance whose validator call failed, or whose preview was refused, is not counted.
+- `engineMessages`: `{message, instances}` groups. Flowable writes the instance's own id into its
+  sentences, so that id is replaced by `…` before grouping; a group counts distinct instances and
+  the list is ordered largest first, then by text.
+
+Both are advice, like the findings: the executable set, the blocker list and every bulk rail are
+the same with or without them. The cohort modal shows "Flowable's validator answered for N of M
+analyzed instances" with the groups, says how many were not validated when N < M, and claims "no
+problems" only for the N. On an engine below 8.0 it says engine validation is not available; a
+count of 0 is never shown as a clearance. Rows stored before #969 read as 0 and no messages.
+
+### 14.13 `MULTI_INSTANCE_CHANGED` — the ninth code (#970, 2026-12-25)
+
+> Status: **built.** `TAXONOMY_VERSION 2 → 3`. This is a design change to the closed vocabulary:
+> §14.5 dropped "MI mapping-rule modelling" because nothing had been calibrated. It has been
+> calibrated now, and the finding stays inside the ceiling: it compares two fields of the model
+> JSON the preview already holds, makes no engine call and predicts no verdict.
+
+**Why.** A changed multi-instance setup under a live run is upstream flowable-engine #4360. The
+static estimate showed such an activity as a clean auto-map, and the 8.0 validator (§2.2) reports
+nothing for it either (measured: `{"validationMessages":[]}` for parallel → sequential, which then
+fails at migrate).
+
+**Calibration** (by hand, engine-direct, flowable-rest 6.8.0 / 7.1.0 / 7.2.0 / 8.0.0 on H2, one
+user task `work`, the instance waiting in it, empty `activityMappings`). Recalibrated 2026-12-25 on
+warm engines: every row 11 times on one 6.8.0 engine and 4 times each on 7.1.0, 7.2.0 and 8.0.0,
+all rows interleaved, so every attempt after the first ran after earlier multi-instance instances
+had existed. The first table (one attempt per row on freshly booted engines) had recorded single
+6.8 outcomes as if they were stable; they are not.
+
+7.1.0, 7.2.0 and 8.0.0 gave the same answer on every attempt:
+
+| source → target | 7.1.0 / 7.2.0 / 8.0.0 |
+|---|---|
+| not multi-instance → parallel ×3 | 200, 1 open task → 3 |
+| parallel ×3 → sequential ×3 | 500 |
+| sequential ×3 → parallel ×3 | 500 |
+| parallel ×3 → parallel ×5 | 500 |
+| sequential ×3 → sequential ×5 | 500 |
+| parallel ×3 → not multi-instance | 500 |
+| sequential ×3 → not multi-instance | 500 |
+| collection expression changed (`${a}` → `${b}`) | 200, same as "nothing changed" |
+| element variable changed | 200, same as "nothing changed" |
+| completion condition added (parallel ×3) | 200, same as "nothing changed" |
+| parallel ×3, nothing changed | 200, 3 → 3 (see the known gaps) |
+| sequential ×3, nothing changed | 200, 1 → 1 |
+
+**6.8.0 is not repeatable.** As soon as the instance waits in a multi-instance activity, the same
+migrate on the same engine ends in one of two ways, changing from attempt to attempt: the atomic
+500, or 200 with the run re-created from the target model. This holds for every row, including the
+two where nothing changed:
+
+| source → target | 6.8.0: times 500 (atomic) | 6.8.0: times 200, and what happened |
+|---|---|---|
+| not multi-instance → parallel ×3 | 0 | 11: 1 open task → 3 (the only stable row) |
+| parallel ×3 → sequential ×3 | 4 | 7: 3 open tasks → 1 |
+| sequential ×3 → parallel ×3 | 7 | 4: 1 → 3 |
+| parallel ×3 → parallel ×5 | 4 | 7: 3 → 5 |
+| sequential ×3 → sequential ×5 | 5 | 6: 1 → 1 |
+| parallel ×3 → not multi-instance | 7 | 4: 3 → 1 plain task |
+| sequential ×3 → not multi-instance | 4 | 7: 1 → 1 plain task |
+| collection expression changed (3 → 2 elements) | 9 | 2: 3 → 2 |
+| element variable changed | 9 | 2: 3 → 3 |
+| completion condition added (parallel ×3) | 6 | 5: 3 → 3 |
+| parallel ×3, nothing changed | 5 | 6: 3 → 3 |
+| sequential ×3, nothing changed | 7 | 4: 1 → 1 |
+
+The counts are observations, not probabilities to rely on. When 6.8 accepts, it starts the run
+again: with one of three instances already completed, `nrOfCompletedInstances` went from 1 back to
+0 (parallel: 2 open tasks → 3; with cardinality 5: 2 → 5; sequential: counter back to 0).
+
+Every 500, on every version, is the same `ACT_FK_EXE_PARENT` foreign-key violation and is atomic:
+same definition, same tasks, a task still completes, the engine stays up. After every 200 a task
+still completed too. The `/model` JSON keys read (`loopCharacteristics.sequential`,
+`.loopCardinality`) are identical on all four versions.
+
+**Predicate.** For every entry the ladder mapped (`toActivityId` set and present in the target,
+including an operator override), compare the source activity's loop settings with those of the
+activity it lands on: multi-instance in only one of the two, a different `sequential` flag, or a
+different `loopCardinality` text ⇒ `MULTI_INSTANCE_CHANGED`, `WARNING`. The finding is appended:
+status, mapping and any ladder finding (`TYPE_CHANGED_SAME_ID` first) stay, so the execution
+document is byte-identical with and without it. An unmapped entry is not compared. One finding per
+activity id, however many executions the run holds. Only the activity that is itself
+multi-instance is compared; a task inside a multi-instance subprocess is covered by the
+subprocess's own (active) scope entry.
+
+**Not compared, on purpose:** collection expression, element variable, completion condition. On
+7.1, 7.2 and 8.0 they migrated exactly like an unchanged setup. On 6.8 they share the fate of every
+active multi-instance activity (rejected, or the run re-created, then with the new collection), and
+a finding on the change would not separate them from the unchanged case.
+
+**Severity: WARNING, never a blocker** (§14.6). On 7.x and 8.0 the engine's own atomic rejection is
+the backstop. On 6.8 there is no backstop to count on: any of the changes, the sequential flag
+included, can be accepted, and then the number of open tasks changes without a word from the
+engine. The wording says so. Adding multi-instance is accepted everywhere and turns the one token
+into a whole run; that wording does not cite #4360.
+
+**Known gaps, not covered by this code** (no model difference, so nothing to compare; both would
+need a finding on "the instance waits in a multi-instance activity", which is a new design):
+
+- **6.8.0, any active multi-instance activity, unchanged model:** the migrate is rejected with the
+  foreign-key error on some attempts and accepted on others, and when accepted the run starts
+  again (completed counter back to 0, all instances open again).
+- **7.1.0 / 7.2.0 / 8.0.0, active PARALLEL multi-instance activity with part of the run done,
+  unchanged model:** the migrate answers 200 and the already completed instance gets an open task
+  again (2 open tasks → 3 on every attempt, 2 of 2 per version; `nrOfCompletedInstances` stays 1).
+  A sequential run was not affected (1 → 1, counter kept).
+
+**Tests.** `MultiInstanceChangeFindingTest` (predicate, wording, ladder interplay, the recorded
+8.0 `/model` JSON under `src/test/resources/migration/`), the vocabulary pin in
+`MigrationDiffTest`, and `MigrationFindingsIT` probe G (`taxProbeG` v1 parallel ×3 → v2
+sequential ×3 on 6.8 and 7.1: warned and executable on both. On 7.1 the engine's rejection is
+pinned: 502 `engine-rejected`, nothing moved. On 6.8 the case accepts either measured outcome, 200
+and moved or the same 502 and nothing moved. On both the instance stays workable).

@@ -218,3 +218,32 @@ tests:
       - eval_time: 10m
         alertname: AuditPendingSwept
         exp_alerts: []
+
+  # P-71b: failed deliveries over more than 5 minutes fire; sent ones and a flat counter do not.
+  - interval: 1m
+    input_series:
+      - series: 'incident_webhook_events_total{result="failed"}'
+        values: 0 0 1+1x12
+      - series: 'incident_webhook_events_total{result="sent"}'
+        values: 0+5x14
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: IncidentWebhookFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              result: failed
+            exp_annotations:
+              summary: "Incident webhook deliveries are failing"
+              runbook: "RUNBOOK.md §7"
+
+  - interval: 1m
+    input_series:
+      - series: 'incident_webhook_events_total{result="failed"}'
+        values: 2+0x20
+      - series: 'incident_webhook_events_total{result="sent"}'
+        values: 0+5x20
+    alert_rule_test:
+      - eval_time: 18m
+        alertname: IncidentWebhookFailing
+        exp_alerts: []

@@ -8,16 +8,23 @@ import io.inspector.incident.IncidentState;
 import io.inspector.incident.webhook.IncidentWebhookEvent.Transition;
 import io.inspector.incident.webhook.IncidentWebhookSender.Outcome;
 import io.inspector.snapshot.AggregationSampledEvent;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.LongConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -34,9 +41,14 @@ import org.springframework.stereotype.Component;
  * the stamp re-sends the event with the same dedup key.
  *
  * <p>Bounds: the scan runs on its own virtual thread, never on the sampler's thread or in the
- * ledger transaction; one scan at a time (a cycle that arrives while one runs is skipped); at
- * most {@value #BATCH_CAP} events per scan; the first failed send ends the scan, and the event
- * is tried again on the next cycle. A start or an end older than 24 hours is given up.
+ * ledger transaction; one scan at a time (a cycle that arrives while one runs is skipped); the
+ * first failed send ends the scan, and the event is tried again on the next cycle. A start or an
+ * end older than 24 hours is given up.
+ *
+ * <p>Storm cap (P-71b): at most {@code inspector.incident-webhook.storm-cap-per-minute} single
+ * events per minute; what does not fit goes out as one {@link IncidentWebhookDigest} per scan.
+ * With the cap at 0 there is no digest and a scan sends at most {@value #BATCH_CAP} events.
+ * Every delivery result is counted in {@value #METRIC} (tag {@code result}: sent or failed).
  */
 @Component
 public class IncidentWebhookDispatcher {
@@ -45,25 +57,67 @@ public class IncidentWebhookDispatcher {
 
     static final int BATCH_CAP = 20;
     static final Duration MAX_AGE = Duration.ofHours(24);
+    static final String METRIC = "incident_webhook_events_total";
+    static final Duration STORM_WINDOW = Duration.ofMinutes(1);
+
+    /** Rows read per finder when the storm cap is on: the most one digest covers per kind. */
+    static final int DIGEST_ROWS = 500;
 
     private final IncidentWebhookConfig config;
     private final IncidentWebhookSender sender;
     private final IncidentEpisodeRepository episodes;
     private final IncidentRepository incidents;
     private final Clock clock;
+    private final int stormCap;
+    private final Counter sentEvents;
+    private final Counter failedEvents;
     private final AtomicBoolean running = new AtomicBoolean();
 
+    // The storm window. Only the one running scan touches these (see `running`).
+    private Instant windowStart;
+    private int windowUsed;
+
+    /** Without a storm cap and with a throwaway registry: the P-71a behaviour. */
     IncidentWebhookDispatcher(
             IncidentWebhookConfig config,
             IncidentWebhookSender sender,
             IncidentEpisodeRepository episodes,
             IncidentRepository incidents,
             Clock clock) {
+        this(
+                config,
+                sender,
+                episodes,
+                incidents,
+                clock,
+                new SimpleMeterRegistry(),
+                new IncidentWebhookProperties(null, null, null, null, null, 0));
+    }
+
+    @Autowired
+    public IncidentWebhookDispatcher(
+            IncidentWebhookConfig config,
+            IncidentWebhookSender sender,
+            IncidentEpisodeRepository episodes,
+            IncidentRepository incidents,
+            Clock clock,
+            MeterRegistry metrics,
+            IncidentWebhookProperties properties) {
         this.config = config;
         this.sender = sender;
         this.episodes = episodes;
         this.incidents = incidents;
         this.clock = clock;
+        this.stormCap = properties.stormCapPerMinute();
+        this.sentEvents = counter(metrics, "sent");
+        this.failedEvents = counter(metrics, "failed");
+    }
+
+    private static Counter counter(MeterRegistry metrics, String result) {
+        return Counter.builder(METRIC)
+                .description("Incident webhook events (single or digest) by delivery result")
+                .tag("result", result)
+                .register(metrics);
     }
 
     /**
@@ -87,35 +141,94 @@ public class IncidentWebhookDispatcher {
         });
     }
 
-    /** One scan: starts, then reopens, then resolves, within one budget. */
+    /** One scan: with a storm cap {@link #dispatchCapped}, without one the P-71a budget per scan. */
     void dispatch() {
         if (!config.isEnabled()) {
             return;
         }
         Instant now = clock.instant();
         Instant cutoff = now.minus(MAX_AGE);
+        if (stormCap > 0) {
+            dispatchCapped(now, cutoff);
+            return;
+        }
         int budget = BATCH_CAP;
-        int sent = sendAll(
-                episodes.findWebhookStartUnsent(cutoff, budget),
-                episode -> episode.getStartState() == IncidentState.REGRESSED ? Transition.REGRESSED : Transition.OPEN,
-                id -> episodes.markWebhookStartSent(id, now),
-                now);
+        int sent = sendAll(episodes.findWebhookStartUnsent(cutoff, budget), START, startStamp(now), now);
         if (sent < 0 || (budget -= sent) == 0) {
             return;
         }
-        sent = sendAll(
-                episodes.findWebhookReopened(budget),
-                episode -> Transition.REOPENED,
-                episodes::clearWebhookEndSent,
-                now);
+        sent = sendAll(episodes.findWebhookReopened(budget), REOPEN, episodes::clearWebhookEndSent, now);
         if (sent < 0 || (budget -= sent) == 0) {
             return;
         }
-        sendAll(
-                episodes.findWebhookEndUnsent(cutoff, budget),
-                episode -> Transition.RESOLVED,
-                id -> episodes.markWebhookEndSent(id, now),
-                now);
+        sendAll(episodes.findWebhookEndUnsent(cutoff, budget), END, endStamp(now), now);
+    }
+
+    /**
+     * One scan under the storm cap (P-71b). Everything pending is read first. If it fits into
+     * what is left of this minute's cap it goes out as single events (starts, reopens, resolves);
+     * if not, ONE digest stands for all of it and the markers are set only after the digest was
+     * sent. The minute starts with the first scan after the last one ended.
+     */
+    private void dispatchCapped(Instant now, Instant cutoff) {
+        if (windowStart == null || !now.isBefore(windowStart.plus(STORM_WINDOW))) {
+            windowStart = now;
+            windowUsed = 0;
+        }
+        List<IncidentEpisode> starts = episodes.findWebhookStartUnsent(cutoff, DIGEST_ROWS);
+        List<IncidentEpisode> reopens = episodes.findWebhookReopened(DIGEST_ROWS);
+        List<IncidentEpisode> ends = episodes.findWebhookEndUnsent(cutoff, DIGEST_ROWS);
+        int pending = starts.size() + reopens.size() + ends.size();
+        if (pending == 0) {
+            return;
+        }
+        if (pending <= stormCap - windowUsed) {
+            if (sendAll(starts, START, startStamp(now), now) >= 0
+                    && sendAll(reopens, REOPEN, episodes::clearWebhookEndSent, now) >= 0) {
+                sendAll(ends, END, endStamp(now), now);
+            }
+            return;
+        }
+        Map<Transition, Long> counts = new EnumMap<>(Transition.class);
+        List<Long> incidentIds = new ArrayList<>(pending);
+        for (IncidentEpisode episode : starts) {
+            counts.merge(START.apply(episode), 1L, Long::sum);
+            incidentIds.add(episode.getIncidentId());
+        }
+        for (IncidentEpisode episode : reopens) {
+            counts.merge(Transition.REOPENED, 1L, Long::sum);
+            incidentIds.add(episode.getIncidentId());
+        }
+        for (IncidentEpisode episode : ends) {
+            counts.merge(Transition.RESOLVED, 1L, Long::sum);
+            incidentIds.add(episode.getIncidentId());
+        }
+        IncidentWebhookDigest digest = IncidentWebhookDigest.of(counts, incidentIds, config.linkBaseUrl(), now);
+        if (counted(sender.sendDigest(digest)) == Outcome.FAILED) {
+            return;
+        }
+        starts.forEach(episode -> episodes.markWebhookStartSent(episode.getId(), now));
+        reopens.forEach(episode -> episodes.clearWebhookEndSent(episode.getId()));
+        ends.forEach(episode -> episodes.markWebhookEndSent(episode.getId(), now));
+    }
+
+    private static final Function<IncidentEpisode, Transition> START =
+            episode -> episode.getStartState() == IncidentState.REGRESSED ? Transition.REGRESSED : Transition.OPEN;
+    private static final Function<IncidentEpisode, Transition> REOPEN = episode -> Transition.REOPENED;
+    private static final Function<IncidentEpisode, Transition> END = episode -> Transition.RESOLVED;
+
+    private LongConsumer startStamp(Instant now) {
+        return id -> episodes.markWebhookStartSent(id, now);
+    }
+
+    private LongConsumer endStamp(Instant now) {
+        return id -> episodes.markWebhookEndSent(id, now);
+    }
+
+    /** Counts one delivery result ({@value #METRIC}) and hands it back. */
+    private Outcome counted(Outcome outcome) {
+        (outcome == Outcome.SENT ? sentEvents : failedEvents).increment();
+        return outcome;
     }
 
     /** Sends in order and stamps each sent one; returns how many were sent, or -1 once a send failed. */
@@ -133,11 +246,12 @@ public class IncidentWebhookDispatcher {
             }
             IncidentWebhookEvent event = IncidentWebhookEvent.of(
                     incident.get(), episode, transition.apply(episode), config.linkBaseUrl(), now);
-            if (sender.send(event) == Outcome.FAILED) {
+            if (counted(sender.send(event)) == Outcome.FAILED) {
                 return -1;
             }
             stamp.accept(episode.getId());
             sent++;
+            windowUsed++;
         }
         return sent;
     }

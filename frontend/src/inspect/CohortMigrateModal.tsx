@@ -27,11 +27,51 @@ interface Props {
   onClose: () => void
 }
 
+/**
+ * What Flowable's own validator said across the analyzed instances (8.0+ only, #969). Advice:
+ * it changes neither the executable set nor any guard. "No problems" is claimed only for the
+ * instances the validator answered for.
+ */
+function EngineValidatorResult({ analysis }: { analysis: Analysis }) {
+  const validated = analysis.engineValidatedCount ?? 0
+  const total = analysis.instanceTotal ?? 0
+  const messages = analysis.engineMessages ?? []
+  return (
+    <div role="group" aria-label="Flowable validator result">
+      <p>
+        Flowable’s validator answered for {String(validated)} of {String(total)} analyzed instances
+      </p>
+      {messages.length > 0 && (
+        <ul>
+          {messages.map((group) => (
+            <li key={group.message}>
+              {group.message} — {String(group.instances ?? 0)} instance
+              {group.instances === 1 ? '' : 's'}
+            </li>
+          ))}
+        </ul>
+      )}
+      {validated > 0 && messages.length === 0 && <p>It reported no problems for them.</p>}
+      {validated < total && (
+        <p>
+          {String(total - validated)} were not validated: the validator did not answer for them.
+        </p>
+      )}
+      <p className="strip-note">
+        Advisory, like the estimate. The engine can still reject a migration at execute.
+      </p>
+    </div>
+  )
+}
+
 export function CohortMigrateModal({ engineId, fromDefinitionId, versions, onClose }: Props) {
   const engines = useEngines()
   const toast = useToast()
   const drawer = useOpsDrawer()
-  const environment = engines.data?.find((engine) => engine.id === engineId)?.environment
+  const engine = engines.data?.find((candidate) => candidate.id === engineId)
+  const environment = engine?.environment
+  // Flowable 8.0+ only (#969). Unknown or false both mean: do not claim an engine check.
+  const engineValidation = engine?.capabilities?.migrationValidation === true
   const targets = versions.filter((version) => version.definitionId !== fromDefinitionId)
   const [toDefinitionId, setToDefinitionId] = useState(
     targets.find((v) => v.latest)?.definitionId ?? targets[0]?.definitionId ?? '',
@@ -244,6 +284,11 @@ export function CohortMigrateModal({ engineId, fromDefinitionId, versions, onClo
           </p>
           {partial && <p role="alert">{done.boundLabel} — narrow the filter and analyze again.</p>}
           <p className="strip-note">{done.banner}</p>
+          {engineValidation ? (
+            <EngineValidatorResult analysis={done} />
+          ) : (
+            <p className="strip-note">Engine validation is not available on this engine.</p>
+          )}
         </div>
       )}
       <GuardFields

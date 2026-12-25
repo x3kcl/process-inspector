@@ -268,6 +268,21 @@ jobs:
           - profile: legacy
             composeProfiles: "legacy,postgres"
             itClass: HeatLegacyIT
+          # Engine migration validation (#967-#969): the validate-migration wire shape on 7.2 and 8.0,
+          # and the engine-validated pre-check and cohort analysis on 8.0. New legs, so the job
+          # names above stay as the ruleset has them.
+          - profile: flowable-72
+            composeProfiles: "flowable-72,postgres"
+            itClass: MigrationValidateWireIT
+          - profile: flowable-80
+            composeProfiles: "flowable-80,postgres"
+            itClass: MigrationValidateWireIT
+          - profile: flowable-80
+            composeProfiles: "flowable-80,postgres"
+            itClass: MigrationValidation80IT
+          - profile: flowable-80
+            composeProfiles: "flowable-80,postgres"
+            itClass: CohortValidation80IT
     env:
       # Dependabot PRs (#445) run on the slot runners, but that actor's token is read-only and
       # cannot pull the private flap image: that leg's registry steps and the contract's leg skip.

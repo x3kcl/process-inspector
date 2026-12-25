@@ -2112,7 +2112,7 @@ export interface components {
         ActivityAggregate: {
             activityId?: string;
             /** @enum {string} */
-            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET";
+            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET" | "MULTI_INSTANCE_CHANGED";
             /** Format: int32 */
             instances?: number;
         };
@@ -2623,6 +2623,9 @@ export interface components {
             /** Format: int64 */
             cohortTotal?: number;
             engineId?: string;
+            engineMessages?: components["schemas"]["EngineMessageGroup"][];
+            /** Format: int32 */
+            engineValidatedCount?: number;
             executableIds?: string[];
             failure?: string;
             filter?: components["schemas"]["CohortPreviewRequest"];
@@ -2885,6 +2888,7 @@ export interface components {
             externalWorkerJobs?: boolean;
             idm?: boolean;
             migration?: boolean;
+            migrationValidation?: boolean;
             scopeType?: boolean;
             timerReschedule?: boolean;
         };
@@ -2927,6 +2931,11 @@ export interface components {
             activeOver90d?: number;
             /** Format: int64 */
             suspendedStartedOver7d?: number;
+        };
+        EngineMessageGroup: {
+            /** Format: int32 */
+            instances?: number;
+            message?: string;
         };
         EngineProbe: {
             error?: string;
@@ -3517,7 +3526,7 @@ export interface components {
         MigrationFinding: {
             activityId?: string;
             /** @enum {string} */
-            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET";
+            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET" | "MULTI_INSTANCE_CHANGED";
             detail?: string;
             /** @enum {string} */
             severity?: "BLOCKER_ADVICE" | "WARNING" | "INFO";
@@ -3535,6 +3544,7 @@ export interface components {
             /** Format: int32 */
             callActivityChildCount?: number;
             engineId?: string;
+            engineMessages?: string[];
             enginePath?: string;
             engineValidated?: boolean;
             executable?: boolean;
@@ -4269,6 +4279,7 @@ export interface components {
         WhyStuck: {
             /** Format: int32 */
             deadLetterJobs?: number;
+            exceptionClass?: string;
             exceptionFirstLine?: string;
             failingActivityId?: string;
             failureTime?: string;
@@ -4277,6 +4288,7 @@ export interface components {
             retriesRemaining?: number;
             /** Format: int32 */
             retryingJobs?: number;
+            rootCause?: string;
         };
     };
     responses: never;

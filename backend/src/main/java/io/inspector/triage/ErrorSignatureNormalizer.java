@@ -72,6 +72,9 @@ public final class ErrorSignatureNormalizer {
 
     private static final int MESSAGE_CAP = 200;
 
+    /** Longest root-cause line handed to the UI; a cause can embed a whole payload. */
+    private static final int ROOT_CAUSE_CAP = 500;
+
     /** {@code fully.qualified.SomeException: message} — head lines and embedded root causes. */
     private static final Pattern CLASS_PREFIX =
             Pattern.compile("^([\\p{Alpha}_$][\\w$.]*(?:Exception|Error|Throwable))(?::\\s*(.*))?$", Pattern.DOTALL);
@@ -168,6 +171,23 @@ public final class ErrorSignatureNormalizer {
             }
         }
         return signature(exceptionClass, message);
+    }
+
+    /**
+     * The deepest cause of a stacktrace: its last {@code Caused by:} line without the prefix,
+     * or the head line when there is none. Display only, never part of the hash.
+     */
+    public static String deepestCause(String stacktrace) {
+        if (stacktrace == null || stacktrace.isBlank()) {
+            return null;
+        }
+        String cause = stacktrace.lines().findFirst().orElse("");
+        Matcher causedBy = CAUSED_BY.matcher(stacktrace);
+        while (causedBy.find()) {
+            cause = causedBy.group(1);
+        }
+        cause = cause.trim();
+        return cause.length() > ROOT_CAUSE_CAP ? cause.substring(0, ROOT_CAUSE_CAP) : cause;
     }
 
     /** The sanitization pipeline alone — exposed for the rung-1 regex corpus tests. */

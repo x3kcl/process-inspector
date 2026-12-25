@@ -72,9 +72,10 @@ auto-excludes them as `skipped (protected)`.
 
 **Answers:** "what is broken, how much, where" — in zero keystrokes. The default route.
 
-- **Engine health strip** (header, every page): per engine an environment-colored badge,
-  version, reachability, and the four **job-lane counts** — exec / timer / susp / DLQ, each
-  a link to the Jobs page (§8a) for that engine and lane — with
+- **Engine health strip** (header; the full cards with version and lane counts are on the
+  home page, every other page shows one line with the engine name and the alarms): per engine an environment-colored badge,
+  version, reachability, and the four **job-lane counts** — executable / timer / suspended /
+  dead-letter, each a link to the Jobs page (§8a) for that engine and lane — with
   two derived alarms: *oldest executable job age* and *overdue timers* (both are
   executor-starvation signals: escalate to the engine owner, don't hunt in instances). The
   lane IS the diagnosis — see the table in [OPERATOR-QUICK-START.md](OPERATOR-QUICK-START.md).
@@ -264,8 +265,9 @@ tab-aware (`?tab=timeline`) — paste the link into a ticket.
   reversibility badge (SPEC §5.0); guards escalate with blast radius (§11).
 - **Migrate** (ADMIN, tier 3, [INSTANCE-MIGRATION.md](INSTANCE-MIGRATION.md)): pick a target
   version → "Check mapping →" runs the **Inspector pre-check** — honestly bannered "this is
-  not a Flowable validation; the engine checks this only when you execute" (the REST API
-  exposes no migration validator) → execute with reason (+ typed business key on prod).
+  not a Flowable validation; the engine checks this only when you execute" (up to Flowable 7.2 the REST API
+  exposes no migration validator; on 8.0+ the engine's validator is asked too and its messages are
+  listed as advice) → execute with reason (+ typed business key on prod).
   Activities auto-map cannot solve are mapped in the **mapping editor**: **Table** (a target
   select per flagged activity — the keyboard path), **Diagrams** (source version left, target
   right: click a flagged activity, click its target, **Add to map**; ✖ / ! mark pre-check

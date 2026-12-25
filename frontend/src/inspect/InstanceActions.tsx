@@ -135,8 +135,8 @@ export function InstanceActions({
           role="status"
           title={
             vitals.protectionReason !== undefined && vitals.protectionReason !== ''
-              ? `Protected (R-SAFE-05): ${vitals.protectionReason} — L3 (ADMIN) action required`
-              : 'Protected (R-SAFE-05) — L3 (ADMIN) action required'
+              ? `Protected: ${vitals.protectionReason} — L3 (ADMIN) action required`
+              : 'Protected — L3 (ADMIN) action required'
           }
         >
           🔒 Protected

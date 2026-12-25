@@ -151,6 +151,10 @@ IT_LEGS=(
   "migration-findings|flowable-6,flowable-7,postgres|TaskAdminVerbsIT"
   "migration-findings|flowable-6,flowable-7,postgres|HeatIT"
   "legacy|legacy,postgres|HeatLegacyIT"
+  "flowable-72|flowable-72,postgres|MigrationValidateWireIT"
+  "flowable-80|flowable-80,postgres|MigrationValidateWireIT"
+  "flowable-80|flowable-80,postgres|MigrationValidation80IT"
+  "flowable-80|flowable-80,postgres|CohortValidation80IT"
 )
 
 integration_leg() { # profile compose-profiles it-classes — runs in a subshell: its env and ports are its own

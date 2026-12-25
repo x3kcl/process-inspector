@@ -471,10 +471,11 @@ class MigrationDiffTest {
     /* ------------------------------- the taxonomy is CLOSED ------------------------------- */
 
     @Test
-    void theVocabularyIsExactlyTheEightCodesLockedByTheDesign() {
-        // §14.3/§14.11 lock eight proven-computable codes; §14.5 lists eight candidates DROPPED
-        // under the ceiling. That list is not a backlog — adding a code here without a design
-        // change and a taxonomyVersion bump is a rails violation, so pin the vocabulary.
+    void theVocabularyIsExactlyTheNineCodesLockedByTheDesign() {
+        // §14.3/§14.11 lock eight proven-computable codes and §14.13 (#970) adds the ninth, measured
+        // one; §14.5 lists eight candidates DROPPED under the ceiling. That list is not a backlog —
+        // adding a code here without a design change and a taxonomyVersion bump is a rails
+        // violation, so pin the vocabulary.
         assertThat(Code.values())
                 .containsExactlyInAnyOrder(
                         Code.UNMAPPED_ACTIVE_ACTIVITY,
@@ -484,9 +485,10 @@ class MigrationDiffTest {
                         Code.NESTING_PATH_CHANGED,
                         Code.TYPE_CHANGED_SAME_ID,
                         Code.BOUNDARY_SUBSCRIPTION_REMOVED,
-                        Code.BOUNDARY_CLOCK_RESET);
+                        Code.BOUNDARY_CLOCK_RESET,
+                        Code.MULTI_INSTANCE_CHANGED);
         // §14.8: a severity reassignment or a code addition BOTH bump the taxonomy version.
-        assertThat(MigrationFinding.TAXONOMY_VERSION).isEqualTo(2);
+        assertThat(MigrationFinding.TAXONOMY_VERSION).isEqualTo(3);
     }
 
     @Test

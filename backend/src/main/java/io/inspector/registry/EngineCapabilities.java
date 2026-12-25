@@ -5,7 +5,7 @@ package io.inspector.registry;
  * tools out per engine with a reason; the BFF rejects gated calls — never a confusing
  * 404 from the engine.
  *
- * Four flags fall out of version cliffs. {@code activityHistory} and {@code idm} are probed:
+ * Five flags fall out of version cliffs. {@code activityHistory} and {@code idm} are probed:
  * history level and whether the REST app bundles IDM are configuration, not version. A missing
  * IDM route is "not exposed", never "user does not exist".
  */
@@ -17,8 +17,30 @@ public record EngineCapabilities(
         boolean activityHistory, // history level records activities (probed, not derived)
         boolean timerReschedule, // POST timer-jobs reschedule — Flowable ≥ 7.0
         boolean idm, // GET /identity/users — probed; false means the check is skipped
-        boolean dmnHistory // GET dmn-history — probed; false means the Decisions tab stays grey
+        boolean dmnHistory, // GET dmn-history — probed; false means the Decisions tab stays grey
+        boolean migrationValidation // POST .../validate-migration — Flowable ≥ 8.0 (7.x answers 500)
         ) {
+    public EngineCapabilities(
+            boolean changeState,
+            boolean migration,
+            boolean externalWorkerJobs,
+            boolean scopeType,
+            boolean activityHistory,
+            boolean timerReschedule,
+            boolean idm,
+            boolean dmnHistory) {
+        this(
+                changeState,
+                migration,
+                externalWorkerJobs,
+                scopeType,
+                activityHistory,
+                timerReschedule,
+                idm,
+                dmnHistory,
+                false);
+    }
+
     public EngineCapabilities(
             boolean changeState,
             boolean migration,
@@ -59,7 +81,8 @@ public record EngineCapabilities(
                 activityHistory,
                 timerReschedule,
                 idm,
-                dmnHistory);
+                dmnHistory,
+                migrationValidation);
     }
 
     /** Copy with the probed DMN-history flag. A 401/404 means this account has no DMN context. */
@@ -72,7 +95,22 @@ public record EngineCapabilities(
                 activityHistory,
                 timerReschedule,
                 idm,
-                dmnHistory);
+                dmnHistory,
+                migrationValidation);
+    }
+
+    /** Copy with the version-derived validate-migration flag (the 8.0 cliff). */
+    public EngineCapabilities withMigrationValidation(boolean migrationValidation) {
+        return new EngineCapabilities(
+                changeState,
+                migration,
+                externalWorkerJobs,
+                scopeType,
+                activityHistory,
+                timerReschedule,
+                idm,
+                dmnHistory,
+                migrationValidation);
     }
 
     public static EngineCapabilities none() {
@@ -93,7 +131,8 @@ public record EngineCapabilities(
         boolean v65 = major > 6 || (major == 6 && minor >= 5);
         boolean v68 = major > 6 || (major == 6 && minor >= 8);
         boolean v70 = major >= 7;
-        return new EngineCapabilities(v64, v65, v68, v68, activityHistoryProbe, v70);
+        return new EngineCapabilities(v64, v65, v68, v68, activityHistoryProbe, v70)
+                .withMigrationValidation(major >= 8);
     }
 
     /** "6.8.0.1" → {6,8}; null when the version is missing or not dotted-numeric. */

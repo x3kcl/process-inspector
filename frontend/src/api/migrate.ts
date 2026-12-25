@@ -1,7 +1,7 @@
 // v2 instance migration dispatch: the two dedicated whitelisted routes (migrate
 // preview/execute) + the definition-versions on-ramp read. The preview is a BFF STATIC
-// auto-map check (Flowable's REST API exposes no migration validator — P0 spike), an
-// Inspector estimate, never an engine validation. Execute is the one real engine call;
+// auto-map check (up to Flowable 7.2 the REST API exposes no migration validator — P0 spike), an
+// Inspector estimate; on 8.0+ the engine's validator messages ride along as advice (#968). Execute is the one real engine call;
 // simulation-first (execute is reachable only through the previewed modal) and never
 // optimistic — it re-fetches every instance segment + audit on settle.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'

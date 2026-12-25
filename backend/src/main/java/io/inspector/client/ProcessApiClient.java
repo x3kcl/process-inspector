@@ -451,6 +451,11 @@ public class ProcessApiClient {
         repository.migrateInstance(engine, priority, processInstanceId, migrationDocument);
     }
 
+    public List<String> validateMigration(
+            EngineConfig engine, CallPriority priority, String processInstanceId, MigrationDocument migrationDocument) {
+        return repository.validateMigration(engine, priority, processInstanceId, migrationDocument);
+    }
+
     public ProcessInstanceRecord startProcessInstance(
             EngineConfig engine, CallPriority priority, StartProcessInstanceRequest body) {
         return repository.startProcessInstance(engine, priority, body);

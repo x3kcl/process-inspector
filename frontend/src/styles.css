@@ -356,6 +356,19 @@ a {
 :where(.ag-theme-quartz) a {
   color: #2569ad;
 }
+/* WCAG 2.2 SC 2.5.8, target size (#955): a button, select or text field is never under 24 px
+   tall. :where() adds no specificity, so a class rule can still ask for more. Checkboxes and
+   radio buttons keep the browser's own size, which the criterion exempts. */
+:where(button, select, input:not([type='checkbox'], [type='radio'])) {
+  min-height: 24px;
+}
+/* Disabled buttons (#956): a gated action is shown disabled next to its reason, so its label
+   must stay readable. The muted text colour reaches 4.5:1 on the page, card and subtle
+   backgrounds of both themes; the browser's grey and an opacity do not. :where() adds no
+   specificity, so a class rule can still set its own disabled colour. */
+:where(button:disabled) {
+  color: var(--color-text-muted);
+}
 /* Secondary text (loading lines, hints, empty states): the muted text colour of the theme (#928). */
 .muted {
   color: var(--color-text-muted);
@@ -432,7 +445,8 @@ a {
   flex-wrap: wrap;
   align-items: center;
 }
-/* #690: one line on detail routes — name + alarms only, the lane/throughput detail is on Stage 0.
+/* #690, #953: one line on every route except home — name + alarms only, the lane/throughput
+   detail is on Stage 0.
    Scrolls rather than clips, so an engine past the edge (and its alarm) stays reachable. */
 .engine-strip-compact {
   flex-wrap: nowrap;
@@ -737,7 +751,9 @@ button.primary {
   cursor: pointer;
 }
 button.primary:disabled {
-  background: var(--color-text-placeholder);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
 /* criteria echo + cURL (server-computed, rendered verbatim) */
@@ -976,7 +992,6 @@ button.primary:disabled {
   cursor: pointer;
 }
 .load-more button:disabled {
-  opacity: 0.6;
   cursor: default;
 }
 .linklike {
@@ -1790,6 +1805,13 @@ button.primary:disabled {
 .diagram-canvas {
   height: clamp(220px, 38vh, 480px);
 }
+/* #955: on a short viewport the diagram gives back the height the 24 px controls above it
+   took, so the tab bar stays in the first view above the Operations bar (#690). */
+@media (max-height: 760px) {
+  .diagram-canvas {
+    height: clamp(220px, 32vh, 480px);
+  }
+}
 /* token + dead-letter markers the viewer applies (never touches the bpmn.io attribution) */
 .diagram-canvas .marker-active .djs-visual > :first-child {
   stroke: var(--color-success-alt) !important;
@@ -2459,7 +2481,9 @@ button.skip-link {
   color: var(--color-white);
 }
 .modal-footer button.primary:disabled {
-  background: var(--color-text-placeholder);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
   cursor: not-allowed;
 }
 .modal-footer button.danger {
@@ -2468,7 +2492,9 @@ button.skip-link {
   color: var(--color-white);
 }
 .modal-footer button.danger:disabled {
-  background: #d9a49e;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
   cursor: not-allowed;
 }
 .modal-target-list {
@@ -2950,7 +2976,7 @@ button.skip-link {
   font-weight: 700;
 }
 .diff-kind-label {
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-right: 4px;
@@ -3140,7 +3166,7 @@ button.skip-link {
   cursor: pointer;
 }
 .identity-signout:disabled {
-  opacity: 0.6;
+  color: #96a1ad;
   cursor: default;
 }
 .ops-log-page {
@@ -3404,7 +3430,6 @@ button.skip-link {
   border-color: var(--accent, var(--color-group-btn-accent));
 }
 .retry-group-btn:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
 }
 .job-card.job-focused {
@@ -3516,7 +3541,7 @@ button.skip-link {
   color: inherit;
 }
 .team-tag {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   border: 1px solid currentColor;
@@ -3897,7 +3922,7 @@ button.skip-link {
   position: absolute;
   left: 4px;
   top: -4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--color-danger-mid);
 }
@@ -4326,7 +4351,6 @@ button.skip-link {
   border-color: var(--accent, var(--color-group-btn-accent));
 }
 .ack-group-btn:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
 }
 .ack-meta {
@@ -4898,7 +4922,7 @@ button.skip-link {
   color: var(--color-ink);
   border: 1px solid var(--color-ink);
   border-radius: 2px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
   padding: 0 3px;
   /* The overlay anchors its top-left at (right 4, bottom 4); the translate pulls the badge's
@@ -4914,7 +4938,7 @@ button.skip-link {
   white-space: normal;
   width: max-content;
   max-width: 120px;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.15;
   text-align: center;
 }
@@ -4981,4 +5005,43 @@ td.job-actions {
 }
 .ledger-expansion .curl-preview-body {
   margin: 4px 0;
+}
+
+/* ---- reflow of the content below 900 px (#957) ----
+   The shell folds its nav at the same width (shell/MainNav.css, #932). Reflow only: no phone
+   design. A grid or a table scrolls inside its own box; the page never scrolls sideways. */
+@media (max-width: 900px) {
+  /* Search: the rail sits above the results and the whole page scrolls as one column. */
+  .split {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .split > .pane {
+    overflow: visible;
+    flex: none;
+  }
+  /* The results take what the rail leaves, and never less than a few rows. */
+  .split > .pane-results {
+    flex: 1 0 420px;
+  }
+  .pane-search,
+  .pane-search.pane-collapsed,
+  .pane-details {
+    width: 100%;
+    max-width: 100%;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .ops-drawer {
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+  /* A list table wider than the viewport scrolls inside its own box (components/DataTable). */
+  .data-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }

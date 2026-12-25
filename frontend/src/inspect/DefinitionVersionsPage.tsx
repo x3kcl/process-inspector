@@ -111,8 +111,8 @@ export function DefinitionVersionsPage() {
                 title={
                   versions.data.protectionReason !== undefined &&
                   versions.data.protectionReason !== ''
-                    ? `Protected (R-SAFE-05): ${versions.data.protectionReason} — L3 (ADMIN) action required`
-                    : 'Protected (R-SAFE-05) — L3 (ADMIN) action required'
+                    ? `Protected: ${versions.data.protectionReason} — L3 (ADMIN) action required`
+                    : 'Protected — L3 (ADMIN) action required'
                 }
               >
                 🔒 Protected

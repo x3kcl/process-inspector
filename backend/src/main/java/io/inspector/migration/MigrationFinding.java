@@ -1,8 +1,10 @@
 package io.inspector.migration;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.inspector.surgery.BpmnStructure.LoopCharacteristics;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * One typed annotation on the migration pre-flight estimate (INSTANCE-MIGRATION.md §14, issue
@@ -11,7 +13,7 @@ import java.util.Map;
  * <p><b>The governing restraint (§14.0):</b> a finding is never a prediction of the engine's
  * verdict. Every predicate is computed ONLY from data the preview already fetches — the two
  * parsed {@link io.inspector.surgery.BpmnStructure} model reads and the instance's active
- * execution list (P14-A: zero new engine calls) — and the vocabulary is FROZEN at the eight
+ * execution list (P14-A: zero new engine calls) — and the vocabulary is FROZEN at the nine
  * codes below. Eight further candidate checks were considered and DROPPED in §14.5; that list
  * is a ceiling, not a backlog.
  *
@@ -38,8 +40,10 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
      *
      * <p><b>v2 (§14.11):</b> added {@link Code#SCOPE_COLLAPSE_TOKEN_LOSS} and narrowed
      * {@link Code#ACTIVE_SCOPE_REMOVED} to the single-token case that was actually calibrated.
+     *
+     * <p><b>v3 (§14.13, #970):</b> added {@link Code#MULTI_INSTANCE_CHANGED}.
      */
-    public static final int TAXONOMY_VERSION = 2;
+    public static final int TAXONOMY_VERSION = 3;
 
     public enum Severity {
         /**
@@ -62,7 +66,7 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
         INFO
     }
 
-    /** The eight proven-computable codes locked by §14.3/§14.11. Nothing else may be added here without a design change and a {@link #TAXONOMY_VERSION} bump. */
+    /** The nine proven-computable codes locked by §14.3/§14.11/§14.13. Nothing else may be added here without a design change and a {@link #TAXONOMY_VERSION} bump. */
     public enum Code {
         /** A leaf token with no counterpart id and no operator mapping — nothing is sendable. */
         UNMAPPED_ACTIVE_ACTIVITY,
@@ -87,7 +91,13 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
         /** An active boundary event is gone from the target; its protection disappears silently. */
         BOUNDARY_SUBSCRIPTION_REMOVED,
         /** Boundary events are re-subscribed at migrate; a timer's clock MAY restart. */
-        BOUNDARY_CLOCK_RESET
+        BOUNDARY_CLOCK_RESET,
+        /**
+         * A mapped activity is multi-instance in only one version, or its sequential flag or loop
+         * cardinality differs (§14.13, #970). Measured on 6.8, 7.1, 7.2 and 8.0; WARNING, never a
+         * blocker.
+         */
+        MULTI_INSTANCE_CHANGED
     }
 
     /** Internal severity predicates — {@code severity} is the wire contract, not these. */
@@ -236,5 +246,45 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
                         + " 6.8, while 7.1 preserved the original due date. The estimate cannot know which behavior"
                         + " your engine exhibits, and it does not parse event definitions, so it cannot tell timer"
                         + " boundary events from message or signal ones — this is stated for all of them.");
+    }
+
+    /**
+     * §14.13 (#970). Hand-calibrated on flowable-rest 6.8.0, 7.1.0, 7.2.0 and 8.0.0, every case
+     * several times on a warm engine: a changed or removed multi-instance setup under a live run
+     * fails with a foreign-key error (upstream flowable-engine #4360) on 7.x/8.0, atomically and
+     * every time. 6.8.0 answers the same migrate differently from one attempt to the next: either
+     * the same atomic error, or it accepts and re-creates the run from the target model. Adding
+     * multi-instance is accepted everywhere and turns the one token into a whole run. The 8.0
+     * validator reports none of this.
+     */
+    static MigrationFinding multiInstanceChanged(
+            String activityId, Optional<LoopCharacteristics> from, Optional<LoopCharacteristics> to) {
+        String compared = "The multi-instance setup of this activity differs between the versions (" + describe(from)
+                + " → " + describe(to) + ").";
+        String consequence = from.isEmpty()
+                ? " The engines we calibrated (Flowable 6.8, 7.1, 7.2 and 8.0) accept this, and the one live token"
+                        + " becomes a full multi-instance run at migrate: one open task became three in"
+                        + " calibration. Verify that is intended."
+                : " Flowable 7.1, 7.2 and 8.0 reject such a change at execute with a foreign-key error (upstream"
+                        + " flowable-engine #4360) — atomically, the instance stays as it is. Flowable 6.8 is not"
+                        + " predictable here: in calibration the same migrate was sometimes rejected the same way and"
+                        + " sometimes ACCEPTED, and when accepted the engine re-created the run from the target model"
+                        + " and silently changed the number of open tasks (three became one for a changed sequential"
+                        + " flag, five for a changed cardinality, one plain task for a removed setup); work already"
+                        + " done in the current run is not carried over.";
+        return new MigrationFinding(
+                Code.MULTI_INSTANCE_CHANGED,
+                Severity.WARNING,
+                activityId,
+                compared + consequence
+                        + " Flowable's own validator (8.0) does not report this. The estimate compares the"
+                        + " sequential flag and the loop cardinality only; a changed collection or completion"
+                        + " condition made no difference on 7.1, 7.2 and 8.0 and is not compared.");
+    }
+
+    private static String describe(Optional<LoopCharacteristics> loop) {
+        return loop.map(l -> (l.sequential() ? "sequential" : "parallel")
+                        + (l.loopCardinality() != null ? ", cardinality " + l.loopCardinality() : ", by collection"))
+                .orElse("not multi-instance");
     }
 }

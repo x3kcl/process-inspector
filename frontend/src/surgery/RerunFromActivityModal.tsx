@@ -266,9 +266,9 @@ function EditStep({
         Instance <code>{`${engineId}:${instanceId}`}</code>
       </p>
       <p className="strip-note">
-        A guided two-step recovery composite (issue #102): fix a case-wide value here, verify and
-        apply it, then move the token past the bad step on the next screen — both halves audited
-        separately, exactly as if you'd done them one after another yourself.
+        A guided two-step recovery: fix a case-wide value here, verify and apply it, then move the
+        token past the bad step on the next screen — both halves audited separately, exactly as if
+        you'd done them one after another yourself.
       </p>
 
       <div className="modal-field">

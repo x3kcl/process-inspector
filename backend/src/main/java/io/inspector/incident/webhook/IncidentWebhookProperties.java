@@ -4,6 +4,8 @@ import io.inspector.registry.RegistryEgressPolicy;
 import java.util.List;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Binds {@code inspector.incident-webhook} (P-71a). Deploy config only: nothing here is editable
@@ -16,12 +18,31 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param egressPorts allowed ports; empty means any port on an allowlisted host
  * @param linkBaseUrl public base URL of this inspector, for the deep link in the payload; blank
  *     means no link
+ * @param stormCapPerMinute how many single events may be sent per minute before the pending
+ *     transitions are sent as one digest event instead; 0 turns the digest off
  */
 @ConfigurationProperties(prefix = "inspector.incident-webhook")
 public record IncidentWebhookProperties(
-        String urlRef, String secretRef, List<String> egressAllowlist, Set<Integer> egressPorts, String linkBaseUrl) {
+        String urlRef,
+        String secretRef,
+        List<String> egressAllowlist,
+        Set<Integer> egressPorts,
+        String linkBaseUrl,
+        @DefaultValue("20") int stormCapPerMinute) {
 
+    /** Without a storm cap of its own: the default. */
+    public IncidentWebhookProperties(
+            String urlRef,
+            String secretRef,
+            List<String> egressAllowlist,
+            Set<Integer> egressPorts,
+            String linkBaseUrl) {
+        this(urlRef, secretRef, egressAllowlist, egressPorts, linkBaseUrl, 20);
+    }
+
+    @ConstructorBinding
     public IncidentWebhookProperties {
+        stormCapPerMinute = Math.max(0, stormCapPerMinute);
         egressAllowlist = egressAllowlist != null ? List.copyOf(egressAllowlist) : List.of();
         egressPorts = egressPorts != null ? Set.copyOf(egressPorts) : Set.of();
     }

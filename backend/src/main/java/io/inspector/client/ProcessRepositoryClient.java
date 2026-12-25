@@ -1,5 +1,6 @@
 package io.inspector.client;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.inspector.client.GuardedCaller.CallPriority;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import java.util.List;
@@ -140,8 +141,8 @@ final class ProcessRepositoryClient {
 
     /**
      * POST /runtime/process-instances/{id}/migrate — instance migration to another deployed
-     * version of the same process key (P0 spike 2026-07-09: this is the ONLY migration route
-     * exposed over REST — there is no validate endpoint). The body is the migration document
+     * version of the same process key (the only migration route up to 7.2; 8.0 adds
+     * {@link #validateMigration}). The body is the migration document
      * ({@code toProcessDefinitionId} + {@code activityMappings}), returns empty on success; the
      * engine rejects the WHOLE document atomically (HTTP 500 with a verbatim message) when a
      * required activity mapping is missing. The service audits the document verbatim before
@@ -161,6 +162,41 @@ final class ProcessRepositoryClient {
                         .retrieve()
                         .toBodilessEntity());
     }
+
+    /**
+     * POST /runtime/process-instances/{id}/validate-migration — the engine's own check of a
+     * migration document, <b>Flowable 8.0+ only</b> (measured 2026-12-25, INSTANCE-MIGRATION.md
+     * §2.1). A READ despite the verb: side-effect-free on the engine, so it runs on the read client
+     * (read timeout), is not audited and carries no corrective verb. The engine answers 200 with
+     * {@code {"validationMessages":[…]}} for valid AND rejected documents — an empty list is the
+     * "valid" answer, there is no flag. Returns that list verbatim.
+     *
+     * <p>Callers MUST gate on the {@code migrationValidation} capability: on 7.x the route is
+     * absent and the engine answers 500 "No endpoint", which counts against the circuit breaker.
+     * Never retried here; a failure propagates.
+     */
+    public List<String> validateMigration(
+            EngineConfig engine, CallPriority priority, String processInstanceId, MigrationDocument migrationDocument) {
+        ValidationResult result = guarded.call(
+                engine,
+                priority,
+                () -> guarded.readClient(engine)
+                        .post()
+                        .uri("/runtime/process-instances/{id}/validate-migration", processInstanceId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(migrationDocument)
+                        .retrieve()
+                        .body(ValidationResult.class));
+        if (result == null || result.validationMessages() == null) {
+            // A 200 without the one documented key is not a clean bill: let the caller note a failure.
+            throw new IllegalStateException("validate-migration answered without validationMessages");
+        }
+        return List.copyOf(result.validationMessages());
+    }
+
+    /** The whole validate-migration response body on 8.0.0: one key. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ValidationResult(List<String> validationMessages) {}
 
     /**
      * POST /runtime/process-instances — start an instance (restart-as-new). The body pins

@@ -29,9 +29,9 @@ export function RemediationDemandPage() {
 
   return (
     <div className="page">
-      <h2>Remediation-demand analysis (#106 S0)</h2>
+      <h2>Remediation-demand analysis</h2>
       <p className="muted">
-        R-GOV-08's build trigger for the v2 remediation-playbooks feature: the audit trail must show
+        The build trigger for the planned remediation-playbooks feature: the audit trail must show
         repeated identical 2+-verb sequences on 10+ instances over a 3+ month pilot window before
         that feature is worth building. This mines the audit log live — nothing here is persisted or
         scheduled, and no playbook exists yet regardless of the verdict below.
@@ -88,7 +88,7 @@ export function RemediationDemandPage() {
                   {analysis.data.spanSufficient !== true && (
                     <span
                       className="count-scoped"
-                      title="R-GOV-08 requires >=3 pilot months (~90 days)"
+                      title="the build trigger needs at least 3 pilot months (about 90 days)"
                     >
                       {' '}
                       — under 90 days

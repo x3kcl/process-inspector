@@ -1,7 +1,7 @@
 // v2 instance migration — STRICTLY pre-check-first (P0 re-lock). Step 1 picks the target
 // version (the definition-versions on-ramp). Step 2 "Check mapping" renders the BFF STATIC
-// auto-map pre-check: an Inspector estimate, NOT an engine validation (Flowable's REST API
-// has no migration validator). Activities the engine can't auto-map get a targeted from→to
+// auto-map pre-check: an Inspector estimate, NOT an engine validation (up to Flowable 7.2 the
+// REST API has no migration validator; on 8.0+ the engine's messages are listed as advice). Activities the engine can't auto-map get a targeted from→to
 // dropdown; execute is enabled only once the current pre-check is clean. Execute is the one
 // real engine call, sends EXACTLY what was pre-checked (+ the compare-and-set digest so a
 // move since the pre-check is refused), and is never optimistic — it re-fetches on settle.
@@ -67,6 +67,40 @@ function FindingList({ findings }: { findings: MigrationFinding[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * What Flowable's own validator said about the document shown (8.0+ only, #968). Advice next
+ * to the Inspector's findings: it never unlocks or blocks the migrate button.
+ */
+function EngineValidatorResult({ messages }: { messages: string[] }) {
+  const count = messages.length
+  return (
+    <div
+      className={count > 0 ? 'callout callout-amber' : 'callout callout-info'}
+      role="group"
+      aria-label="Flowable validator result"
+    >
+      <p className="finding-heading">
+        {count === 0
+          ? 'Flowable’s validator reported no problems'
+          : `Flowable’s validator reported ${String(count)} message${count === 1 ? '' : 's'}`}
+      </p>
+      {count > 0 && (
+        <ul className="finding-list">
+          {messages.map((message, i) => (
+            <li key={`${String(i)}-${message}`}>{message}</li>
+          ))}
+        </ul>
+      )}
+      {/* finding-detail inherits the callout's own text colour (contrast in both themes). */}
+      <p className="finding-heading">
+        <span className="finding-detail">
+          Advisory. The engine can still reject this migration when you execute.
+        </span>
+      </p>
+    </div>
   )
 }
 
@@ -269,11 +303,16 @@ export function MigrateModal({ engineId, instanceId, vitals, engine, onClose }: 
       >
         <p className="verify-sentence">{preview.summary ?? 'The BFF returned no plan summary.'}</p>
 
-        {/* The honesty banner — NEVER claims the engine checked this (engineValidated=false). */}
+        {/* The honesty banner. The BFF words it: it claims an engine check only when
+            engineValidated is true (Flowable 8.0+, #968). */}
         <div className="callout callout-amber" role="alert">
           {preview.banner ??
             'Inspector pre-check — this is not a Flowable validation. The engine checks this only when you execute.'}
         </div>
+
+        {preview.engineValidated === true && (
+          <EngineValidatorResult messages={preview.engineMessages ?? []} />
+        )}
 
         {blockerAdvice.length > 0 && (
           <div className="callout callout-prod" role="alert">

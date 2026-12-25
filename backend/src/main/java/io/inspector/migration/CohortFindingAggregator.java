@@ -82,6 +82,34 @@ public final class CohortFindingAggregator {
                 List.copyOf(rows));
     }
 
+    /**
+     * Folds the engine validator's answers (#969, Flowable 8.0+). An instance counts as validated
+     * when its message list is non-null, empty included. Flowable writes the instance's own id
+     * into its sentences, so that id is masked before grouping; a group counts distinct instances.
+     * Largest group first, then by text.
+     */
+    public static EngineSummary engineSummary(List<Instance> instances) {
+        int validated = 0;
+        Map<String, LinkedHashSet<String>> byMessage = new LinkedHashMap<>();
+        for (Instance instance : instances == null ? List.<Instance>of() : instances) {
+            if (instance == null || instance.instanceId() == null || instance.engineMessages() == null) {
+                continue;
+            }
+            validated++;
+            for (String message : instance.engineMessages()) {
+                byMessage
+                        .computeIfAbsent(message.replace(instance.instanceId(), "…"), key -> new LinkedHashSet<>())
+                        .add(instance.instanceId());
+            }
+        }
+        List<EngineMessageGroup> groups = new ArrayList<>();
+        byMessage.forEach((message, ids) -> groups.add(new EngineMessageGroup(message, ids.size())));
+        groups.sort(Comparator.comparingInt(EngineMessageGroup::instances)
+                .reversed()
+                .thenComparing(EngineMessageGroup::message));
+        return new EngineSummary(validated, List.copyOf(groups));
+    }
+
     /** Blocker finding details, first-seen order, duplicates collapsed. An unread preview wins. */
     private static String reason(Instance instance) {
         if (instance.unreadReason() != null) {
@@ -99,10 +127,17 @@ public final class CohortFindingAggregator {
     /**
      * @param unreadReason set when preview refused this instance, so it stays out of the
      *     executable set without inventing a taxonomy code
+     * @param engineMessages what the engine's validator said (8.0+); {@code null} = it was not
+     *     asked or did not answer, which is not the same as an empty list
      */
-    public record Instance(String instanceId, List<MigrationFinding> findings, String unreadReason) {
+    public record Instance(
+            String instanceId, List<MigrationFinding> findings, String unreadReason, List<String> engineMessages) {
         public Instance(String instanceId, List<MigrationFinding> findings) {
-            this(instanceId, findings, null);
+            this(instanceId, findings, null, null);
+        }
+
+        public Instance(String instanceId, List<MigrationFinding> findings, String unreadReason) {
+            this(instanceId, findings, unreadReason, null);
         }
 
         public Instance {
@@ -120,6 +155,12 @@ public final class CohortFindingAggregator {
             List<String> sampleInstanceIds,
             Map<String, Integer> codeCounts,
             List<InstanceRow> instances) {}
+
+    /** @param validatedCount instances the engine's validator answered for */
+    public record EngineSummary(int validatedCount, List<EngineMessageGroup> messages) {}
+
+    /** One validator sentence (instance id masked) and how many instances carry it. */
+    public record EngineMessageGroup(String message, int instances) {}
 
     public record ActivityAggregate(String activityId, Code code, int instances) {}
 

@@ -323,7 +323,7 @@ function JobDetail({ jobId }: { jobId: string }) {
                     type="button"
                     className="copy-btn"
                     disabled={verify.isPending}
-                    title="re-checks the engine state (R-SAFE-09) — never re-fires the action"
+                    title="re-checks the engine state — never re-fires the action"
                     onClick={() => {
                       verify.mutate(item.ordinal ?? 0)
                     }}
