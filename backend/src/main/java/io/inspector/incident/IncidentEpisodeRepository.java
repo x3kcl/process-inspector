@@ -97,4 +97,30 @@ public interface IncidentEpisodeRepository extends JpaRepository<IncidentEpisode
                     WHERE incident_id = :incidentId AND ended_at IS NULL
                     """, nativeQuery = true)
     int bumpLivePeak(@Param("incidentId") long incidentId, @Param("total") long total);
+
+    /* ---------- incident webhook sent-markers (V30, P-71a) ---------- */
+
+    default List<IncidentEpisode> findWebhookStartUnsent(Instant cutoff, int limit) {
+        return List.of();
+    }
+
+    default int markWebhookStartSent(long id, Instant at) {
+        return 0;
+    }
+
+    default List<IncidentEpisode> findWebhookEndUnsent(Instant cutoff, int limit) {
+        return List.of();
+    }
+
+    default int markWebhookEndSent(long id, Instant at) {
+        return 0;
+    }
+
+    default List<IncidentEpisode> findWebhookReopened(int limit) {
+        return List.of();
+    }
+
+    default int clearWebhookEndSent(long id) {
+        return 0;
+    }
 }
