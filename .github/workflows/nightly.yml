@@ -25,7 +25,7 @@ on:
   workflow_dispatch: {}
 
 env:
-  CI_LIB_TAG: v0.26   # keep equal to ci.yml
+  CI_LIB_TAG: v0.27   # keep equal to ci.yml
 
 concurrency:
   group: nightly
