@@ -58,7 +58,11 @@ function enginesLine(counts: CountsByEngine): string | undefined {
     .join(', ')
 }
 
-/** Keeps a message from breaking a table cell or opening a code span; one line only. */
+/**
+ * Keeps a message from breaking a table cell, opening a code span, or rendering as a heading or
+ * emphasis (the backend normalizer writes '#' for every literal, so '# …' lines are common); one
+ * line only.
+ */
 function escape(text: string): string {
-  return text.replace(/[\\`|]/g, '\\$&').replace(/\s*[\r\n]+\s*/g, ' ')
+  return text.replace(/[\\`|#*_]/g, '\\$&').replace(/\s*[\r\n]+\s*/g, ' ')
 }
