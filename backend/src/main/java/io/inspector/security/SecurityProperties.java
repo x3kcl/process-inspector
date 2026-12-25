@@ -6,6 +6,20 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Security knobs (SPEC §2, R-SAFE-12). The group→scope mapping deliberately lives in a
  * separately MOUNTED file, not application.yml: adding an engineer to a scope
  * mid-incident is a file edit applied within {@code reloadTtlS}, no pipeline, no restart.
+ *
+ * @param devPassword Password of the built-in users of the non-OIDC sign-in. For development and
+ *     demos only.
+ * @param scopeMappingFile Path of the mounted YAML file that maps identity-provider groups to
+ *     scopes. Blank: no group grant resolves.
+ * @param reloadTtlS Seconds after which the mapping file is read again. A value above 60 counts
+ *     as 60.
+ * @param groupsClaim Token claim that lists the groups of the user.
+ * @param registryAdminGroup Group whose members may register and edit engines.
+ * @param scopeReadsEnforced true limits search and triage results to the engines and tenants the
+ *     grants of the user cover. The oidc profile sets it to true.
+ * @param alertWebhookUrlRef Name of the environment variable that holds the URL of the security-
+ *     alert webhook, never the URL itself. Unset: alerts go to the log only.
+ * @param metricsGroup Group whose members may read the metrics. Blank: no group grants it.
  */
 @ConfigurationProperties(prefix = "inspector.security")
 public record SecurityProperties(

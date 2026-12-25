@@ -8,6 +8,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * env ref ({@code INSPECTOR_BREAK_GLASS_PASSWORD}, iron rule, rotate-after-use); break-glass is
  * enabled only when that env var is set AND {@code enabled} is true. Grants ADMIN-global (never a
  * fleet grant); 4 h absolute session cap (< the normal 24 h).
+ *
+ * @param enabled true turns the sealed local admin account on. The account also needs the
+ *     environment variable INSPECTOR_BREAK_GLASS_PASSWORD.
+ * @param username Sign-in name of the break-glass account.
+ * @param sessionCapHours Hours after which a break-glass session ends. A value above 4 counts as
+ *     4.
+ * @param sinkFile File that receives the break-glass audit records while the database is
+ *     unreachable.
  */
 @ConfigurationProperties(prefix = "inspector.security.break-glass")
 public record BreakGlassProperties(Boolean enabled, String username, Integer sessionCapHours, String sinkFile) {

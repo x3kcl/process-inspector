@@ -16,6 +16,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * (Spring still validates {@code iss} against the registration's {@code issuer-uri}); a real
  * deployment MUST pin it, and MUST point {@code issuer-uri} at a single tenant, never Entra's
  * multi-tenant {@code common}/{@code organizations} endpoint.
+ *
+ * @param issuer The one trusted issuer URI. Groups in a token of any other issuer are ignored.
+ *     Blank turns this extra check off.
+ * @param resolveOverage What happens when Microsoft Entra sends a groups overage instead of the
+ *     groups. false: the sign-in fails with a clear message. true: an installed
+ *     OverageGroupResolver looks the groups up; without one the sign-in still fails.
+ * @param freshnessWindowS Seconds after a sign-in in which a dangerous action needs no new sign-
+ *     in. A value above 900 counts as 900.
  */
 @ConfigurationProperties(prefix = "inspector.security.oidc")
 public record OidcProperties(

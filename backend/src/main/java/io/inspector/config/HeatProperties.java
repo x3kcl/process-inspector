@@ -11,6 +11,10 @@ import org.springframework.validation.annotation.Validated;
  * newest {@code sample-size} finished instances by default (200); a request may ask for another N,
  * clamped to {@code [1, max-sample-size]} (1 000). Both 1-1000 and the default at or under the
  * clamp; refused at boot otherwise. Configuration may lower the clamp, never raise it.
+ *
+ * @param sampleSize Finished instances a definition heat map reads by default. 1 to 1000, at most
+ *     max-sample-size.
+ * @param maxSampleSize Largest sample a request may ask for. 1 to 1000.
  */
 @Validated
 @ConfigurationProperties(prefix = "inspector.heat")

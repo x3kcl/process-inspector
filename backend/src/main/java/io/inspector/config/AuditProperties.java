@@ -24,6 +24,15 @@ import org.springframework.validation.annotation.Validated;
  *       containing exactly one {@code &#123;ticketId&#125;} token (so a {@code javascript:}/{@code data:}
  *       scheme is rejected before it can render).
  * </ul>
+ *
+ * @param ticketIdPattern Regular expression a ticket id must match. Unset: every non-blank id is
+ *     accepted.
+ * @param ticketRequiredOn Where a mutation needs a ticket id: none, prod (production engines
+ *     only) or all.
+ * @param ticketUrlTemplate http or https URL with exactly one {ticketId} token. The UI turns
+ *     ticket ids into links with it.
+ * @param retentionDays Days an audit partition is kept before the purge may drop it. At least
+ *     400.
  */
 @Validated
 @ConfigurationProperties(prefix = "inspector.audit")
