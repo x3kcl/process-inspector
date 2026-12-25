@@ -46,6 +46,9 @@ export function Shell() {
   const noAccess = hasNoAccess(me.data)
   const adminOnly = hasAdminOnly(me.data)
   const ready = (me.data !== undefined || me.isError) && !noAccess && !adminOnly
+  // #857: while sign-in is required nothing gated may run under the dialog — no routed page,
+  // no engine strip, no drawer, no omnibox engine reads (each would only answer 401).
+  const live = ready && !authRequired
   const { pathname } = useLocation()
   const home = adminHome(me.data)
   const adminPageOk =
@@ -80,7 +83,9 @@ export function Shell() {
             </a>
             <BreakGlassBanner />
             <SessionExpiryBanner />
-            <header className="topbar">
+            {/* #857: inert while the Sign in dialog is up, so Tab cannot walk into the topbar
+                behind it. SignIn renders outside this subtree. */}
+            <header className="topbar" inert={authRequired}>
               <h1>
                 <Link to="/" className="home-link">
                   Flowable Process Inspector
@@ -117,7 +122,7 @@ export function Shell() {
               <RegistryAdminLink />
               <AccessAdminLink />
               {!adminOnly && <RemediationDemandLink />}
-              {!noAccess && !adminOnly && <Omnibox enginesEnabled={ready} />}
+              {!noAccess && !adminOnly && <Omnibox enginesEnabled={live} />}
               {/* R-UXQ-03: the one-click display-zone control lives on every stage. */}
               <ZoneToggle />
               {/* R-UXQ-08: the persisted dark-theme control lives on every stage. */}
@@ -126,7 +131,7 @@ export function Shell() {
               <DensityToggle />
               {/* Usability W3: who-am-I + Sign out (dev ladder). Hidden while signed out. */}
               {!authRequired && <IdentityStrip />}
-              {ready && <HeaderStrip />}
+              {live && <HeaderStrip />}
             </header>
             {authRequired && <SignIn />}
             {/* The app's ONE <main> landmark (axe landmark-one-main): every route's own
@@ -137,16 +142,10 @@ export function Shell() {
             <main id="main-content" tabIndex={-1}>
               {adminOnly && pathname === '/' && home !== null && <Navigate to={home} replace />}
               {adminOnly && <AdminOnlyNotice />}
-              {noAccess ? (
-                <NoAccess />
-              ) : adminOnly ? (
-                adminPageOk && <Outlet />
-              ) : (
-                (ready || authRequired) && <Outlet />
-              )}
+              {noAccess ? <NoAccess /> : adminOnly ? adminPageOk && <Outlet /> : live && <Outlet />}
             </main>
             {shortcuts.sheetOpen && <ShortcutSheet onClose={shortcuts.closeSheet} />}
-            {ready && <OpsDrawer />}
+            {live && <OpsDrawer />}
           </div>
         </OpsDrawerProvider>
       </LiveProvider>
@@ -335,15 +334,23 @@ function useAnyAuthError(): boolean {
       cache.subscribe((event) => {
         if (event.type === 'updated' || event.type === 'removed') onStoreChange()
       }),
-    () =>
-      cache
+    () => {
+      // #857: a 401 only counts while it is not older than the last successful /api/me. The
+      // routed page is unmounted while sign-in is required, so its 401 stays in the cache as an
+      // inactive query that the sign-in's invalidateQueries() does not refetch; without this
+      // bound that stale answer would keep the dialog up for good. SignIn validates with
+      // /api/me first, so a fresh /api/me success is exactly "signed in since then".
+      const signedInAt = cache.find({ queryKey: ['me'] })?.state.dataUpdatedAt ?? 0
+      return cache
         .getAll()
         .some(
           (query) =>
             query.state.error instanceof ApiError &&
             query.state.error.status === 401 &&
-            !isReauthBody(query.state.error.body),
-        ),
+            !isReauthBody(query.state.error.body) &&
+            query.state.errorUpdatedAt >= signedInAt,
+        )
+    },
   )
 }
 
