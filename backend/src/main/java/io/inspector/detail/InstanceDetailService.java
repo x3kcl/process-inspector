@@ -685,6 +685,7 @@ public class InstanceDetailService {
         JobRecord evidence = newestDead != null ? newestDead : newestFailing;
 
         String exceptionMessage = evidence.exceptionMessage();
+        WhyStuckRootCause cause = WhyStuckRootCause.read(flowable, engine, lanes, evidence);
         return new WhyStuck(
                 exceptionMessage == null
                         ? null
@@ -695,8 +696,8 @@ public class InstanceDetailService {
                 lanes.failing().size(),
                 newestFailing != null ? newestFailing.retries() : null,
                 newestFailing != null ? newestFailing.dueDate() : null,
-                null,
-                null);
+                cause.exceptionClass(),
+                cause.rootCause());
     }
 
     /**

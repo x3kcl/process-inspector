@@ -516,7 +516,9 @@ Answers "what is broken, how much, where" in zero keystrokes:
 gap here: [link]" is the ticket-handover primitive.
 - **Vitals header** (no tab, no click): definition + version, engine badge (env color),
   status chip + badges, business key, started/duration, current activity — and when
-  FAILED/FAILING, the **"why stuck" strip**: exception first line, retries state ("3/3
+  FAILED/FAILING, the **"why stuck" strip**: exception first line, with the root-cause class and
+  the deepest "Caused by" line of the newest failed job's stacktrace when the engine still
+  serves it (one extra read, best-effort; display only, never the signature hash), retries state ("3/3
   exhausted" or "attempt 2 of 3, next retry 14:35"), failing activity, stacktrace expander.
   With dead-letter jobs the strip carries the retry itself: one job → **Retry failed job**,
   the Errors & Jobs tab's tier-0 retry with the same gate (greyed with the reason for a role
