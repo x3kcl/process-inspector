@@ -5,6 +5,7 @@
 // recorded here.
 import { useQuery } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { problemBanner } from './problem'
 import type { ActionProblem } from './problem'
@@ -59,13 +60,21 @@ export function recordActionOutcome(
   queryClient.setQueryData(actionOutcomeKey(engineId, instanceId), outcome)
 }
 
-export function ActionOutcomeLine({ outcome }: { outcome: ActionOutcome }) {
+export function ActionOutcomeLine({
+  outcome,
+  followUp,
+}: {
+  outcome: ActionOutcome
+  /** What a later read says happened next (#850) — shown after a success only. */
+  followUp?: ReactNode
+}) {
   if (outcome.kind === 'success') {
     // role=status, not a toast (#849): it stays until the next action replaces it.
     return (
       <div className="action-outcome action-outcome-success" role="status">
         <span aria-hidden>✓ </span>
         <span>{outcome.text}</span> <Link to={outcome.auditPath}>view audit</Link>
+        {followUp !== undefined && <span className="action-outcome-followup">{followUp}</span>}
       </div>
     )
   }
@@ -75,6 +84,17 @@ export function ActionOutcomeLine({ outcome }: { outcome: ActionOutcome }) {
       {problemBanner(outcome.problem)}
     </div>
   )
+}
+
+/** The stored outcome of this instance: a cache slot only recordActionOutcome writes. */
+export function useActionOutcome(engineId: string, instanceId: string): ActionOutcome | undefined {
+  const { data } = useQuery<ActionOutcome | null>({
+    queryKey: actionOutcomeKey(engineId, instanceId),
+    queryFn: () => null,
+    enabled: false,
+    staleTime: Infinity,
+  })
+  return data ?? undefined
 }
 
 /** The stored outcome of this instance, when its verb belongs to this place on the page. */
@@ -87,13 +107,7 @@ export function InstanceActionOutcome({
   instanceId: string
   scope: OutcomeScope
 }) {
-  // A cache slot, not a fetch: it is only ever written by recordActionOutcome.
-  const { data: outcome } = useQuery<ActionOutcome | null>({
-    queryKey: actionOutcomeKey(engineId, instanceId),
-    queryFn: () => null,
-    enabled: false,
-    staleTime: Infinity,
-  })
-  if (outcome == null || outcomeScope(outcome.verb) !== scope) return null
+  const outcome = useActionOutcome(engineId, instanceId)
+  if (outcome === undefined || outcomeScope(outcome.verb) !== scope) return null
   return <ActionOutcomeLine outcome={outcome} />
 }

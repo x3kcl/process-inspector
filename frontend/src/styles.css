@@ -4911,3 +4911,8 @@ button.skip-link {
   background: var(--color-success-bg, #e8f5e9);
   color: var(--color-text-body);
 }
+.action-outcome-followup {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+}
