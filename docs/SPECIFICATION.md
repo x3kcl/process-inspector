@@ -1583,7 +1583,11 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   (per-deployment requirable) **ticketId**, regex-validated and linkified via
   `ticket-url-template` (R-AUD-07) — captured by an optional "Ticket ID" field on every
   reason-bearing confirm dialog (destructive modal, edit-variable verify, bulk submits);
-  bulk completion can fire a signed webhook (v1.x).
+  bulk completion can fire a signed webhook (v1.x). The incident ledger sends a signed
+  webhook event per transition (OPEN, REGRESSED, RESOLVED, REOPENED), at most one per episode
+  and transition, when `inspector.incident-webhook` is configured: whitelisted payload, URL
+  and secret by env ref, https to an allowlisted host only, three tries, never blocks the
+  ledger (OPERATIONS §5).
 - **Watchlist** (R-BAU-05, v1.x): per-user pinned composite IDs as a landing panel with
   changed-since-last-seen indication; with the start-of-shift delta ("changes since
   <marker>") and future maintenance snapshots, it shares ONE count-snapshot store.
@@ -1846,7 +1850,8 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
     copy-for-ticket; watchlist + start-of-shift delta (one snapshot store); suspend
     reason/review-by; business summary; timers-due-in-window; ops reporting; support bundle;
     forensic passthrough; stacktrace ergonomics; engine advisories; secret-rotation file refs;
-    clock-skew badges; capability invalidation; CSV export; print styles; webhook.
+    clock-skew badges; capability invalidation; CSV export; print styles; bulk-completion
+    webhook (the incident webhook has landed, §9).
 - **v2 — landed:** migration at scale (cohort analysis, hierarchy-aware batch migration of
   process instances and cases, mapping editor — #482) and definition version comparison
   (element-level diff of two versions on the diagram — #503).

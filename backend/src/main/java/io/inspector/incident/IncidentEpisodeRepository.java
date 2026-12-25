@@ -100,27 +100,67 @@ public interface IncidentEpisodeRepository extends JpaRepository<IncidentEpisode
 
     /* ---------- incident webhook sent-markers (V30, P-71a) ---------- */
 
-    default List<IncidentEpisode> findWebhookStartUnsent(Instant cutoff, int limit) {
-        return List.of();
-    }
+    /**
+     * Episodes whose start event (OPEN or REGRESSED) was not sent yet, oldest first. {@code
+     * cutoff} is inclusive: an episode that started before it is given up, never sent late.
+     */
+    @Query(value = """
+                    SELECT * FROM incident_episode
+                    WHERE webhook_start_sent_at IS NULL AND started_at >= :cutoff
+                    ORDER BY started_at, id
+                    LIMIT :limit
+                    """, nativeQuery = true)
+    List<IncidentEpisode> findWebhookStartUnsent(@Param("cutoff") Instant cutoff, @Param("limit") int limit);
 
-    default int markWebhookStartSent(long id, Instant at) {
-        return 0;
-    }
+    /** Stamps the start marker once: 1 = stamped now, 0 = it was already set (never moved). */
+    @Modifying
+    @Transactional
+    @Query(value = """
+                    UPDATE incident_episode
+                    SET webhook_start_sent_at = :at
+                    WHERE id = :id AND webhook_start_sent_at IS NULL
+                    """, nativeQuery = true)
+    int markWebhookStartSent(@Param("id") long id, @Param("at") Instant at);
 
-    default List<IncidentEpisode> findWebhookEndUnsent(Instant cutoff, int limit) {
-        return List.of();
-    }
+    /** Ended episodes whose RESOLVED event was not sent yet, oldest end first; cutoff as above. */
+    @Query(value = """
+                    SELECT * FROM incident_episode
+                    WHERE ended_at IS NOT NULL AND webhook_end_sent_at IS NULL AND ended_at >= :cutoff
+                    ORDER BY ended_at, id
+                    LIMIT :limit
+                    """, nativeQuery = true)
+    List<IncidentEpisode> findWebhookEndUnsent(@Param("cutoff") Instant cutoff, @Param("limit") int limit);
 
-    default int markWebhookEndSent(long id, Instant at) {
-        return 0;
-    }
+    /**
+     * Stamps the end marker once (1, then 0). Deliberately NOT conditional on the episode still
+     * being ended: if a human reopened it between the send and this stamp, the stamp must land so
+     * that {@link #findWebhookReopened} reports the episode on the next cycle.
+     */
+    @Modifying
+    @Transactional
+    @Query(value = """
+                    UPDATE incident_episode
+                    SET webhook_end_sent_at = :at
+                    WHERE id = :id AND webhook_end_sent_at IS NULL
+                    """, nativeQuery = true)
+    int markWebhookEndSent(@Param("id") long id, @Param("at") Instant at);
 
-    default List<IncidentEpisode> findWebhookReopened(int limit) {
-        return List.of();
-    }
+    /** Live episodes whose RESOLVED event was sent: a human reopened them ({@link #reopenEpisode}). */
+    @Query(value = """
+                    SELECT * FROM incident_episode
+                    WHERE ended_at IS NULL AND webhook_end_sent_at IS NOT NULL
+                    ORDER BY id
+                    LIMIT :limit
+                    """, nativeQuery = true)
+    List<IncidentEpisode> findWebhookReopened(@Param("limit") int limit);
 
-    default int clearWebhookEndSent(long id) {
-        return 0;
-    }
+    /** After the REOPENED event: clears the end marker so the next resolve is announced again. */
+    @Modifying
+    @Transactional
+    @Query(value = """
+                    UPDATE incident_episode
+                    SET webhook_end_sent_at = NULL
+                    WHERE id = :id AND webhook_end_sent_at IS NOT NULL AND ended_at IS NULL
+                    """, nativeQuery = true)
+    int clearWebhookEndSent(@Param("id") long id);
 }

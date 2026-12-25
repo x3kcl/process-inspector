@@ -247,6 +247,99 @@ whose actions stay inside the engines' own data (`viewer`, `responder`, `operato
 deletes deployments and releases audit legal holds, `registry-admin`/`registry-admin-2` retarget
 engines, `access-admin` reads the access configuration.
 
+### Incident webhook (P-71a)
+
+Off by default. When configured, the BFF posts one JSON event per incident-ledger transition
+to one URL: `OPEN` (a new failure class), `REGRESSED` (a resolved class is back), `RESOLVED`
+and `REOPENED` (a human undid a resolve that was already announced).
+
+| Property (env) | Meaning |
+|---|---|
+| `inspector.incident-webhook.url-ref` (`INSPECTOR_INCIDENT_WEBHOOK_URL_REF`) | NAME of the env var that holds the webhook URL. |
+| `inspector.incident-webhook.secret-ref` (`INSPECTOR_INCIDENT_WEBHOOK_SECRET_REF`) | NAME of the env var that holds the HMAC secret. |
+| `inspector.incident-webhook.egress-allowlist` (`INSPECTOR_INCIDENT_WEBHOOK_EGRESS_ALLOWLIST`, comma list) | Host globs and CIDRs the webhook may reach. Its own list: the engine allowlist does not count. Empty permits nothing. |
+| `inspector.incident-webhook.egress-ports` (`INSPECTOR_INCIDENT_WEBHOOK_EGRESS_PORTS`, comma list) | Allowed ports. Empty: any port on an allowlisted host. |
+| `inspector.incident-webhook.link-base-url` (`INSPECTOR_INCIDENT_WEBHOOK_LINK_BASE_URL`) | Public URL of this inspector, for the deep link in the payload. Empty: no link. |
+
+Rules:
+
+- The URL and the secret are read from the environment only. They are never written to a
+  log, an API response or an audit row; logs name the env var. There is no endpoint: a change
+  needs a restart.
+- Both refs unset: off. One ref unset, or a ref whose env var is empty: off, with a boot
+  warning (`INCIDENT_WEBHOOK_DISABLED`).
+- The URL must be `https`, carry no credentials in the user-info part, match the allowlist and
+  resolve to a public address (the prod rules of the engine SSRF guard, no dev escape). Plain
+  `http` is not accepted, also not on a LAN. A URL that fails this stops the boot and the
+  message names the env var and the rule. A host that only does not resolve yet does not stop
+  the boot. The check runs again before every try and pins the address
+  (`INCIDENT_WEBHOOK_TARGET_REJECTED` when it fails then).
+- Sending: at most three tries per event, 2 s connect and 3 s response timeout each, redirects
+  are not followed. A 5xx answer or an I/O error is tried again at once; any other non-2xx
+  answer fails without another try (`INCIDENT_WEBHOOK_FAILED`, with the dedup key and the
+  status only).
+- At most one event per episode and transition. The sent-marker is a column on
+  `incident_episode` (V30), stamped after a 2xx answer: a restart does not re-send. A crash
+  between the answer and the stamp re-sends once with the same `dedupKey` (at-least-once).
+- Transitions are picked up on the next sampler cycle (`inspector.snapshot.sample-interval`),
+  on a thread of their own: a hanging receiver does not slow the ledger. Up to 20 events per
+  cycle; a failed event ends the cycle's run and is tried again on the next one. An event that
+  could not be delivered within 24 hours is given up. Episodes that existed before V30 are not
+  announced; a resolve of an episode that was live then is.
+- With the sampler off (`inspector.snapshot.enabled=false`) nothing is sent.
+
+Payload (the complete list; nothing else is ever added without a change to
+DATA-CLASSIFICATION §1):
+
+| Field | Content |
+|---|---|
+| `dedupKey` | `<incidentId>:<episodeId>:<TRANSITION>`. The same key twice is the same event. A second resolve or reopen of one episode repeats its key; `occurredAt` tells them apart. |
+| `transition` | `OPEN`, `REGRESSED`, `RESOLVED` or `REOPENED`. |
+| `state` | The incident's state when the event was built. |
+| `signatureHash`, `exceptionClass` | The failure class (`exceptionClass` may be null). |
+| `message` | The normalized message (literals replaced), not a raw sample. |
+| `total`, `countsByEngine`, `engineIds` | Last observed total, the total per engine, the engine ids. |
+| `link` | `<link-base-url>/incidents/<id>`, or null. |
+| `occurredAt` | ISO-8601: episode start (`OPEN`, `REGRESSED`), episode end (`RESOLVED`), or when the reopen was noticed. |
+
+Signature (scheme `v1`): `X-Inspector-Timestamp` is the send time in epoch seconds;
+`X-Inspector-Signature` is `v1=` plus the lowercase hex HMAC-SHA256, keyed with the secret, of
+`<timestamp>.<raw body>`. A receiver recomputes it over the raw bytes, compares in constant
+time and rejects a timestamp more than 300 seconds from its own clock. Test vector: secret
+`test-secret-do-not-use`, timestamp `1767225600`, body `{"dedupKey":"7:3:OPEN"}` give
+`v1=c73f7efb0b3b7a4ce6e2f6214381633ec876df3ac3b257f23fca0d801d8718e6`
+(`IncidentWebhookEventTest`). In a shell:
+
+```bash
+expected="v1=$(printf '%s.%s' "$timestamp" "$body" | openssl dgst -sha256 -hmac "$secret" | sed 's/^.* //')"
+```
+
+**Recipe: ntfy.** ntfy does not check the signature; its access token protects the topic, so
+the token is part of the URL and the URL is the secret to guard. The template parameters turn
+the JSON into a readable notification; braces must be percent-encoded (`%7B`, `%7D`), a URL
+with raw braces is rejected as malformed.
+
+```bash
+INSPECTOR_INCIDENT_WEBHOOK_URL_REF=PI_HOOK_URL
+INSPECTOR_INCIDENT_WEBHOOK_SECRET_REF=PI_HOOK_SECRET
+INSPECTOR_INCIDENT_WEBHOOK_EGRESS_ALLOWLIST=ntfy.example.com
+INSPECTOR_INCIDENT_WEBHOOK_LINK_BASE_URL=https://inspector.example.com
+# auth = base64url of "Bearer <ntfy token>" without padding (ntfy docs, "query param")
+PI_HOOK_URL='https://ntfy.example.com/inspector?auth=<base64url>&tpl=yes&t=%7B%7B.transition%7D%7D%3A+%7B%7B.message%7D%7D&m=%7B%7B.total%7D%7D+failing.+%7B%7B.link%7D%7D'
+PI_HOOK_SECRET=<32 random bytes, e.g. openssl rand -hex 32>   # required even though ntfy ignores it
+```
+
+A self-hosted ntfy must be reachable by `https` on a public address; an ntfy that is only
+on the LAN needs the relay below in front of it.
+
+**Recipe: generic relay.** For Slack, Teams, PagerDuty or a LAN-only target, put a small relay
+of your own in between: it verifies the signature as above, drops a `dedupKey` it has seen in
+the last 10 minutes, maps the fields to the target's format and answers 2xx only once the
+target accepted (a non-2xx answer makes the Inspector try again). Point `url-ref` at the relay
+and allowlist the relay's host only. Map `OPEN`/`REGRESSED`/`REOPENED` to "trigger" and
+`RESOLVED` to "resolve", keyed by `<incidentId>:<episodeId>` (the `dedupKey` without its last
+part).
+
 ### Inspector knobs rejected at boot (#476)
 
 The reference of every bound `inspector.*` key is [CONFIGURATION.md](CONFIGURATION.md), generated
