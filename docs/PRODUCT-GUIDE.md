@@ -353,7 +353,7 @@ equivalent call — everything the UI does is scriptable).
 
 | Tier | Verbs | Floor | Guard |
 |---|---|---|---|
-| 0 | Retry job · Retry now · Trigger timer · Suspend/Activate instance | RESPONDER | No modal; outcome toast with an explicit delta + audit link. Irreversible-side-effect verbs (trigger-timer, retry-now) get a two-step inline confirm on prod |
+| 0 | Retry job · Retry now · Trigger timer · Suspend/Activate instance | RESPONDER | No modal; outcome with an explicit delta + audit link — on the instance page a line that stays until the next action, elsewhere a toast. Irreversible-side-effect verbs (trigger-timer, retry-now) get a two-step inline confirm on prod |
 | 1 | Unstick event (RESPONDER) · Edit variable · Complete task with data · Reassign / return to team | OPERATOR | Diff confirm (old→new); reason required on prod; variable edits are compare-and-set |
 | 2 | Rerun from activity · Change state / move token · Restart as new | OPERATOR (change-state: ADMIN on prod) | Confirm + required reason + plan-as-a-sentence + raw REST body; change-state preview is a labeled *BFF simulation* (no engine dry-run exists) |
 | 3 | Suspend/activate definition (optional schedule) · Terminate/delete · Delete dead-letter job · Delete deployment · Migrate | ADMIN | Server-fresh target restatement, cascade victims enumerated, env band inside the modal, required reason; on prod a **typed target-specific token** (business key / job id / definition key / deployment id — never a generic "yes"). Cancel-focused; Enter never submits |

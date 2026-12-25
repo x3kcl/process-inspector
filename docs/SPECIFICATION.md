@@ -1036,8 +1036,8 @@ remains v2.
   non-idempotent job). Retry verbs carry the honesty note: *"the queue move is reversible;
   the side effects of the executed job are not."* For modal-less tier-0 verbs the badge is
   visible ON the button (suspend/activate wear `REVERSIBLE` next to the label — a hover
-  title is not a badge), and the §6 outcome toast repeats it with the compensating verb
-  named: *"Instance 12345 suspended — reversible; Activate resumes it."* An outcome toast
+  title is not a badge), and the §6 outcome line repeats it with the compensating verb
+  named: *"Instance 12345 suspended — reversible; Activate resumes it."* An outcome line
   states only deltas the call itself guarantees — it never asserts a job-lane move
   (suspend touches executable jobs only; a dead-letter job stays dead-lettered and its
   Retry stays available).
@@ -1178,7 +1178,7 @@ terminate; edit-variable) are out of scope and refused for a CMMN case. Route:
 
 | Tier | Guard |
 |---|---|
-| **0** — reversible-ish, single target | No modal. In-flight row state → **outcome toast with an explicit delta statement** ("Job 8123 moved to executable queue; retries reset to 3") + audit link. Never a bare "success". A `REVERSIBLE` verb's toast also names the compensating verb ("— reversible; Activate resumes it", §5.0) and claims only deltas the call guarantees (§5.0 — no job-lane claims). |
+| **0** — reversible-ish, single target | No modal. In-flight row state → **outcome with an explicit delta statement** ("Job 8123 moved to executable queue; retries reset to 3") + audit link. Never a bare "success". On the instance page the outcome is a **persistent line** (`role=status`; under the header verbs for suspend/activate, above the job lanes for job verbs) that stays until the next action — not a toast, because a retried job leaves its lane before the request settles and an 8 s toast is easy to miss. A failure uses the same line as `role=alert`; a request that got **no response** reads "outcome unknown — it MAY have executed", never "not sent". Other surfaces (case page) keep the toast. A `REVERSIBLE` verb's outcome also names the compensating verb ("— reversible; Activate resumes it", §5.0) and claims only deltas the call guarantees (§5.0 — no job-lane claims). |
 | **1** — data mutation, single target | Diff confirm (old → new, name, scope). Reason optional on dev/test, **required on prod**. |
 | **2** — flow surgery, single target | Confirm + **required reason** + plan-as-a-sentence + raw REST body preview. |
 | **3** — destructive, single target | Modal restates the target **server-fresh** (warns if state changed since the grid snapshot), enumerates cascade victims, environment color band. Required reason. On prod: **typed token = the business key** (target-specific — never a generic "yes"/"DELETE"). Cancel-focused; Enter never submits. |

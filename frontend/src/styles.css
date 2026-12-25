@@ -4907,3 +4907,7 @@ button.skip-link {
   background: var(--color-danger-bg-alt);
   color: #721c24;
 }
+.action-outcome-success {
+  background: var(--color-success-bg, #e8f5e9);
+  color: var(--color-text-body);
+}

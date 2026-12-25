@@ -80,15 +80,26 @@ export interface ActionInput {
  * The one mutation hook for instance verbs. No retry, no optimistic update; whatever
  * happened (success, refusal, even UNKNOWN — the pre-flight read may have moved state),
  * every instance segment plus the audit trail is re-fetched so the UI renders only
- * server truth (corrective-actions skill §4). A failed inline verb leaves its outcome in
- * the per-instance outcome slot (#848): written here, at hook level, because the row that
+ * server truth (corrective-actions skill §4). An inline verb leaves its outcome, success
+ * or failure, in the per-instance outcome slot (#848, #849): written here, at hook level, because the row that
  * fired the verb may be gone by the time the request settles.
  */
 export function useInstanceAction(engineId: string, instanceId: string) {
   const queryClient = useQueryClient()
-  return useMutation<ActionResult, ActionError, ActionInput>({
+  return useMutation<ActionResult, ActionError, ActionInput, { sentAt: string }>({
     retry: false,
     mutationFn: ({ verb, body }) => dispatchInstanceAction(engineId, instanceId, verb, body),
+    onMutate: () => ({ sentAt: new Date().toISOString() }),
+    onSuccess: (result, { verb, body }, context) => {
+      recordActionOutcome(queryClient, engineId, instanceId, {
+        kind: 'success',
+        verb,
+        text: result.deltaStatement ?? `${verb} completed`,
+        auditPath: `/inspect/${engineId}/${encodeURIComponent(instanceId)}?tab=audit`,
+        sentAt: context.sentAt,
+        jobId: body.jobId,
+      })
+    },
     onError: (error, { verb }) => {
       recordActionOutcome(queryClient, engineId, instanceId, {
         kind: 'failure',

@@ -1,9 +1,11 @@
-// The one outcome line for the inline (no-modal) instance verbs (#848). The outcome is kept
-// per instance in the query cache, written by useInstanceAction at hook level, so it survives
-// the unmount of the row that fired the verb. Modal verbs keep their own banner and are never
+// The one outcome line for the inline (no-modal) instance verbs (#848, #849). The outcome —
+// failure or success — is kept per instance in the query cache, written by useInstanceAction
+// at hook level, so it survives the unmount of the row that fired the verb (a retried job
+// leaves the dead-letter lane before the request settles). Modal verbs keep their own banner and are never
 // recorded here.
 import { useQuery } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { problemBanner } from './problem'
 import type { ActionProblem } from './problem'
 
@@ -58,8 +60,15 @@ export function recordActionOutcome(
 }
 
 export function ActionOutcomeLine({ outcome }: { outcome: ActionOutcome }) {
-  // Stub for the RED commit of #849: a success renders nothing yet.
-  if (outcome.kind === 'success') return null
+  if (outcome.kind === 'success') {
+    // role=status, not a toast (#849): it stays until the next action replaces it.
+    return (
+      <div className="action-outcome action-outcome-success" role="status">
+        <span aria-hidden>✓ </span>
+        <span>{outcome.text}</span> <Link to={outcome.auditPath}>view audit</Link>
+      </div>
+    )
+  }
   return (
     <div className="action-outcome action-outcome-failure" role="alert">
       <span aria-hidden>✗ </span>

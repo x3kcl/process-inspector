@@ -440,6 +440,9 @@ function JobActions({
       {
         onSuccess: (result) => {
           onDone?.()
+          // Inline verbs report in the outcome line above the lanes (#849): a retried job
+          // leaves its lane, and this callback is dropped with the unmounted row.
+          if (outcomeScope(verb) !== undefined) return
           toast({
             kind: 'success',
             text: result.deltaStatement ?? `${verb} on job ${job.id ?? '?'} completed`,
