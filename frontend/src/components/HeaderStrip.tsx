@@ -7,12 +7,13 @@ import { formatCount, formatSeconds } from '../lib/format'
 import { glossTechnicalMessage } from '../lib/plainFailure'
 import { EnvBadge } from './EnvBadge'
 
+// #959: the chip shows the lane in full words; the hover title adds the precise job kind.
 const LANE_TITLES: Record<string, string> = {
-  exec: 'executable async jobs',
+  executable: 'executable async jobs',
   timer: 'timer jobs',
-  susp: 'suspended jobs',
-  DLQ: 'dead-letter jobs',
-  hist: 'async history jobs',
+  suspended: 'suspended jobs',
+  'dead-letter': 'dead-letter jobs',
+  history: 'async history jobs',
 }
 
 // Client-side mirror of the default alarm thresholds (SPEC §4: >5 min warn) — display
@@ -99,11 +100,16 @@ function EngineCard({ engine }: { engine: EngineDto }) {
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime sends null despite the type
         (lanes !== undefined && lanes !== null ? (
           <span className="lanes">
-            <Lane label="exec" lane="executable" engineId={engine.id} value={lanes.executable} />
-            <Lane label="timer" lane="timer" engineId={engine.id} value={lanes.timer} />
-            <Lane label="susp" lane="suspended" engineId={engine.id} value={lanes.suspended} />
             <Lane
-              label="DLQ"
+              label="executable"
+              lane="executable"
+              engineId={engine.id}
+              value={lanes.executable}
+            />
+            <Lane label="timer" lane="timer" engineId={engine.id} value={lanes.timer} />
+            <Lane label="suspended" lane="suspended" engineId={engine.id} value={lanes.suspended} />
+            <Lane
+              label="dead-letter"
               lane="deadletter"
               engineId={engine.id}
               value={lanes.deadletter}
@@ -111,10 +117,10 @@ function EngineCard({ engine }: { engine: EngineDto }) {
             />
             {lanes.history == null ? (
               <span className="lane" title="history jobs are not available on this engine">
-                hist n/a
+                history n/a
               </span>
             ) : (
-              <Lane label="hist" lane="history" engineId={engine.id} value={lanes.history} />
+              <Lane label="history" lane="history" engineId={engine.id} value={lanes.history} />
             )}
             {/* W2 #7 (T9): unit token — the lane numbers count JOBS; the triage tiles
                 below count INSTANCES. Never let the two read as the same family. */}

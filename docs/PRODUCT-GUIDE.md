@@ -73,8 +73,8 @@ auto-excludes them as `skipped (protected)`.
 **Answers:** "what is broken, how much, where" — in zero keystrokes. The default route.
 
 - **Engine health strip** (header, every page): per engine an environment-colored badge,
-  version, reachability, and the four **job-lane counts** — exec / timer / susp / DLQ, each
-  a link to the Jobs page (§8a) for that engine and lane — with
+  version, reachability, and the four **job-lane counts** — executable / timer / suspended /
+  dead-letter, each a link to the Jobs page (§8a) for that engine and lane — with
   two derived alarms: *oldest executable job age* and *overdue timers* (both are
   executor-starvation signals: escalate to the engine owner, don't hunt in instances). The
   lane IS the diagnosis — see the table in [OPERATOR-QUICK-START.md](OPERATOR-QUICK-START.md).
