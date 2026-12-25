@@ -1396,6 +1396,14 @@ issue #84) reconciled the section headers in THIS file (shared-views / registry-
 headers now read shipped, not "unbuilt") plus REQUIREMENTS-REGISTER, TRACEABILITY-MATRIX,
 RUNBOOK, OPERATIONS §8, OPERATOR-QUICK-START, ARCHITECTURE §2.4 and SPECIFICATION §12.
 
+## 2026-12 full review → improvement package
+
+A ten-lens review at main `0640050c` (market, GitHub backlog, backend, frontend, adoption,
+three usability testers on the public demo) and a five-seat expert panel produced
+**[IMPROVEMENT-PACKAGE-2026-12.md](IMPROVEMENT-PACKAGE-2026-12.md)**: v0.12.1 patch, v0.13
+"trust, finish, installable", v0.14 "outbound and 8.x", and a demand-gated candidate list.
+That document is the WHEN for the review's output; its §6 lists the open owner decisions.
+
 ### P2 #15 — Engine-client split (F2, F9) _(✅ LANDED 2026-07-12, issue #86)_
 
 `FlowableEngineClient` — a 1,425-line three-context god-class — is deleted and replaced by a
