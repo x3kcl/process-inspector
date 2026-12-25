@@ -99,6 +99,20 @@ public class EngineHealthService {
         this.startKeys = startKeys;
     }
 
+    /** Fan-out bound and cycle timer (#876). */
+    public EngineHealthService(
+            EngineRegistry registry,
+            ProcessApiClient flowable,
+            DmnApiClient dmn,
+            Clock clock,
+            SnapshotCountRepository snapshots,
+            StartByKeyRepository startKeys,
+            Duration historyProbeTtl,
+            int probeParallelism,
+            io.micrometer.core.instrument.MeterRegistry metrics) {
+        this(registry, flowable, dmn, clock, snapshots, startKeys, historyProbeTtl);
+    }
+
     /** fixedDelay is measured from cycle completion, so slow probes never overlap. */
     @Scheduled(initialDelay = 2_000, fixedDelay = 30_000)
     public void probeAll() {

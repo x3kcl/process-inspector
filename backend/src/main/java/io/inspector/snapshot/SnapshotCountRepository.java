@@ -47,4 +47,9 @@ public interface SnapshotCountRepository extends JpaRepository<SnapshotCount, Lo
 
     /** All lanes an engine wrote at one bucket — used to assert a sample landed whole. */
     List<SnapshotCount> findByEngineIdAndSampledAtOrderByLane(String engineId, Instant sampledAt);
+
+    /** Per-lane window sums for the throughput tiles (#876). */
+    default List<Object[]> windowSums(String engineId, Instant since) {
+        throw new UnsupportedOperationException("windowSums is not implemented yet");
+    }
 }
