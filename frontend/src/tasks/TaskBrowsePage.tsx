@@ -258,6 +258,8 @@ export function TaskBrowsePage() {
           />{' '}
           Overdue
         </label>
+        {/* Three text fields: browsers submit on Enter only when the form has a submit button. */}
+        <button type="submit">Apply filters</button>
       </form>
       {(query.data?.cappedEngines ?? []).length > 0 && (
         <p>Lower bound. Capped or unread engines: {(query.data?.cappedEngines ?? []).join(', ')}</p>

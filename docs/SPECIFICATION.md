@@ -898,7 +898,7 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
   (definition, assignee, owner, candidate group, unassigned, overdue, created range) and bulk
   reassigns the selection. It does not replace this person search.
   The page's filters and the table sort live in the URL query, so a reload or a pasted link
-  shows the same list; a typed filter reaches the request after a 400 ms pause or at once on Enter.
+  shows the same list; a typed filter reaches the request after a 400 ms pause or at once on Enter or the Apply filters button.
   A bulk action holds only tasks that are ticked and in the current list; the task name links to
   the Tasks tab of its process instance.
   **Scope-filtered reads (R-SAFE-17, issue #747):** under `inspector.security.scope-reads-enforced`
