@@ -44,7 +44,7 @@ while read -r sha; do
     elif [ -z "$code" ] && fd_hits "$f" "${CODE[@]}"; then code="$f"; fi
   done < <(fd_files "$sha")
   [ "$t" = 1 ] && [[ "$subj" =~ (^|[^[:alnum:]_])RED([^[:alnum:]_]|$) ]] && red_seen=1
-  if [ -n "$code" ] && [ "$red_seen" = 0 ] && ! git log -1 --format=%B "$sha" | grep -qE '^No-RED: [^[:space:]]'; then
+  if [ -n "$code" ] && [ "$red_seen" = 0 ] && ! grep -qE '^No-RED: [^[:space:]]' <<<"$(git log -1 --format=%B "$sha")"; then
     refuse "lr-1 ${sha:0:7} ($subj) changes $code before any RED test commit; commit the failing test first or add a 'No-RED: <reason>' trailer"
     bad=1
   fi
@@ -55,7 +55,7 @@ verdict lr-1 "$bad"
 # earlier RED copy survives in the next as an in-order subsequence of lines; a human-signed
 # `Contract-change: <path> — <why> — reviewed-by <name>` (PR body or commit body) exempts the path
 AGENT_RE="$(fd_manifest "$BASE" CI_MQ_AGENT_REVIEWER_RE "$FD_AGENT_DEFAULT")"
-git show "$BASE:ci/manifest.env" 2>/dev/null | grep -qx 'CI_MQ_AGENT_REVIEWER_RE=""\{0,1\}' && AGENT_RE=""
+grep -qx 'CI_MQ_AGENT_REVIEWER_RE=""\{0,1\}' <<<"$(git show "$BASE:ci/manifest.env" 2>/dev/null)" && AGENT_RE=""
 declare -A EXEMPT=() LAST=() BROKE=()
 while read -r p who; do
   [ -n "$p" ] && ! { [ -n "$AGENT_RE" ] && grep -qiE "$AGENT_RE" <<<"$who"; } && EXEMPT[$p]=1

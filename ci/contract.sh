@@ -44,6 +44,7 @@ lint() {
   bash scripts/dependabot-selftest.sh
   bash scripts/release-body-selftest.sh
   bash scripts/readme-tested-against-selftest.sh
+  bash scripts/grep-q-pipefail-selftest.sh
 }
 
 unit() {

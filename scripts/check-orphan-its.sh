@@ -64,8 +64,8 @@ selftest() {
   classify "$tmp/backend/src/test/AbstractBaseIT.java" "$named" && \
   classify "$tmp/backend/src/test/ListedIT.java" "$named" && \
   classify "$tmp/backend/src/test/LocalOnlyIT.java" "$named" || f=1
-  classify "$tmp/backend/src/test/FreshOrphanIT.java" "$named" | grep -q 'FreshOrphanIT' || f=1
-  classify "$tmp/backend/src/test/UntaggedReasonIT.java" "$named" | grep -q 'UntaggedReasonIT' || f=1
+  grep -q 'FreshOrphanIT' <<<"$(classify "$tmp/backend/src/test/FreshOrphanIT.java" "$named")" || f=1
+  grep -q 'UntaggedReasonIT' <<<"$(classify "$tmp/backend/src/test/UntaggedReasonIT.java" "$named")" || f=1
   rm -rf "$tmp"
   if [[ "$f" != 0 ]]; then
     echo "check-orphan-its: selftest failed" >&2

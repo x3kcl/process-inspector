@@ -52,7 +52,7 @@ log() { echo "basebackup-audit-db: $*"; }
 die() { echo "basebackup-audit-db: ERROR: $*" >&2; exit 1; }
 
 command -v docker >/dev/null || die "docker not found on PATH"
-docker ps --format '{{.Names}}' | grep -qx "$PI_PG_CONTAINER" \
+grep -qx "$PI_PG_CONTAINER" <<<"$(docker ps --format '{{.Names}}')" \
   || die "Postgres container '$PI_PG_CONTAINER' is not running (set PI_PG_CONTAINER)"
 
 mkdir -p "$BASEBACKUP_DIR" || die "cannot create basebackup dir $BASEBACKUP_DIR"

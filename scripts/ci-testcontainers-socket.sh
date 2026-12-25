@@ -41,7 +41,7 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 security_options="$(docker info --format '{{json .SecurityOptions}}' 2>/dev/null || echo '')"
-if ! printf '%s' "$security_options" | grep -q 'rootless'; then
+if ! grep -q 'rootless' <<<"$security_options"; then
   log "daemon is not rootless — Testcontainers' default /var/run/docker.sock is correct"
   exit 0
 fi

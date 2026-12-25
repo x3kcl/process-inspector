@@ -35,7 +35,7 @@ helper="$(fn e2e_no_netlink)"
 grep -q 'e2e/no-netlink.c' <<< "$helper" || no "ci/contract.sh e2e_no_netlink does not build e2e/no-netlink.c"
 grep -q 'export PI_E2E_NO_NETLINK' <<< "$helper" || no "ci/contract.sh e2e_no_netlink does not export PI_E2E_NO_NETLINK"
 for part in e2e nightly_e2e_real; do
-  fn "$part" | grep -qE '^[[:space:]]*e2e_no_netlink$' || no "ci/contract.sh $part does not build the shim (e2e_no_netlink)"
+  grep -qE '^[[:space:]]*e2e_no_netlink$' <<<"$(fn "$part")" || no "ci/contract.sh $part does not build the shim (e2e_no_netlink)"
 done
 for cfg in frontend/playwright.config.ts frontend/e2e-real/playwright.config.ts; do
   grep -q 'LD_PRELOAD: process.env.PI_E2E_NO_NETLINK' "$cfg" \
