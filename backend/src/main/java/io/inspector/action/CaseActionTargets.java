@@ -4,7 +4,7 @@ import static io.inspector.action.CorrectiveActionService.blankToNull;
 import static io.inspector.action.CorrectiveActionService.definitionKeyOf;
 import static io.inspector.action.CorrectiveActionService.missingField;
 import static io.inspector.action.CorrectiveActionService.required;
-import static io.inspector.action.CorrectiveActionService.requiredEdit;
+import static io.inspector.action.InstanceActionTargets.requiredEdit;
 import static io.inspector.action.TaskActionTargets.linkType;
 
 import io.inspector.audit.AuditService;
