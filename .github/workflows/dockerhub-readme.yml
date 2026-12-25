@@ -43,3 +43,12 @@ jobs:
           repository: x3kcl/process-inspector-web
           short-description: "nginx-served React SPA for the Flowable Process Inspector (pairs with the -bff image)."
           readme-filepath: ./docker/dockerhub/process-inspector-web.md
+
+      - name: Sync seed overview
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: x3kcl/process-inspector-seed
+          short-description: "Demo seed for the Process Inspector quick start: demo processes for two Flowable engines."
+          readme-filepath: ./docker/dockerhub/process-inspector-seed.md

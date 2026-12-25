@@ -27,11 +27,18 @@ password `demo`. The [tutorials](docs/tutorials/) walk through it step by step.
 
 ```bash
 curl -LO https://github.com/x3kcl/process-inspector/releases/latest/download/docker-compose.release.yml
-INSPECTOR_DEV_PASSWORD=pick-one docker compose -f docker-compose.release.yml up -d
+# With two seeded demo engines, so the triage page has something to show:
+INSPECTOR_DEV_PASSWORD=pick-one docker compose -f docker-compose.release.yml --profile demo up -d
 # UI on http://localhost:8080 (loopback only; PI_BIND_ADDRESS=0.0.0.0 to serve the LAN, behind TLS).
 # Sign in as viewer / responder / operator / admin with the password you picked.
-# Point INSPECTOR_ENGINE_{A,B}_BASE_URL + ENGINE_{A,B}_PASSWORD at your engines;
-# pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
+# The engines need a minute or two to start; the seed runs after that.
+
+# Against your own engines: leave the profile out and point the inspector at them.
+INSPECTOR_DEV_PASSWORD=pick-one \
+  INSPECTOR_ENGINE_A_BASE_URL=http://engine.example:8080/flowable-rest/service ENGINE_A_PASSWORD=... \
+  docker compose -f docker-compose.release.yml up -d
+# Engine B: INSPECTOR_ENGINE_B_BASE_URL + ENGINE_B_PASSWORD. An engine that is not set shows as unreachable.
+# Pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
 ```
 
 ## How it compares
@@ -162,6 +169,7 @@ compose attached (`.github/workflows/release.yml`, OPERATIONS §5):
 |-------|------------|------|
 | BFF   | `docker.io/x3kcl/process-inspector-bff` | `ghcr.io/x3kcl/process-inspector-bff` |
 | Web   | `docker.io/x3kcl/process-inspector-web` | `ghcr.io/x3kcl/process-inspector-web` |
+| Demo seed | `docker.io/x3kcl/process-inspector-seed` | `ghcr.io/x3kcl/process-inspector-seed` |
 
 The command is under [Try it](#try-it).
 

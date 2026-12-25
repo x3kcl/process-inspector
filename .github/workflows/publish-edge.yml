@@ -1,5 +1,5 @@
-# Continuous builds (OPERATIONS §5): after every GREEN merge-queue batch, publish the two
-# shipping images as :edge + :sha-<short7> to BOTH ghcr.io and Docker Hub. Triggered by
+# Continuous builds (OPERATIONS §5): after every GREEN merge-queue batch, publish the three
+# shipping images (BFF, web, demo seed) as :edge + :sha-<short7> to BOTH ghcr.io and Docker Hub. Triggered by
 # workflow_run — not push — so a red batch never ships an image (the green-main doctrine
 # applied to publishing). Consumers pinning a released version are never moved by these
 # tags; versioned releases are release.yml / cut-release.yml.
@@ -149,20 +149,51 @@ jobs:
           # mode=min + ignore-error=true so a slow/broken cache service can't block a push.
           cache-to: type=gha,mode=min,ignore-error=true
 
+      - name: Seed image tags
+        id: meta-seed
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ghcr.io/${{ github.repository }}-seed
+            docker.io/x3kcl/process-inspector-seed
+          tags: |
+            type=raw,value=edge
+            type=raw,value=sha-${{ steps.src.outputs.short }}
+          # workflow_run's github.sha is the main head at delivery, not the built GREEN_SHA (#654)
+          labels: |
+            org.opencontainers.image.revision=${{ env.GREEN_SHA }}
+      - name: Build + push seed image
+        # The demo seed for the release compose's `demo` profile (#885): docker/seed.sh plus the
+        # demo processes, so a reader needs the compose file and nothing else.
+        id: build-seed
+        uses: docker/build-push-action@v7
+        with:
+          context: docker
+          file: docker/seed/Dockerfile
+          push: true
+          tags: ${{ steps.meta-seed.outputs.tags }}
+          labels: ${{ steps.meta-seed.outputs.labels }}
+          cache-from: type=gha
+          # Same rule as the other two images: the runtime stage's `apk upgrade` is never cached.
+          no-cache-filters: runtime
+          cache-to: type=gha,mode=min,ignore-error=true
+
       - name: Record digests (issue #92 — always attributable to a SHA, never a floating tag)
         env:
           # The revision label metadata-action actually emitted, not a re-echo of GREEN_SHA (#654).
           BFF_REV: ${{ fromJSON(steps.meta-bff.outputs.json).labels['org.opencontainers.image.revision'] }}
           WEB_REV: ${{ fromJSON(steps.meta-web.outputs.json).labels['org.opencontainers.image.revision'] }}
+          SEED_REV: ${{ fromJSON(steps.meta-seed.outputs.json).labels['org.opencontainers.image.revision'] }}
         run: |
           {
             echo "### edge / sha-${{ steps.src.outputs.short }} image digests ($GREEN_SHA)"
             echo "- BFF: \`ghcr.io/${{ github.repository }}-bff@${{ steps.build-bff.outputs.digest }}\`"
             echo "- web: \`ghcr.io/${{ github.repository }}-web@${{ steps.build-web.outputs.digest }}\`"
-            echo "- image revision label: BFF \`$BFF_REV\`, web \`$WEB_REV\`"
+            echo "- seed: \`ghcr.io/${{ github.repository }}-seed@${{ steps.build-seed.outputs.digest }}\`"
+            echo "- image revision label: BFF \`$BFF_REV\`, web \`$WEB_REV\`, seed \`$SEED_REV\`"
             echo
             echo "Pin the demo deploy to these with \`docker/deploy-demo.sh edge\` — see docker/DEMO-DEPLOY.md."
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$BFF_REV" != "$GREEN_SHA" ] || [ "$WEB_REV" != "$GREEN_SHA" ]; then
-            echo "::error::image revision label is not $GREEN_SHA (BFF $BFF_REV, web $WEB_REV)"; exit 1
+          if [ "$BFF_REV" != "$GREEN_SHA" ] || [ "$WEB_REV" != "$GREEN_SHA" ] || [ "$SEED_REV" != "$GREEN_SHA" ]; then
+            echo "::error::image revision label is not $GREEN_SHA (BFF $BFF_REV, web $WEB_REV, seed $SEED_REV)"; exit 1
           fi

@@ -1,4 +1,4 @@
-# Versioned image release (OPERATIONS §5): pushing a `v*` tag builds the two shipping
+# Versioned image release (OPERATIONS §5): pushing a `v*` tag builds the three shipping
 # images and publishes them on GitHub, then creates a GitHub Release with the quick-start
 # compose bundle attached. Runs on the self-hosted runner — zero paid Actions minutes;
 # ghcr.io storage/bandwidth is free for public packages.
@@ -13,13 +13,15 @@
 # both names), linux/amd64; the runner builds natively — no qemu):
 #   {ghcr.io/x3kcl, docker.io/x3kcl}/process-inspector-bff  (Dockerfile          — Spring Boot BFF)
 #   {ghcr.io/x3kcl, docker.io/x3kcl}/process-inspector-web  (frontend/Dockerfile — nginx: SPA + /api proxy)
+#   {ghcr.io/x3kcl, docker.io/x3kcl}/process-inspector-seed (docker/seed/Dockerfile — demo seed for the
+#                                                            release compose's `demo` profile)
 # Tags: {version} and {major}.{minor} + `latest` for stable releases; a prerelease tag
 # (v1.2.3-rc1) publishes only its literal version and never moves latest.
 #
 # Docker Hub push needs two repo secrets (Settings → Secrets → Actions):
 #   DOCKERHUB_USERNAME — an account with push rights to the x3kcl namespace
 #   DOCKERHUB_TOKEN    — a Docker Hub access token (Read & Write scope)
-# ONE-TIME after the first publish: flip both ghcr packages to PUBLIC visibility
+# ONE-TIME after the first publish: flip every ghcr package to PUBLIC visibility
 # (repo → Packages → package settings) — new packages default to private. Docker Hub
 # repos are auto-created on first push; set them to Public in each repo's settings.
 name: release
@@ -130,12 +132,39 @@ jobs:
           # mode=min + ignore-error=true so a slow/broken cache service can't block a release.
           cache-to: type=gha,mode=min,ignore-error=true
 
+      - name: Seed image tags
+        id: meta-seed
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ghcr.io/${{ github.repository }}-seed
+            docker.io/x3kcl/process-inspector-seed
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }}
+      - name: Build + push seed image
+        # The demo seed for the release compose's `demo` profile (#885): docker/seed.sh plus the
+        # demo processes, so a reader needs the compose file and nothing else.
+        id: build-seed
+        uses: docker/build-push-action@v7
+        with:
+          context: docker
+          file: docker/seed/Dockerfile
+          push: true
+          tags: ${{ steps.meta-seed.outputs.tags }}
+          labels: ${{ steps.meta-seed.outputs.labels }}
+          cache-from: type=gha
+          # Same rule as the other two images: the runtime stage's `apk upgrade` is never cached.
+          no-cache-filters: runtime
+          cache-to: type=gha,mode=min,ignore-error=true
+
       - name: Record digests (issue #92 — always attributable to a SHA, never a floating tag)
         run: |
           {
             echo "### ${{ env.RELEASE_TAG }} image digests"
             echo "- BFF: \`ghcr.io/${{ github.repository }}-bff@${{ steps.build-bff.outputs.digest }}\`"
             echo "- web: \`ghcr.io/${{ github.repository }}-web@${{ steps.build-web.outputs.digest }}\`"
+            echo "- seed: \`ghcr.io/${{ github.repository }}-seed@${{ steps.build-seed.outputs.digest }}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Render the release body

@@ -281,8 +281,8 @@ deploy can't loop reloads forever — and falls back to the standard `.error-ban
 a second sighting. `/api/meta` + `X-Inspector-Version` skew-mismatch → non-blocking reload
 banner remains NOT built (tracked separately from #265).
 **Versioned image releases:** pushing a `v*` tag runs `.github/workflows/release.yml` on the
-self-hosted runner — builds the two shipping images and publishes each to **both**
-`docker.io/x3kcl/process-inspector-{bff,web}` and `ghcr.io/x3kcl/process-inspector-{bff,web}`
+self-hosted runner — builds the three shipping images (BFF, web, and the demo seed for the release compose's `demo` profile) and publishes each to **both**
+`docker.io/x3kcl/process-inspector-{bff,web,seed}` and `ghcr.io/x3kcl/process-inspector-{bff,web,seed}`
 in one build (docker/metadata-action lists both names) (semver + `latest` for stable;
 prerelease tags like `v1.2.3-rc1` publish only their literal version, never move `latest`,
 and mark the GitHub Release as prerelease), then creates the Release with
