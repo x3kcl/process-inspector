@@ -48,7 +48,7 @@ runs:
     - uses: docker/setup-buildx-action@v3
     - name: Build BFF image (loaded locally for scanning, not pushed)
       id: build_bff
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: .
         push: false
@@ -88,7 +88,7 @@ runs:
     - name: Build web image (loaded locally for scanning, not pushed)
       id: build_web
       if: ${{ !cancelled() }}
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: frontend
         push: false
