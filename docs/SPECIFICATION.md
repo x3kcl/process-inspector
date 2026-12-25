@@ -285,7 +285,13 @@ page back; a later `401` asks again. Unsaved state of the routed page is lost.
 Answers "what is broken, how much, where" in zero keystrokes:
 - **Engine health strip** — per engine: badge (environment-colored), version, reachability,
   and job-lane counts (executable / timer / suspended / dead-letter) with two derived alarms:
-  *oldest executable job age* and *overdue timers* (executor-starvation signals).
+  *oldest executable job age* and *overdue timers* (executor-starvation signals). Throughput
+  reads `<current> (typical <reference>)`; typical is the median of the previous seven windows
+  of the same length. The card's **health** link opens `/admin/engines/{id}/system`, which
+  shows the whole probe result to every role that may list engines (#879): the advisor's
+  OK / WARN / CRIT verdict and text, the five job lanes, the two oldest-job ages, overdue
+  timers, the probe duration and the last successful probe (kept while the engine is
+  unreachable). Table counts on that page still need ADMIN on the engine.
   **Scope-filtered reads (R-SAFE-17, issue #740):** under `inspector.security.scope-reads-enforced`
   the engine list behind the strip carries only the engines the caller may read (a disabled engine
   in scope still lists greyed); a per-engine read of another engine (`/api/engines/{id}/system`)

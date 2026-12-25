@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { fetchSystemInfo } from '../api/queries'
+import { EngineHealthPanel } from './EngineHealthPanel'
 
-/** Version, properties, table counts, and executor scrape status (#509 #510). */
+/** Health (#879), version, properties, table counts, and executor scrape status (#509 #510). */
 export function EngineSystemPage() {
   const { id = '' } = useParams()
   const query = useQuery({
@@ -17,6 +18,7 @@ export function EngineSystemPage() {
   return (
     <section className="engine-system">
       <h1>System info {id}</h1>
+      {id.length > 0 && <EngineHealthPanel engineId={id} />}
       {query.isPending && <p>Loading…</p>}
       {query.error instanceof Error && (
         <p role="alert">
@@ -36,22 +38,26 @@ export function EngineSystemPage() {
           {(info.failures ?? []).length > 0 && (
             <p>Unavailable: {(info.failures ?? []).join(', ')}</p>
           )}
-          <table>
-            <thead>
-              <tr>
-                <th>Table</th>
-                <th>Rows</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(info.tables ?? []).map((row) => (
-                <tr key={row.name}>
-                  <td>{row.name}</td>
-                  <td>{row.count ?? '—'}</td>
+          {(info.tables ?? []).length === 0 ? (
+            <p>No table counts to show. They need ADMIN on this engine.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Table</th>
+                  <th>Rows</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(info.tables ?? []).map((row) => (
+                  <tr key={row.name}>
+                    <td>{row.name}</td>
+                    <td>{row.count ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           <p>
             <button
               type="button"

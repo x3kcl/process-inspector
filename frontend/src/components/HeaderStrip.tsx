@@ -154,11 +154,15 @@ function EngineCard({ engine }: { engine: EngineDto }) {
             <option value="24h">24 h</option>
           </select>
           {' starts '}
-          {tileText(startTile(engine, window))}
+          <Tile tile={startTile(engine, window)} />
           {' · finished '}
-          {tileText(engine.throughput.finishes10m)}
-          {engine.throughput.tasksCreated10m?.current != null &&
-            ` · tasks ${tileText(engine.throughput.tasksCreated10m)}`}
+          <Tile tile={engine.throughput.finishes10m} />
+          {engine.throughput.tasksCreated10m?.current != null && (
+            <>
+              {' · tasks '}
+              <Tile tile={engine.throughput.tasksCreated10m} />
+            </>
+          )}
           {(engine.throughput.topDefinitionKeys ?? []).length > 0 && (
             <span
               title={
@@ -176,7 +180,7 @@ function EngineCard({ engine }: { engine: EngineDto }) {
       )}
       {reachable && engine.id != null && (
         <a className="engine-system-link" href={`/admin/engines/${engine.id}/system`}>
-          system
+          health
         </a>
       )}
     </div>
@@ -189,10 +193,15 @@ function startTile(engine: EngineDto, window: '10m' | '1h' | '24h'): ThroughputT
   return engine.throughput?.starts10m
 }
 
-function tileText(tile: ThroughputTile | undefined): string {
+/** "typical" is the reference the BFF computes: the median of up to seven earlier windows. */
+function Tile({ tile }: { tile: ThroughputTile | undefined }) {
   if (tile?.current == null) return 'no history yet'
   if (tile.reference == null) return `${formatCount(tile.current)} — no history yet`
-  return `${formatCount(tile.current)} vs ref ${formatCount(tile.reference)}`
+  return (
+    <span title="median of the previous 7 windows of the same length">
+      {formatCount(tile.current)} (typical {formatCount(tile.reference)})
+    </span>
+  )
 }
 
 function Lane({
