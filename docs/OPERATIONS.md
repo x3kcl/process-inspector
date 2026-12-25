@@ -44,7 +44,9 @@ R-SAFE-06/07 (REQUIREMENTS-REGISTER.md).
   `engine_fanout_duration_seconds` (tags `engineId`,`leg`), `resilience4j_circuitbreaker_state`,
   `sse_emitters_active` + `sse_emitter_errors_total` + `sse_emitter_disconnects_total`, `bulk_jobs_running` +
   `bulk_item_outcomes_total`, `oidc_login_failures_total`, `snapshot_last_success_seconds`,
-  `audit_retention_purge_failures_total`, Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
+  `audit_retention_purge_failures_total`, `health_probe_cycle_seconds` (one health cycle over all engines; at most
+  `inspector.health.probe-parallelism` engines, default 8, are probed at once, and each probe reads the snapshot
+  store with one aggregate query), Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
   (as opposed to age, which `GET /api/diag` reports) remains TARGET, not wired.
 - Structured JSON logs (the `oidc` profile only — see status note above); every request gets a
   `correlationId` (accept `X-Request-Id` or generate), MDC-propagated across the virtual-thread

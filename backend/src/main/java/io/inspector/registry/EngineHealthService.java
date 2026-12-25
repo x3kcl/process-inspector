@@ -10,13 +10,15 @@ import io.inspector.client.ProcessApiClient;
 import io.inspector.client.ProcessApiClient.JobLaneKind;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.registry.EngineHealth.JobLanes;
-import io.inspector.snapshot.SnapshotCount;
 import io.inspector.snapshot.SnapshotCountRepository;
 import io.inspector.snapshot.SnapshotLane;
 import io.inspector.snapshot.StartByKeyRepository;
 import io.inspector.snapshot.ThroughputBoard;
 import io.inspector.snapshot.ThroughputBoard.ThroughputTile;
-import io.inspector.snapshot.ThroughputComparison;
+import io.inspector.snapshot.ThroughputWindows;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.Duration;
@@ -29,6 +31,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,6 +74,14 @@ public class EngineHealthService {
     /** Default re-probe interval; the history level only changes on an engine restart or redeploy. */
     static final Duration DEFAULT_HISTORY_PROBE_TTL = Duration.ofHours(6);
 
+    /** Engines probed at once in one cycle, so a large fleet cannot take every pooled connection. */
+    static final int DEFAULT_PROBE_PARALLELISM = 8;
+
+    /** Own bound for the health cycle; not the search fan-out's slots. */
+    private final Semaphore probeSlots;
+
+    private final Timer cycleTimer;
+
     public EngineHealthService(
             EngineRegistry registry,
             ProcessApiClient flowable,
@@ -81,6 +92,26 @@ public class EngineHealthService {
         this(registry, flowable, dmn, clock, snapshots, startKeys, DEFAULT_HISTORY_PROBE_TTL);
     }
 
+    public EngineHealthService(
+            EngineRegistry registry,
+            ProcessApiClient flowable,
+            DmnApiClient dmn,
+            Clock clock,
+            SnapshotCountRepository snapshots,
+            StartByKeyRepository startKeys,
+            Duration historyProbeTtl) {
+        this(
+                registry,
+                flowable,
+                dmn,
+                clock,
+                snapshots,
+                startKeys,
+                historyProbeTtl,
+                DEFAULT_PROBE_PARALLELISM,
+                new SimpleMeterRegistry());
+    }
+
     @Autowired
     public EngineHealthService(
             EngineRegistry registry,
@@ -89,7 +120,9 @@ public class EngineHealthService {
             Clock clock,
             SnapshotCountRepository snapshots,
             StartByKeyRepository startKeys,
-            @Value("${inspector.health.activity-history-probe-ttl:PT6H}") Duration historyProbeTtl) {
+            @Value("${inspector.health.activity-history-probe-ttl:PT6H}") Duration historyProbeTtl,
+            @Value("${inspector.health.probe-parallelism:8}") int probeParallelism,
+            MeterRegistry metrics) {
         this.historyProbeTtl = historyProbeTtl;
         this.registry = registry;
         this.flowable = flowable;
@@ -97,28 +130,29 @@ public class EngineHealthService {
         this.clock = clock;
         this.snapshots = snapshots;
         this.startKeys = startKeys;
-    }
-
-    /** Fan-out bound and cycle timer (#876). */
-    public EngineHealthService(
-            EngineRegistry registry,
-            ProcessApiClient flowable,
-            DmnApiClient dmn,
-            Clock clock,
-            SnapshotCountRepository snapshots,
-            StartByKeyRepository startKeys,
-            Duration historyProbeTtl,
-            int probeParallelism,
-            io.micrometer.core.instrument.MeterRegistry metrics) {
-        this(registry, flowable, dmn, clock, snapshots, startKeys, historyProbeTtl);
+        this.probeSlots = new Semaphore(Math.max(1, probeParallelism));
+        this.cycleTimer = Timer.builder("health_probe_cycle_seconds")
+                .description("Duration of one health probe cycle over all engines")
+                .register(metrics);
     }
 
     /** fixedDelay is measured from cycle completion, so slow probes never overlap. */
     @Scheduled(initialDelay = 2_000, fixedDelay = 30_000)
     public void probeAll() {
+        cycleTimer.record(this::probeCycle);
+    }
+
+    private void probeCycle() {
         Map<String, Future<EngineHealth>> futures = new LinkedHashMap<>();
         for (EngineConfig engine : registry.all()) {
-            futures.put(engine.id(), probePool.submit(() -> probeOne(engine)));
+            futures.put(engine.id(), probePool.submit(() -> {
+                probeSlots.acquire();
+                try {
+                    return probeOne(engine);
+                } finally {
+                    probeSlots.release();
+                }
+            }));
         }
         futures.forEach((engineId, future) -> {
             try {
@@ -321,31 +355,21 @@ public class EngineHealthService {
                             .map(row -> String.valueOf(row[0]))
                             .toList();
             Integer flag = startKeys.cappedSince(engineId, clock.instant().minus(Duration.ofMinutes(10)));
+            ThroughputWindows windows = ThroughputWindows.of(snapshots.windowSums(engineId, since));
             return new ThroughputBoard(
-                    tile(engineId, SnapshotLane.PROC_STARTED, since, 10),
-                    tile(engineId, SnapshotLane.PROC_STARTED, since, 60),
-                    tile(engineId, SnapshotLane.PROC_STARTED, since, 1440),
-                    tile(engineId, SnapshotLane.PROC_FINISHED, since, 10),
-                    tile(engineId, SnapshotLane.TASK_CREATED, since, 10),
-                    tile(engineId, SnapshotLane.TASK_COMPLETED, since, 10),
-                    tile(engineId, SnapshotLane.CASE_STARTED, since, 10),
+                    windows.tile(SnapshotLane.PROC_STARTED, 10),
+                    windows.tile(SnapshotLane.PROC_STARTED, 60),
+                    windows.tile(SnapshotLane.PROC_STARTED, 1440),
+                    windows.tile(SnapshotLane.PROC_FINISHED, 10),
+                    windows.tile(SnapshotLane.TASK_CREATED, 10),
+                    windows.tile(SnapshotLane.TASK_COMPLETED, 10),
+                    windows.tile(SnapshotLane.CASE_STARTED, 10),
                     keys,
                     flag != null && flag > 0);
         } catch (RuntimeException e) {
             log.debug("Throughput read failed for {}: {}", engineId, e.toString());
             return new ThroughputBoard(empty, empty, empty, empty, empty, empty, empty, List.of(), false);
         }
-    }
-
-    private ThroughputTile tile(String engineId, SnapshotLane lane, Instant since, int width) {
-        List<SnapshotCount> rows =
-                snapshots.findByEngineIdAndLaneAndSampledAtGreaterThanEqualOrderBySampledAtDesc(engineId, lane, since);
-        if (rows == null) {
-            return new ThroughputTile(null, null);
-        }
-        ThroughputComparison.Windows windows = ThroughputComparison.of(
-                rows.stream().map(SnapshotCount::getCount).toList(), width);
-        return new ThroughputTile(windows.current(), windows.referenceMedian());
     }
 
     static Instant parseFlowableDate(Object value) {
