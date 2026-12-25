@@ -897,6 +897,8 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
 - **Task browser** (`/task-browser`, `GET /api/tasks/browse`) is additive. It filters open tasks
   (definition, assignee, owner, candidate group, unassigned, overdue, created range) and bulk
   reassigns the selection. It does not replace this person search.
+  The page's filters and the table sort live in the URL query, so a reload or a pasted link
+  shows the same list; a typed filter reaches the request after a 400 ms pause or at once on Enter.
   **Scope-filtered reads (R-SAFE-17, issue #747):** under `inspector.security.scope-reads-enforced`
   the browse (and the jobs explorer, `GET /api/jobs`) covers only the engines the caller may read,
   narrowed silently like an implicit all-engines search; a task's identity links on any other

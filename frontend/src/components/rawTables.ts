@@ -27,5 +27,4 @@ export const RAW_TABLES: Record<string, number> = {
   'surgery/MappingEditor.tsx': 1,
   'surgery/RestartModal.tsx': 1,
   'tasks/PersonTaskSearchPage.tsx': 1,
-  'tasks/TaskBrowsePage.tsx': 1,
 }
