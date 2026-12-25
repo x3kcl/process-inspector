@@ -215,6 +215,15 @@ jobs:
           PI_VERSION: ${{ env.IMAGE_VERSION }}
         run: bash scripts/install-smoke.sh demo
 
+      - name: Install smoke (the production path, from the images just pushed)
+        # docs/INSTALL.md with the Keycloak example: the production bundle in an empty
+        # directory, a certificate from a throwaway CA, the OIDC sign-in through the proxy and
+        # the runtime database role (scripts/install-smoke.sh, #920). Before the GitHub Release, like
+        # the demo smoke: a release whose production install does not come up is not announced.
+        env:
+          PI_VERSION: ${{ env.IMAGE_VERSION }}
+        run: bash scripts/install-smoke.sh prod
+
       - name: Build the production bundle (docs/INSTALL.md without a clone)
         # docker/docker-compose.prod.yml, docker/prod/ and deploy/sql/audit-roles.sql of this
         # commit as one tar.gz (scripts/prod-bundle.sh, #919). The asset name is fixed:
