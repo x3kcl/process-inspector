@@ -2,9 +2,11 @@
 .data-table {
   border-collapse: collapse;
 }
+/* The compact-density rule on .catalog-table in styles.css is more specific and wins. */
 .data-table th,
 .data-table td {
   text-align: left;
+  padding: 4px 8px;
 }
 .data-table th.data-table-right,
 .data-table td.data-table-right {
@@ -38,4 +40,9 @@
 }
 .data-table th[aria-sort='descending'] .data-table-sort-icon::after {
   content: '\25BC';
+}
+/* A bare <a> has no themed colour in styles.css; the browser default blue fails contrast
+   on the dark page background. */
+.data-table a {
+  color: var(--color-link);
 }
