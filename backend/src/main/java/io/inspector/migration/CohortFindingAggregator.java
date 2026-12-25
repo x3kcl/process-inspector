@@ -82,6 +82,11 @@ public final class CohortFindingAggregator {
                 List.copyOf(rows));
     }
 
+    /** Engine validator messages across the cohort. Stub: the RED commit of #969. */
+    public static EngineSummary engineSummary(List<Instance> instances) {
+        return new EngineSummary(0, List.of());
+    }
+
     /** Blocker finding details, first-seen order, duplicates collapsed. An unread preview wins. */
     private static String reason(Instance instance) {
         if (instance.unreadReason() != null) {
@@ -100,9 +105,14 @@ public final class CohortFindingAggregator {
      * @param unreadReason set when preview refused this instance, so it stays out of the
      *     executable set without inventing a taxonomy code
      */
-    public record Instance(String instanceId, List<MigrationFinding> findings, String unreadReason) {
+    public record Instance(
+            String instanceId, List<MigrationFinding> findings, String unreadReason, List<String> engineMessages) {
         public Instance(String instanceId, List<MigrationFinding> findings) {
-            this(instanceId, findings, null);
+            this(instanceId, findings, null, null);
+        }
+
+        public Instance(String instanceId, List<MigrationFinding> findings, String unreadReason) {
+            this(instanceId, findings, unreadReason, null);
         }
 
         public Instance {
@@ -120,6 +130,10 @@ public final class CohortFindingAggregator {
             List<String> sampleInstanceIds,
             Map<String, Integer> codeCounts,
             List<InstanceRow> instances) {}
+
+    public record EngineSummary(int validatedCount, List<EngineMessageGroup> messages) {}
+
+    public record EngineMessageGroup(String message, int instances) {}
 
     public record ActivityAggregate(String activityId, Code code, int instances) {}
 
