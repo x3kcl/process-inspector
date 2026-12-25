@@ -47,7 +47,7 @@ afterEach(() => {
   action.mutate.mockReset()
 })
 
-const MASKED_ROW = {
+const MASKED_ROW: VariableDto = {
   name: 'apiToken',
   type: 'string',
   masked: true,
@@ -90,7 +90,7 @@ describe('the sibling diff', () => {
   it('labels a MASKED pair as hidden and renders no value on either side', () => {
     expect(changeLabel('MASKED')).toBe(HIDDEN)
     expect(isDivergent('MASKED')).toBe(true)
-    expect(renderValue(MASKED_ROW as VariableDto)).toBe(HIDDEN)
+    expect(renderValue(MASKED_ROW)).toBe(HIDDEN)
   })
 })
 
