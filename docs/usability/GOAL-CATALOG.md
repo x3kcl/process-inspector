@@ -7,6 +7,9 @@ Every requirement in the register gets a **goal-based task arc** a naive tester 
 (cheaper model tier, first-time operator persona) can aim for — or an explicit statement
 of why it is not a usability-run target.
 
+BUILT flags re-audited 2026-12 against the code (#883): every `no` and `partial` entry was
+checked in `backend/src/main` and `frontend/src`, plus ten `yes` UI entries for the reverse error.
+
 > ⚠️ **This file is EVALUATOR-ONLY.** It is the rubric registry: GOAL/SUCCESS lines name
 > expected copy, routes and widgets, and BUILT states — all of which would prime a
 > pattern-matching LLM tester into false passes (or false give-ups on BUILT-no goals).
@@ -335,7 +338,7 @@ PRIO MUST-v1 · CLASS NOT-UI · BUILT yes — contract tooling.
 
 ### R-SEM-16 · SPA/BFF version skew
 
-PRIO SHOULD-v1.x · CLASS UI-STAGED (hard) · BUILT no (repo audit: no skew banner/header)
+PRIO SHOULD-v1.x · CLASS UI-STAGED (hard) · BUILT partial (#265: a failed dynamic import reloads once, then shows the error panel; no skew banner/header)
 GOAL: (deferred) skew banner + dynamic-import failure → reload prompt. Needs a
 mid-session redeploy stage; not in the standard run.
 
@@ -569,7 +572,7 @@ design; the challenge→re-auth→replay arc and warn-before-guillotine need the
 
 ### R-SAFE-08 · Four-eyes approval
 
-PRIO SHOULD-v1.x (hooks MUST) · CLASS UI-STAGED · BUILT partial (access-mapping writes)
+PRIO SHOULD-v1.x (hooks MUST) · CLASS UI-STAGED · BUILT partial (access-mapping and registry writes; no approval on action tiers)
 GOAL: An access-admin widening a grant must experience the second-approver stop as
 protection with a clear path (who can approve, what happens next), not as a dead end.
 ENTRY: `/admin/access` grant-widening write · users `access-admin` + second approver.
@@ -895,14 +898,14 @@ PRIO MUST-v1 · CLASS NOT-UI · BUILT yes — statement/mechanics.
 
 ### R-UXQ-08 · Dark theme
 
-PRIO SHOULD-v1.x · CLASS UI · BUILT no (per v1.x #3 partial: saved views only)
-GOAL: (plan-route + 1-min probe) A dark-preference OS must not get a blinding UI; probe
+PRIO SHOULD-v1.x · CLASS UI · BUILT yes (#104: System/Light/Dark control in the top bar, persisted)
+GOAL: (1-min probe) A dark-preference OS must not get a blinding UI; probe
 records current behavior.
 
 ### R-UXQ-09 · Column chooser / density / layout persist
 
-PRIO SHOULD-v1.x · CLASS UI · BUILT no
-GOAL: (plan-route + probe) Operator hides noise columns; layout survives reload; honesty
+PRIO SHOULD-v1.x · CLASS UI · BUILT yes (#104, #197: column chooser and density control, both persisted)
+GOAL: (probe) Operator hides noise columns; layout survives reload; honesty
 columns not hideable.
 
 ### R-UXQ-10 · Print / export variants
@@ -921,7 +924,7 @@ FIXTURE: standard seed.
 
 ### R-UXQ-12 · Root-vs-child markers + shortcuts
 
-PRIO SHOULD-v1.x · CLASS UI · BUILT partial
+PRIO SHOULD-v1.x · CLASS UI · BUILT partial (child marker built; the omnibox shortcut is Ctrl+K / ⌘K, `/` is not bound)
 GOAL: Searching a business key that names a tree, the engineer must tell root from child
 rows; `/` must focus the omnibox from anywhere.
 ENTRY: `/search` by `demoParent` business key · user `viewer`.
@@ -1067,7 +1070,7 @@ FIXTURE: standard seed.
 
 ### R-L3-03 · Raw JSON escape hatch
 
-PRIO MUST-v1 (links) · CLASS UI · BUILT partial
+PRIO MUST-v1 (links) · CLASS UI · BUILT partial (raw JSON download on the variables, jobs, timeline, hierarchy and audit tabs; no support bundle)
 GOAL: From any detail tab, the L3 must download the raw JSON behind the rendered view —
 raw is the escape hatch, never the presentation.
 ENTRY: variables/jobs tabs · user `operator`.
@@ -1175,8 +1178,9 @@ confirmed the write side live end-to-end (see its own entry above). All 8 of the
 original MUST-v1 gaps are now BUILT.** Note: R-BAU-01 built "acknowledge" only, NOT "annotate" — that's the separate,
 still-open R-BAU-03 below; issue #97's own text conflated the two when it described
 R-BAU-01 as blocking R-SEM-13 (R-SEM-13 is gated on R-BAU-03, not R-BAU-01).
-SHOULD/COULD gaps (plan-route, not tested): R-BAU-03/05/06/07/08 · R-UXQ-08/09/10 ·
-R-L3-04/06 · R-SEM-13 · R-SEM-16 · R-SAFE-10. R-BAU-04 flipped to BUILT yes (#99,
+SHOULD/COULD gaps (plan-route, not tested): R-BAU-03/05/06/07/08 · R-UXQ-10 ·
+R-L3-04/06 · R-SEM-13 · R-SAFE-10. R-UXQ-08 and R-UXQ-09 flipped to BUILT yes (#104, #197)
+and R-SEM-16 to partial (#265, chunk reload only) in the 2026-12 re-audit (#883). R-BAU-04 flipped to BUILT yes (#99,
 2026-07-14 — `/tasks`, see its entry; exercised by M7 task 9). R-OPS-14 flipped to built
 BACKEND-ONLY (`GET /api/diag`, issue #96, 2026-07-13) — no frontend diagnostics page
 exists yet.

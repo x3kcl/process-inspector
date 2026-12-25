@@ -33,6 +33,7 @@ lint() {
   ./scripts/security-audit.sh
   ./scripts/shell-syntax-check.sh
   ./scripts/pr-queue-selftest.sh
+  ./scripts/pr-queue-libverdict-selftest.sh
   bash scripts/e2e-netlink-selftest.sh
   ./scripts/check-node-pin.sh
   bash scripts/check-alert-rules.sh
@@ -45,6 +46,12 @@ lint() {
   bash scripts/release-body-selftest.sh
   bash scripts/readme-tested-against-selftest.sh
   bash scripts/grep-q-pipefail-selftest.sh
+  bash scripts/seed-selftest.sh
+  bash scripts/release-demo-profile-selftest.sh
+  bash scripts/install-smoke-selftest.sh
+  bash scripts/release-attest-selftest.sh
+  bash scripts/prod-compose-selftest.sh
+  bash scripts/prod-keycloak-selftest.sh
 }
 
 unit() {
@@ -219,7 +226,7 @@ nightly_container_its() {
   part container-its
   nightly_docker container-its || return 0
   nightly_ryuk
-  nightly_its -Dit.test=AuditRoleGrantsIT,AuditPartitionCarveIT,AuditPartitionMaintainerIT,AuditRetentionPurgeIT,AuditRetentionPurgerIT,AuditIntegrityIT,SharedViewIT,SharedViewFailClosedIT,SharedViewGovernanceIT,ViewStoreIT,AccessMappingAdminDbIT,MappingStoreDbIT,EngineRegistryStoreIT,EngineRegistryReloadIT,OidcKeycloakIT,IncidentLedgerIT,LedgerNativeQueriesIT,AuditEntryRepositoryScopeIT,AuditEntryRepositoryAttributionIT
+  nightly_its -Dit.test=AuditRoleGrantsIT,AuditPartitionCarveIT,AuditPartitionMaintainerIT,AuditRetentionPurgeIT,AuditRetentionPurgerIT,AuditIntegrityIT,SharedViewIT,SharedViewFailClosedIT,SharedViewGovernanceIT,ViewStoreIT,AccessMappingAdminDbIT,MappingStoreDbIT,EngineRegistryStoreIT,EngineRegistryReloadIT,OidcKeycloakIT,IncidentLedgerIT,LedgerNativeQueriesIT,AuditEntryRepositoryScopeIT,AuditEntryRepositoryAttributionIT,ThroughputWindowQueryIT,AuditGoldenCorpusJsonbIT
 }
 nightly_dlq_scan_cap_p2() { part dlq-scan-cap-p2; nightly_its -Dit.test=DlqScanCapVolumeIT; }
 nightly_fanout_partial_failure_p1() { part fanout-partial-failure-p1; nightly_its -Dit.test=FanoutPartialFailureIT; }

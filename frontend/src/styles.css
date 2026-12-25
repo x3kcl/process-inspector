@@ -1106,7 +1106,7 @@ button.primary:disabled {
 
 .error-banner {
   background: var(--color-danger-bg-alt);
-  color: #721c24;
+  color: var(--color-danger-deep);
   padding: 6px 16px;
 }
 
@@ -2119,6 +2119,25 @@ button.primary:disabled {
   border-radius: 8px;
   padding: 0 6px;
   white-space: nowrap;
+}
+/* #871: the note under the not-found fallbacks, and the search rail's definition pick list. */
+.omnibox-note {
+  margin: 4px 6px 0;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+.definition-key-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.definition-key-picks .rail-hint {
+  flex-basis: 100%;
+}
+.definition-key-as-typed {
+  display: block;
+  margin-bottom: 6px;
 }
 .omnibox-reachability {
   margin: 6px 0 0;

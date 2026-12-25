@@ -1,0 +1,4 @@
+# Per-install files: secrets and certificates never go into git.
+.env
+backend.env
+tls/

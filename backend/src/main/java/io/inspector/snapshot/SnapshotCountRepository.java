@@ -47,4 +47,30 @@ public interface SnapshotCountRepository extends JpaRepository<SnapshotCount, Lo
 
     /** All lanes an engine wrote at one bucket — used to assert a sample landed whole. */
     List<SnapshotCount> findByEngineIdAndSampledAtOrderByLane(String engineId, Instant sampledAt);
+
+    /**
+     * The throughput tiles of one engine in one read (#876): per lane the buckets are numbered newest first
+     * and cut into windows of {@code width} buckets; a row is {@code (lane, width, window index with 0 =
+     * newest, sum of counts, bucket count)}. Width 10 on the five throughput lanes, 60 and 1440 on
+     * PROC_STARTED only, at most eight windows each ({@link ThroughputWindows} maps the rows to tiles).
+     * Aggregated in the database, so no {@link SnapshotCount} entity is hydrated.
+     */
+    @Query(value = """
+                    WITH ranked AS (
+                        SELECT lane, count,
+                               row_number() OVER (PARTITION BY lane ORDER BY sampled_at DESC) AS rn
+                        FROM triage_snapshot
+                        WHERE engine_id = :engineId
+                          AND sampled_at >= :since
+                          AND lane IN ('PROC_STARTED', 'PROC_FINISHED', 'TASK_CREATED', 'TASK_COMPLETED',
+                                       'CASE_STARTED')
+                    )
+                    SELECT r.lane, w.width, (r.rn - 1) / w.width AS win, SUM(r.count) AS total, COUNT(*) AS buckets
+                    FROM ranked r
+                    JOIN (VALUES (10), (60), (1440)) AS w(width)
+                      ON w.width = 10 OR r.lane = 'PROC_STARTED'
+                    WHERE r.rn <= 8 * w.width
+                    GROUP BY r.lane, w.width, (r.rn - 1) / w.width
+                    """, nativeQuery = true)
+    List<Object[]> windowSums(@Param("engineId") String engineId, @Param("since") Instant since);
 }

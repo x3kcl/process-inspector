@@ -21,6 +21,7 @@ import { LiveProvider } from '../live/live'
 import { OpsDrawer } from '../ops/OpsDrawer'
 import { OpsDrawerProvider } from '../ops/drawerState'
 import { useLegacyViewMigration } from '../views/legacyMigration'
+import { MainNav } from './MainNav'
 import { Omnibox } from './Omnibox'
 import { restoreRouteFocus } from './routeFocus'
 import { ShortcutSheet } from './ShortcutSheet'
@@ -91,37 +92,8 @@ export function Shell() {
                   Flowable Process Inspector
                 </Link>
               </h1>
-              {!adminOnly && (
-                <>
-                  <Link to="/audit" className="topbar-link">
-                    Ops log
-                  </Link>
-                  {/* Person-centric task search (#99): "what is this person sitting on" — VIEWER-floor
-                  read, so it's an always-visible nav entry like Ops log, no role gate needed. */}
-                  <Link to="/tasks" className="topbar-link">
-                    Find tasks
-                  </Link>
-                  <Link to="/task-browser" className="topbar-link">
-                    Task browser
-                  </Link>
-                  {/* Incident Ledger (R-BAU-10, INCIDENT-LEDGER.md §8): VIEWER-floor read (the
-                  lifecycle verbs are OPERATOR-gated inside the page itself, greyed-never-hidden
-                  like every other action) — always-visible like Ops log/Find tasks. */}
-                  <Link to="/incidents" className="topbar-link">
-                    Incidents
-                  </Link>
-                  <Link to="/definitions" className="topbar-link">
-                    Definitions
-                  </Link>
-                  <Link to="/deployments" className="topbar-link">
-                    Deployments
-                  </Link>
-                  <HousekeepingLink />
-                </>
-              )}
-              <RegistryAdminLink />
-              <AccessAdminLink />
-              {!adminOnly && <RemediationDemandLink />}
+              {/* #870: every nav entry lives in navModel.ts; MainNav groups them in one landmark. */}
+              <MainNav />
               {!noAccess && !adminOnly && <Omnibox enginesEnabled={live} />}
               {/* R-UXQ-03: the one-click display-zone control lives on every stage. */}
               <ZoneToggle />
@@ -150,104 +122,6 @@ export function Shell() {
         </OpsDrawerProvider>
       </LiveProvider>
     </ToastProvider>
-  )
-}
-
-function HousekeepingLink() {
-  const me = useMe()
-  const admin = me.data?.role === 'ADMIN'
-  if (admin) {
-    return (
-      <Link to="/admin/housekeeping" className="topbar-link">
-        Housekeeping
-      </Link>
-    )
-  }
-  return (
-    <span className="topbar-link disabled" aria-disabled="true" title="Requires ADMIN">
-      Housekeeping
-    </span>
-  )
-}
-
-/**
- * The registry-admin nav entry — greyed-never-hidden (R-UXQ): everyone sees "Engines", but a
- * non-REGISTRY_ADMIN gets a greyed, unlinked label with the reason, mirroring the BFF gate.
- */
-function RegistryAdminLink() {
-  const me = useMe()
-  // #771: an admin-only shell offers only the pages the user holds a grant for.
-  if (hasAdminOnly(me.data) && me.data?.registryAdmin !== true) return null
-  if (me.data?.registryAdmin === true) {
-    return (
-      <Link to="/admin/engines" className="topbar-link">
-        Engines
-      </Link>
-    )
-  }
-  return (
-    <span
-      className="topbar-link disabled"
-      aria-disabled="true"
-      aria-label="Engines — requires the REGISTRY_ADMIN grant"
-      title="Requires REGISTRY_ADMIN"
-    >
-      Engines
-    </span>
-  )
-}
-
-/**
- * The apex mapping-admin nav entry — greyed-never-hidden (IDP-SECURITY.md §12): everyone sees
- * "Access", but a non-ACCESS_ADMIN gets a greyed, unlinked label mirroring the BFF gate.
- */
-function AccessAdminLink() {
-  const me = useMe()
-  // #771: an admin-only shell offers only the pages the user holds a grant for.
-  if (hasAdminOnly(me.data) && me.data?.accessAdmin !== true) return null
-  if (me.data?.accessAdmin === true) {
-    return (
-      <Link to="/admin/access" className="topbar-link">
-        Access
-      </Link>
-    )
-  }
-  return (
-    <span
-      className="topbar-link disabled"
-      aria-disabled="true"
-      aria-label="Access — requires the ACCESS_ADMIN grant"
-      title="Requires ACCESS_ADMIN"
-    >
-      Access
-    </span>
-  )
-}
-
-/**
- * Issue #106 S0 nav entry — greyed-never-hidden: everyone sees "Demand check", but a
- * non-ADMIN gets a greyed, unlinked label mirroring the BFF's ADMIN-anywhere gate. Uses
- * the same simple me.role === 'ADMIN' check PublishToTeamButton does, rather than the
- * finer per-engine ladder — this is a fleet-wide analysis, not scoped to one engine.
- */
-function RemediationDemandLink() {
-  const me = useMe()
-  if (me.data?.role === 'ADMIN') {
-    return (
-      <Link to="/admin/remediation-demand" className="topbar-link">
-        Demand check
-      </Link>
-    )
-  }
-  return (
-    <span
-      className="topbar-link disabled"
-      aria-disabled="true"
-      aria-label="Demand check — requires the ADMIN role"
-      title="Requires ADMIN"
-    >
-      Demand check
-    </span>
   )
 }
 

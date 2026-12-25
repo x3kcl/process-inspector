@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             typeLanguage="http://www.w3.org/2001/XMLSchema"
+             expressionLanguage="http://www.w3.org/1999/XPath"
+             targetNamespace="http://inspector.io/demo">
+
+  <!-- A RECURRING timer for the demo (#874): the instance parks on a user task that carries a
+       non-interrupting boundary timer with a time cycle (R/P30D). Each firing ends its own
+       token at "Reminder sent" and the engine re-arms the timer, so the timer lane always holds
+       one repeating job whose due date is about 30 days out — never overdue, which keeps the
+       health ITs' overdue-timer figures untouched. docker/seed.sh starts it once per engine. -->
+  <process id="demoRecurringTimer" name="Demo Recurring Timer" isExecutable="true">
+    <startEvent id="start"/>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="monthlyReview"/>
+    <userTask id="monthlyReview" name="Monthly review" flowable:assignee="rest-admin"/>
+    <boundaryEvent id="everyThirtyDays" name="Every 30 days" attachedToRef="monthlyReview" cancelActivity="false">
+      <timerEventDefinition>
+        <timeCycle>R/P30D</timeCycle>
+      </timerEventDefinition>
+    </boundaryEvent>
+    <sequenceFlow id="flow2" sourceRef="monthlyReview" targetRef="end"/>
+    <endEvent id="end" name="Reviewed"/>
+    <sequenceFlow id="flow3" sourceRef="everyThirtyDays" targetRef="reminderSent"/>
+    <endEvent id="reminderSent" name="Reminder sent"/>
+  </process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_demoRecurringTimer">
+    <bpmndi:BPMNPlane id="BPMNPlane_demoRecurringTimer" bpmnElement="demoRecurringTimer">
+      <bpmndi:BPMNShape id="BPMNShape_start" bpmnElement="start">
+        <omgdc:Bounds x="100" y="115" width="30" height="30"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_monthlyReview" bpmnElement="monthlyReview">
+        <omgdc:Bounds x="200" y="100" width="100" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_everyThirtyDays" bpmnElement="everyThirtyDays">
+        <omgdc:Bounds x="234" y="144" width="32" height="32"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_end" bpmnElement="end">
+        <omgdc:Bounds x="380" y="116" width="28" height="28"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_reminderSent" bpmnElement="reminderSent">
+        <omgdc:Bounds x="380" y="226" width="28" height="28"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow1" bpmnElement="flow1">
+        <omgdi:waypoint x="130" y="130"/>
+        <omgdi:waypoint x="200" y="130"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow2" bpmnElement="flow2">
+        <omgdi:waypoint x="300" y="130"/>
+        <omgdi:waypoint x="380" y="130"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow3" bpmnElement="flow3">
+        <omgdi:waypoint x="250" y="176"/>
+        <omgdi:waypoint x="250" y="240"/>
+        <omgdi:waypoint x="380" y="240"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

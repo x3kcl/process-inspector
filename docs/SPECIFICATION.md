@@ -262,6 +262,14 @@ The v1.0 IDE-style fixed split (Search | Results | Details) starved the detail s
 incident time is spent, and landed users on an empty search form (IBM's documented mistake).
 Replaced by:
 
+**Main navigation (#870):** the topbar holds one `<nav aria-label="Main">` with the entries
+grouped as Operate (Ops log, Find tasks, Task browser, Incidents), Browse (Definitions,
+Deployments) and Admin (Housekeeping, Engines, Access, Demand check). The link of the current
+page, sub-routes included, carries `aria-current="page"`. An entry the user may not open stays
+visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTRY_ADMIN",
+"needs ACCESS_ADMIN"); it is not a link and not a tab stop. An admin-only user sees only the
+Admin entries they hold a grant for.
+
 **Unknown URL and render errors (#856):** a URL no route matches shows "Page not found"
 inside the shell (topbar and omnibox stay) with the path and links to triage and search. A
 page that throws shows the app error panel; the root and index routes have it too, so no
@@ -277,7 +285,13 @@ page back; a later `401` asks again. Unsaved state of the routed page is lost.
 Answers "what is broken, how much, where" in zero keystrokes:
 - **Engine health strip** — per engine: badge (environment-colored), version, reachability,
   and job-lane counts (executable / timer / suspended / dead-letter) with two derived alarms:
-  *oldest executable job age* and *overdue timers* (executor-starvation signals).
+  *oldest executable job age* and *overdue timers* (executor-starvation signals). Throughput
+  reads `<current> (typical <reference>)`; typical is the median of the previous seven windows
+  of the same length. The card's **health** link opens `/admin/engines/{id}/system`, which
+  shows the whole probe result to every role that may list engines (#879): the advisor's
+  OK / WARN / CRIT verdict and text, the five job lanes, the two oldest-job ages, overdue
+  timers, the probe duration and the last successful probe (kept while the engine is
+  unreachable). Table counts on that page still need ADMIN on the engine.
   **Scope-filtered reads (R-SAFE-17, issue #740):** under `inspector.security.scope-reads-enforced`
   the engine list behind the strip carries only the engines the caller may read (a disabled engine
   in scope still lists greyed); a per-engine read of another engine (`/api/engines/{id}/system`)
@@ -483,7 +497,18 @@ gap here: [link]" is the ticket-handover primitive.
   status chip + badges, business key, started/duration, current activity — and when
   FAILED/FAILING, the **"why stuck" strip**: exception first line, retries state ("3/3
   exhausted" or "attempt 2 of 3, next retry 14:35"), failing activity, stacktrace expander.
+  With dead-letter jobs the strip carries the retry itself: one job → **Retry failed job**,
+  the Errors & Jobs tab's tier-0 retry with the same gate (greyed with the reason for a role
+  below RESPONDER or a read-only engine; two-step on prod), which opens that tab so its
+  outcome line shows; several jobs → **Retry failed jobs (n)…**, which only opens the tab —
+  it never picks a job.
   When waiting: **what it waits for** (message/signal subscription name, timer due date).
+  An ACTIVE instance folds current activity and waits into one **"Waiting on"** line, one
+  entry per thing: `user task 'Income verification' · held by kermit · since …` (assignee or
+  "unassigned"; several open tasks are counted), `timer at 'Cooling-off' · due …`,
+  `message 'x'` / `signal 'x'`, `called process 'x'`, `external worker 'x'`. The holder
+  comes from the Tasks segment, fetched for the header only when a user task is current
+  and never awaited (the line shows without the holder until it arrives).
 - **Diagram first** (top half, read-only bpmn-js from M3): token markers on active
   activities, red badge on dead-letter activities, synchronized selection with the tabs.
   **Collapsible** via a header toggle (state persisted): a small process leaves the fixed-
@@ -731,7 +756,13 @@ to detail; more than one (any mix of kinds/engines — IDs are only engine-uniqu
 disambiguation list (kind, engine badge, status chip), never auto-navigate; business key →
 always a pre-filtered search (hierarchy-aware; root vs child rows marked); any engine
 unreachable → "resolved against N of M engines" banner; zero hits → explicit "not found on
-any reachable engine" naming the engines. When no BPMN kind matches on a scope-capable engine
+any reachable engine" naming the engines, followed by two ways on (#871): a link to the
+search with the text as **business key contains**, and up to five links to the search for a
+process definition whose key or name contains the text (case ignored; an exact key is offered
+alone). The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
+only for this not-found state and matched in the browser, so it works the same on every
+engine version; when that list was capped or an engine did not answer, the panel says these
+are the first matches only. When no BPMN kind matches on a scope-capable engine
 (Flowable ≥ 6.8), a co-deployed **CMMN case** with that id is surfaced as a read-only
 `CMMN_CASE` row that **navigates to its Stage-2 detail** (`/case/{engineId}/{caseId}`, §4 Stage 2,
 "open the read-only case detail") rather than a false not-found — a pasted Case id from the
@@ -978,7 +1009,9 @@ cache. A row opens `/definitions/{engineId}/{definitionId}` — read-only diagra
 XML, start and instance event subscriptions, the four job lanes filtered by definition
 (lower bound when a lane fails), and a version selector. Compare renders an element diff
 on bpmn-js (added `+`, changed `~`, removed listed). It is a BFF structural diff, not an
-engine migration check. `/deployments` lists deployments; an ADMIN deletes one through the
+engine migration check. `/deployments` lists deployments: the name filter and the sort
+(`?name=…&sort=name:asc`) live in the URL, typing is sent 400 ms after the last key or at
+once on Enter, and every column sorts in the browser; an ADMIN deletes one through the
 tier-3 verb (cascade off unless set, live-instance count re-checked at execute, typed
 deployment id on prod). Case definitions on a 6.8+ engine appear in the catalog; their
 diagram and BPMN job lanes say so instead of pretending to be process definitions.
@@ -1390,7 +1423,7 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
 | Omnibox | any ID kind or business key, auto-resolved across engines (§4) |
 | Target engines | multi-select; unreachable engines shown, labeled |
 | Status | flag predicates: Active, Completed, Suspended, **Failed**, **Failing (retries left)** — with facet counts |
-| Process definition | key or name; **definition version**; deployment time |
+| Process definition | key or name; **definition version**; deployment time. The engine filter is the exact key. A typed **Definition key** may be part of a key or name (#871): on Search it is matched in the browser against the cached definition catalog — an exact key or no match is sent as typed, one match is replaced by its key, several are offered as a pick list and nothing is sent until one is picked. When the catalog is incomplete (an engine's list was capped or an engine did not answer), one match is offered as a pick list too instead of replacing the value, because the typed value may be a real key outside the list; every pick list also has a button that sends the value as typed. The request and the URL always carry an exact key; the Search click does not wait for the catalog |
 | Timeframe | `startedAfter/Before` AND **failure time** (DLQ job `createTime`) — "failed in the last hour" must not depend on when the instance started |
 | Business data | `businessKey` (exact + `businessKeyLike`), variables (name/operator/value, `like` supported). ⚠ Variable-value search hits typically-unindexed engine tables (`ACT_RU/HI_VARINST`): the form warns and nudges "narrow by definition"; a per-engine flag can require it. A filter on a **secret-named** variable (R-AUD-11) is refused with `secret-variable-filter` before any engine call, whatever the operation — each guess would reveal the value one row-count at a time, and the engine query has no existence-only operation to offer instead. On engines that silently drop the like-filter (6.3-era), `businessKeyLike` degrades to a per-engine error in the envelope — never silently unfiltered rows (ARCH §2.3) |
 | Current activity | activity id/name contains |
@@ -1696,6 +1729,12 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
   per scope, update-in-place, never stacked. Toasts: own-action outcomes only, max 3,
   overflow collapses to the drawer, never the sole record. Passive surfaces update silently,
   never steal focus, never mutate a grid with selected rows. Bulk jobs toast exactly twice.
+- **List pages.** A list page is built from the list kit: `DataTable` (caption, client sort
+  with `aria-sort`, sticky header, empty row), `QueryState` (loading, error with Retry,
+  empty), `useUrlFilters` with `useDebouncedValue` (filters and sort in the URL, 400 ms
+  debounce) and `Ts` for timestamps. The AG Grid search and audit grids are not part of it.
+  Hand-rolled `<table>` markup is a guarded burn-down: `rawTableGuard.test.ts` fails on a new
+  one and on a stale line in `frontend/src/components/rawTables.ts`.
 - **Language:** English-only, deliberately (see §11).
 
 ## 11. Non-goals & explicitly rejected (with reasons)
@@ -1774,9 +1813,11 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
     reason/review-by; business summary; timers-due-in-window; ops reporting; support bundle;
     forensic passthrough; stacktrace ergonomics; engine advisories; secret-rotation file refs;
     clock-skew badges; capability invalidation; CSV export; print styles; webhook.
+- **v2 — landed:** migration at scale (cohort analysis, hierarchy-aware batch migration of
+  process instances and cases, mapping editor — #482) and definition version comparison
+  (element-level diff of two versions on the diagram — #503).
 - **v2 (demand-driven, still pending):** **remediation playbooks (§5.1 — build trigger
-  R-GOV-08)**, migration batch wizard (single-instance migration + Inspector static pre-check
-  shipped; the multi-instance wizard is still pending), definition version comparison, CMMN
+  R-GOV-08)**, CMMN
   (Phases 0–3 shipped — scope counting/drill, the read-only case detail route, and the case
   dead-letter retry/delete verbs, R-SEM-20/§5.3, docs/CMMN-CASE-DETAIL-PHASE-2.md; further
   phases pending), maintenance snapshots + volume trends, training mode, capability overrides.
@@ -1784,7 +1825,7 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
   historical trigger framing retained for provenance):** **registry CRUD** (runtime engine
   lifecycle — SPEC §4b, the R-OPS-13/R-OPS-15/R-SAFE-13 SSRF + governance rails; S1–S5 landed,
   [REGISTRY-CRUD.md](REGISTRY-CRUD.md); S4b four-eyes on dangerous writes + connect-time
-  IP-pinning deferred, issue #91), **shared server-side (team) views** (an operator/admin
+  IP-pinning landed, issue #91), **shared server-side (team) views** (an operator/admin
   publishes curated canon the team inherits — S1–S6 landed, [SHARED-VIEWS.md](SHARED-VIEWS.md),
   R-SEM-24/R-SAFE-16; separate governed `shared_view` store, snapshot-copy publish,
   `covers()`-gated by scope, `overlaps()`-scoped read-visibility as declutter, replay-time

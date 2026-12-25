@@ -1,0 +1,48 @@
+/* DataTable.tsx (P-30a, #865). Colours come from the theme variables in styles.css only. */
+.data-table {
+  border-collapse: collapse;
+}
+/* The compact-density rule on .catalog-table in styles.css is more specific and wins. */
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 4px 8px;
+}
+.data-table th.data-table-right,
+.data-table td.data-table-right {
+  text-align: right;
+}
+/* The header row stays visible while the page (or a scrolling parent) scrolls. */
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-page-bg);
+  box-shadow: inset 0 -1px 0 var(--color-border);
+}
+.data-table-sort {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+/* The arrow is decoration on an aria-hidden span, so it stays out of the button's name;
+   the state itself is aria-sort on the th. */
+.data-table-sort-icon::after {
+  content: '\2195';
+  margin-left: 4px;
+  color: var(--color-text-muted);
+}
+.data-table th[aria-sort='ascending'] .data-table-sort-icon::after {
+  content: '\25B2';
+}
+.data-table th[aria-sort='descending'] .data-table-sort-icon::after {
+  content: '\25BC';
+}
+/* A bare <a> has no themed colour in styles.css; the browser default blue fails contrast
+   on the dark page background. */
+.data-table a {
+  color: var(--color-link);
+}

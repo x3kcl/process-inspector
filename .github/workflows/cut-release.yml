@@ -71,6 +71,8 @@ jobs:
     permissions:
       contents: write # release.yml creates the GitHub Release
       packages: write # ...and pushes to ghcr.io
+      id-token: write # ...and signs the image attestations (#887)
+      attestations: write # ...and stores them
     uses: ./.github/workflows/release.yml
     secrets: inherit # workflow_call does NOT inherit repo secrets by default — without this,
     # DOCKERHUB_USERNAME/DOCKERHUB_TOKEN are empty inside release.yml even though they're set

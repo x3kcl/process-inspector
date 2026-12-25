@@ -1,0 +1,65 @@
+# Attest one pushed image (#887): generate an SBOM of the pushed digest, sign a build-provenance
+# and an SBOM attestation for it under both registry names, store them next to the image, and
+# verify all four before the job goes on. Used by release.yml and publish-edge.yml once per image.
+#
+# The calling job needs `id-token: write` (the Sigstore signing certificate), `attestations:
+# write` (to store the attestation) and `packages: write`, and must be logged in to both
+# registries. No storage record is created (create-storage-record: false): that needs one more
+# permission and is not what the verification reads.
+name: attest-image
+description: Attest (provenance + SBOM) and verify one pushed image under both registry names
+inputs:
+  image:
+    description: "Image suffix: bff, web or seed"
+    required: true
+  digest:
+    description: "Digest of the pushed image (sha256:...), from the build step's outputs"
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: SBOM (CycloneDX) of the pushed ${{ inputs.image }} image
+      uses: anchore/sbom-action@62ad5284b8ced813296287a0b63906cb364b73ee # v0.22.0
+      with:
+        image: ghcr.io/${{ github.repository }}-${{ inputs.image }}@${{ inputs.digest }}
+        format: cyclonedx-json
+        output-file: ${{ runner.temp }}/sbom-${{ inputs.image }}.cdx.json
+        upload-artifact: false
+        upload-release-assets: false
+    - name: Provenance, ghcr.io
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ghcr.io/${{ github.repository }}-${{ inputs.image }}
+        subject-digest: ${{ inputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
+    - name: Provenance, Docker Hub
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: index.docker.io/x3kcl/process-inspector-${{ inputs.image }}
+        subject-digest: ${{ inputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
+    - name: SBOM, ghcr.io
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ghcr.io/${{ github.repository }}-${{ inputs.image }}
+        subject-digest: ${{ inputs.digest }}
+        sbom-path: ${{ runner.temp }}/sbom-${{ inputs.image }}.cdx.json
+        push-to-registry: true
+        create-storage-record: false
+    - name: SBOM, Docker Hub
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: index.docker.io/x3kcl/process-inspector-${{ inputs.image }}
+        subject-digest: ${{ inputs.digest }}
+        sbom-path: ${{ runner.temp }}/sbom-${{ inputs.image }}.cdx.json
+        push-to-registry: true
+        create-storage-record: false
+    - name: Verify all four attestations
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        IMAGE: ${{ inputs.image }}
+        DIGEST: ${{ inputs.digest }}
+      run: bash scripts/verify-image-attestations.sh "$IMAGE" "$DIGEST"

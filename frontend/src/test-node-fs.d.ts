@@ -5,4 +5,6 @@
 // added, delete this file.
 declare module 'node:fs' {
   export function readFileSync(path: URL | string, encoding: 'utf8'): string
+  // rawTableGuard.test.ts (#869) walks src/ for raw <table> markup.
+  export function readdirSync(path: string, options: { recursive: true }): string[]
 }

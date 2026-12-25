@@ -27,9 +27,20 @@ Two phases (idempotent; re-runnable every deploy):
 1. **Before** the BFF first connects — create the roles.
 2. **After** `flyway migrate` — apply the grants (the objects must exist).
 
-Running the whole file at both points is safe. `ALTER DEFAULT PRIVILEGES` means objects added by
+Once the tables exist, re-running the whole file is safe. Before the first migration it is not:
+the grant section stops at the first missing table (`relation "audit_entry" does not exist`), after
+the roles are created but before the default privileges are set. `docker/prod/db-roles.sh` (used by
+`docker/docker-compose.prod.yml`) therefore runs the file up to its `Phase 2` comment for phase 1
+and adds the default privileges itself. `ALTER DEFAULT PRIVILEGES` means objects added by
 **later** migrations (e.g. `legal_hold` at S5b) auto-grant to the runtime role — `DELETE` is
 deliberately excluded so future audit monthly partitions never become app-deletable.
+
+The file's full grant (`SELECT, INSERT, UPDATE, DELETE`) names only the operational tables that
+existed when it was written. Tables added since (`incident`, `shared_view`, `protected_definition`
+and eleven more) get only the default `SELECT, INSERT` from it, and the BFF's updates and deletes
+on them fail with `permission denied`. `docker/prod/db-roles.sh grants` adds the full grant for
+those tables after running the file; `scripts/prod-compose-selftest.sh` fails when a migration
+adds a table that neither names. Whoever runs the file by hand must add that grant too.
 
 ```bash
 psql "$INSPECTOR_DB_ADMIN_URL" \
@@ -223,11 +234,14 @@ Postgres-unreachable pending a `postgres_exporter`) fires off metrics THIS app a
 
 ## Still to land in S0 (tracked)
 
-- **`prod-like` compose profile** (OPERATIONS §9): release image + external Postgres provisioned
-  with these roles (BFF connects as `inspector_app`) + OIDC stub + reverse proxy with
-  forwarded-headers-on / SSE-buffering-off. It exercises the split, the dual-auth path, and
-  (later) the S4 `X-Forwarded-User` ingress scrub before prod. `AuditRoleGrantsIT` already proves
-  the grant regime in CI-adjacent isolation; the compose profile adds the full runtime wiring.
+- **Partition create-ahead under the runtime role.** The production compose
+  (`docker/docker-compose.prod.yml`, walk-through in [docs/INSTALL.md](../docs/INSTALL.md)) has
+  landed: release images, Postgres provisioned with these roles (the BFF connects as
+  `inspector_app`, Flyway migrates as `inspector`), the `oidc` profile, and a reverse proxy with
+  forwarded headers on and SSE buffering off. What it shows is still open: as `inspector_app` the
+  BFF cannot create the monthly partitions of `audit_entry`, `triage_snapshot` and
+  `incident_occurrence`, so rows collect in the DEFAULT partitions (the `SECURITY DEFINER` helper
+  that `sql/audit-roles.sql` anticipates is not built).
 - **CI gating**: `AuditRoleGrantsIT` is currently local-only (matching existing Testcontainers
   ITs, not in `ci.yml` `itClass`). It joins the Testcontainers-Postgres suite when that lands as
   a merge gate (OPERATIONS §8, "still to land M4+").

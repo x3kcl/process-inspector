@@ -13,13 +13,22 @@
 #   IMAGE tag drops it (docker/metadata-action's {{version}} pattern; issue #200). Omit
 #   PI_VERSION entirely for `latest`.
 #
+# No engine at hand? Add `--profile demo`: two Flowable 6.8 engines (in-memory H2, internal
+# network only) and a one-shot seed container that deploys the demo processes and starts one
+# instance per status arc — the triage page has something to show on first sign-in:
+#   INSPECTOR_DEV_PASSWORD=... docker compose -f docker-compose.release.yml --profile demo up -d
+# Demo data lives in the engine containers and is gone when they are recreated; every start of
+# the seed container adds one more instance per arc.
+#
 # Engines are YOURS to point at (the inspector integrates strictly over the Flowable
-# REST API — it never ships an engine). Defaults assume engines published on the DOCKER
-# HOST at :8081/:8082 (e.g. `docker run -p 8081:8080 flowable/flowable-rest:6.8.0`);
-# override INSPECTOR_ENGINE_{A,B}_BASE_URL + ENGINE_{A,B}_PASSWORD for real ones.
-# host.docker.internal reaches the host's bridge gateway, not its loopback: an engine
-# published on 127.0.0.1 only (as docker-compose.dev.yml does) is NOT reachable that way —
-# attach the backend to that engine's compose network and use its service name instead.
+# REST API — the BFF image never ships an engine). The engine URLs default to the demo
+# profile's service names, so WITHOUT the profile both engines show as unreachable until you
+# set INSPECTOR_ENGINE_{A,B}_BASE_URL + ENGINE_{A,B}_PASSWORD to real ones. (Up to 1.x the
+# defaults were http://host.docker.internal:8081 and :8082 — set the two URLs explicitly if
+# you relied on that.) host.docker.internal reaches the host's bridge gateway, not its
+# loopback: an engine published on 127.0.0.1 only (as docker-compose.dev.yml does) is NOT
+# reachable that way — attach the backend to that engine's compose network and use its
+# service name instead.
 # Unreachable engines are first-class product state (health degrades, UI shows it) —
 # the stack boots fine before you wire them.
 name: process-inspector
@@ -48,15 +57,15 @@ services:
       - INSPECTOR_DB_URL=jdbc:postgresql://postgres:5432/inspector
       - INSPECTOR_DB_USER=inspector
       - INSPECTOR_DB_PASSWORD=${POSTGRES_PASSWORD:-inspector}
-      - INSPECTOR_ENGINE_A_BASE_URL=${INSPECTOR_ENGINE_A_BASE_URL:-http://host.docker.internal:8081/flowable-rest/service}
-      - INSPECTOR_ENGINE_B_BASE_URL=${INSPECTOR_ENGINE_B_BASE_URL:-http://host.docker.internal:8082/flowable-rest/service}
+      - INSPECTOR_ENGINE_A_BASE_URL=${INSPECTOR_ENGINE_A_BASE_URL:-http://engine-a:8080/flowable-rest/service}
+      - INSPECTOR_ENGINE_B_BASE_URL=${INSPECTOR_ENGINE_B_BASE_URL:-http://engine-b:8080/flowable-rest/service}
       - ENGINE_A_PASSWORD=${ENGINE_A_PASSWORD:-test}
       - ENGINE_B_PASSWORD=${ENGINE_B_PASSWORD:-test}
       # Sign-in password for the dev-auth ladder users — no default on purpose. The BFF reads
       # inspector.security.dev-password (env INSPECTOR_SECURITY_DEVPASSWORD).
       - INSPECTOR_SECURITY_DEVPASSWORD=${INSPECTOR_DEV_PASSWORD:?set a sign-in password}
     extra_hosts:
-      - host.docker.internal:host-gateway # so the default engine URLs reach the host
+      - host.docker.internal:host-gateway # so an engine URL can name the docker host
     depends_on:
       postgres:
         condition: service_healthy
@@ -70,6 +79,37 @@ services:
     depends_on: [backend]
     networks: [internal]
     restart: unless-stopped
+
+  # ---- `--profile demo` only: two engines and a one-shot seed (see the header) ----
+  # In-memory H2, no published port: reachable by the BFF and the seed only.
+  engine-a:
+    image: flowable/flowable-rest:6.8.0
+    profiles: [demo]
+    environment:
+      - FLOWABLE_REST_APP_ADMIN_USER-ID=rest-admin
+      - FLOWABLE_REST_APP_ADMIN_PASSWORD=${ENGINE_A_PASSWORD:-test}
+    networks: [internal]
+    restart: unless-stopped
+
+  engine-b:
+    image: flowable/flowable-rest:6.8.0
+    profiles: [demo]
+    environment:
+      - FLOWABLE_REST_APP_ADMIN_USER-ID=rest-admin
+      - FLOWABLE_REST_APP_ADMIN_PASSWORD=${ENGINE_B_PASSWORD:-test}
+    networks: [internal]
+    restart: unless-stopped
+
+  # Waits for both engines, seeds them over REST, exits 0. Processes and script are IN the image.
+  seed:
+    image: ${PI_REGISTRY:-docker.io/x3kcl}/process-inspector-seed:${PI_VERSION:-latest}
+    profiles: [demo]
+    environment:
+      # <base-url>|<user:password> per engine, whitespace-separated (no spaces in a password)
+      - SEED_ENGINES=http://engine-a:8080/flowable-rest/service|rest-admin:${ENGINE_A_PASSWORD:-test} http://engine-b:8080/flowable-rest/service|rest-admin:${ENGINE_B_PASSWORD:-test}
+    depends_on: [engine-a, engine-b]
+    networks: [internal]
+    restart: "no"
 
 networks:
   internal:

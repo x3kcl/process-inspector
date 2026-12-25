@@ -1,0 +1,21 @@
+# Which identity-provider group holds which role, on which engine and tenant.
+# The backend re-reads this file within a minute; no restart. Engine ids are the ones you
+# register under /admin/engines; "*" means every engine or every tenant.
+# The group names below are the ones of the example Keycloak realm; replace them with yours.
+groups:
+  inspector-viewers:
+    - role: VIEWER
+      engine-id: "*"
+      tenant-id: "*"
+  inspector-responders:
+    - role: RESPONDER
+      engine-id: "*"
+      tenant-id: "*"
+  inspector-operators:
+    - role: OPERATOR
+      engine-id: "*"
+      tenant-id: "*"
+  inspector-admins:
+    - role: ADMIN
+      engine-id: "*"
+      tenant-id: "*"

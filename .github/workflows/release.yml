@@ -1,4 +1,4 @@
-# Versioned image release (OPERATIONS §5): pushing a `v*` tag builds the two shipping
+# Versioned image release (OPERATIONS §5): pushing a `v*` tag builds the three shipping
 # images and publishes them on GitHub, then creates a GitHub Release with the quick-start
 # compose bundle attached. Runs on the self-hosted runner — zero paid Actions minutes;
 # ghcr.io storage/bandwidth is free for public packages.
@@ -13,13 +13,15 @@
 # both names), linux/amd64; the runner builds natively — no qemu):
 #   {ghcr.io/x3kcl, docker.io/x3kcl}/process-inspector-bff  (Dockerfile          — Spring Boot BFF)
 #   {ghcr.io/x3kcl, docker.io/x3kcl}/process-inspector-web  (frontend/Dockerfile — nginx: SPA + /api proxy)
+#   {ghcr.io/x3kcl, docker.io/x3kcl}/process-inspector-seed (docker/seed/Dockerfile — demo seed for the
+#                                                            release compose's `demo` profile)
 # Tags: {version} and {major}.{minor} + `latest` for stable releases; a prerelease tag
 # (v1.2.3-rc1) publishes only its literal version and never moves latest.
 #
 # Docker Hub push needs two repo secrets (Settings → Secrets → Actions):
 #   DOCKERHUB_USERNAME — an account with push rights to the x3kcl namespace
 #   DOCKERHUB_TOKEN    — a Docker Hub access token (Read & Write scope)
-# ONE-TIME after the first publish: flip both ghcr packages to PUBLIC visibility
+# ONE-TIME after the first publish: flip every ghcr package to PUBLIC visibility
 # (repo → Packages → package settings) — new packages default to private. Docker Hub
 # repos are auto-created on first push; set them to Public in each repo's settings.
 name: release
@@ -34,9 +36,9 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write # create the GitHub Release
-  packages: write # push to ghcr.io
+# Nothing at workflow level: the job names what it needs (#887). cut-release.yml calls this
+# file and must grant the same four, or the call is refused.
+permissions: {}
 
 concurrency:
   group: release-${{ inputs.tag || github.ref }}
@@ -49,9 +51,14 @@ env:
 jobs:
   publish:
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 45 # three images, their SBOMs and attestations, then the install smoke
+    permissions:
+      contents: write # create the GitHub Release
+      packages: write # push to ghcr.io, store the attestations next to the images
+      id-token: write # the Sigstore signing certificate for the attestations
+      attestations: write # store the attestations on GitHub
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Explicit so the workflow_call path builds the tagged commit, not the caller's ref.
           ref: ${{ env.RELEASE_TAG }}
@@ -62,22 +69,22 @@ jobs:
         # tells someone what to PULL needs the un-prefixed form, or it 404s (issue #200 —
         # this exact release body used to hand out the wrong value).
         run: echo "IMAGE_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Log in to ghcr.io
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Log in to Docker Hub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: BFF image tags
         id: meta-bff
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ghcr.io/${{ github.repository }}-bff
@@ -87,7 +94,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }}
       - name: Build + push BFF image
         id: build-bff
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
@@ -105,7 +112,7 @@ jobs:
 
       - name: Web image tags
         id: meta-web
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ghcr.io/${{ github.repository }}-web
@@ -115,7 +122,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }}
       - name: Build + push web image
         id: build-web
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: frontend
           push: true
@@ -130,13 +137,58 @@ jobs:
           # mode=min + ignore-error=true so a slow/broken cache service can't block a release.
           cache-to: type=gha,mode=min,ignore-error=true
 
+      - name: Seed image tags
+        id: meta-seed
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ghcr.io/${{ github.repository }}-seed
+            docker.io/x3kcl/process-inspector-seed
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }}
+      - name: Build + push seed image
+        # The demo seed for the release compose's `demo` profile (#885): docker/seed.sh plus the
+        # demo processes, so a reader needs the compose file and nothing else.
+        id: build-seed
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker
+          file: docker/seed/Dockerfile
+          push: true
+          tags: ${{ steps.meta-seed.outputs.tags }}
+          labels: ${{ steps.meta-seed.outputs.labels }}
+          cache-from: type=gha
+          # Same rule as the other two images: the runtime stage's `apk upgrade` is never cached.
+          no-cache-filters: runtime
+          cache-to: type=gha,mode=min,ignore-error=true
+
       - name: Record digests (issue #92 — always attributable to a SHA, never a floating tag)
         run: |
           {
             echo "### ${{ env.RELEASE_TAG }} image digests"
             echo "- BFF: \`ghcr.io/${{ github.repository }}-bff@${{ steps.build-bff.outputs.digest }}\`"
             echo "- web: \`ghcr.io/${{ github.repository }}-web@${{ steps.build-web.outputs.digest }}\`"
+            echo "- seed: \`ghcr.io/${{ github.repository }}-seed@${{ steps.build-seed.outputs.digest }}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Provenance + SBOM for every pushed image, under both registry names, verified with
+      # `gh attestation verify` before anything else happens (#887).
+      - name: Attest and verify the bff image
+        uses: ./.github/actions/attest-image
+        with:
+          image: bff
+          digest: ${{ steps.build-bff.outputs.digest }}
+      - name: Attest and verify the web image
+        uses: ./.github/actions/attest-image
+        with:
+          image: web
+          digest: ${{ steps.build-web.outputs.digest }}
+      - name: Attest and verify the seed image
+        uses: ./.github/actions/attest-image
+        with:
+          image: seed
+          digest: ${{ steps.build-seed.outputs.digest }}
 
       - name: Render the release body
         # The body lives in scripts/release-body.sh, not inline here, so it can be checked (#843).
@@ -155,8 +207,16 @@ jobs:
           cp docker/docker-compose.release.yml "$RUNNER_TEMP/release-download/"
           bash scripts/check-release-body.sh "$RUNNER_TEMP/release-body.md" "$RUNNER_TEMP/release-download"
 
+      - name: Install smoke (the demo profile, from the images just pushed)
+        # Starts the release compose the way a first user does and waits for a seeded triage
+        # page (scripts/install-smoke.sh, #886). Before the GitHub Release on purpose: a
+        # release whose quick start does not come up is not announced.
+        env:
+          PI_VERSION: ${{ env.IMAGE_VERSION }}
+        run: bash scripts/install-smoke.sh demo
+
       - name: GitHub Release (quick-start compose attached)
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           # Explicit so the workflow_call path releases the input tag, not the caller's ref.
           tag_name: ${{ env.RELEASE_TAG }}

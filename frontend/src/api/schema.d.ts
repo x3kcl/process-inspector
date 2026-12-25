@@ -2891,6 +2891,8 @@ export interface components {
             id?: string;
             jobLanes?: components["schemas"]["JobLanes"];
             lastHealthCheck?: string;
+            /** Format: int64 */
+            lastSuccessEpochMs?: number;
             lifecycle?: string;
             mode?: string;
             name?: string;
@@ -2900,6 +2902,8 @@ export interface components {
             oldestHistoryJobAge?: number;
             /** Format: int64 */
             overdueTimers?: number;
+            /** Format: int64 */
+            probeDurationMs?: number;
             reachable?: boolean;
             /** Format: int64 */
             startedCurrent?: number;

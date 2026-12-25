@@ -10,13 +10,15 @@ import io.inspector.client.ProcessApiClient;
 import io.inspector.client.ProcessApiClient.JobLaneKind;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.registry.EngineHealth.JobLanes;
-import io.inspector.snapshot.SnapshotCount;
 import io.inspector.snapshot.SnapshotCountRepository;
 import io.inspector.snapshot.SnapshotLane;
 import io.inspector.snapshot.StartByKeyRepository;
 import io.inspector.snapshot.ThroughputBoard;
 import io.inspector.snapshot.ThroughputBoard.ThroughputTile;
-import io.inspector.snapshot.ThroughputComparison;
+import io.inspector.snapshot.ThroughputWindows;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.Duration;
@@ -29,6 +31,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +47,9 @@ import org.springframework.stereotype.Service;
  *
  * All engine calls are size=1/count-only (Stage 0 never reuses the grid-search plan) and
  * run through the client's per-engine circuit breakers; an open breaker degrades that
- * engine's entry, never the whole cycle.
+ * engine's entry, never the whole cycle. Only the reachability call and the cached capability
+ * probes use the interactive lane; the job-lane, age and overdue legs run on the BACKGROUND
+ * (sampler) lane so the periodic sweep never takes the permits a search is waiting on.
  */
 @Service
 public class EngineHealthService {
@@ -61,15 +67,35 @@ public class EngineHealthService {
     private final StartByKeyRepository startKeys;
     private final Map<String, HealthAdvisor.Hold> advice = new ConcurrentHashMap<>();
     private final ExecutorService probePool = MdcPropagatingExecutors.newVirtualThreadPerTaskExecutor();
-    /** Last definite activity-history answer per engine; never holds a failed probe. No lock spans the HTTP call. */
-    private final Map<String, HistoryAnswer> historyAnswers = new ConcurrentHashMap<>();
+    /**
+     * Last definite capability answers per engine (activity history, IDM, DMN history); never holds a failed
+     * probe. No lock spans the HTTP call.
+     */
+    private final Map<String, Map<Capability, CapabilityAnswer>> capabilityAnswers = new ConcurrentHashMap<>();
 
     private final Duration historyProbeTtl;
 
-    private record HistoryAnswer(String version, boolean recorded, Instant probedAt) {}
+    /** Epoch ms of the last probe per engine that was reachable without an error. In memory: lost on restart. */
+    private final Map<String, Long> lastSuccess = new ConcurrentHashMap<>();
+
+    private enum Capability {
+        ACTIVITY_HISTORY,
+        IDM,
+        DMN_HISTORY
+    }
+
+    private record CapabilityAnswer(String version, boolean present, Instant probedAt) {}
 
     /** Default re-probe interval; the history level only changes on an engine restart or redeploy. */
     static final Duration DEFAULT_HISTORY_PROBE_TTL = Duration.ofHours(6);
+
+    /** Engines probed at once in one cycle, so a large fleet cannot take every pooled connection. */
+    static final int DEFAULT_PROBE_PARALLELISM = 8;
+
+    /** Own bound for the health cycle; not the search fan-out's slots. */
+    private final Semaphore probeSlots;
+
+    private final Timer cycleTimer;
 
     public EngineHealthService(
             EngineRegistry registry,
@@ -81,6 +107,26 @@ public class EngineHealthService {
         this(registry, flowable, dmn, clock, snapshots, startKeys, DEFAULT_HISTORY_PROBE_TTL);
     }
 
+    public EngineHealthService(
+            EngineRegistry registry,
+            ProcessApiClient flowable,
+            DmnApiClient dmn,
+            Clock clock,
+            SnapshotCountRepository snapshots,
+            StartByKeyRepository startKeys,
+            Duration historyProbeTtl) {
+        this(
+                registry,
+                flowable,
+                dmn,
+                clock,
+                snapshots,
+                startKeys,
+                historyProbeTtl,
+                DEFAULT_PROBE_PARALLELISM,
+                new SimpleMeterRegistry());
+    }
+
     @Autowired
     public EngineHealthService(
             EngineRegistry registry,
@@ -89,7 +135,9 @@ public class EngineHealthService {
             Clock clock,
             SnapshotCountRepository snapshots,
             StartByKeyRepository startKeys,
-            @Value("${inspector.health.activity-history-probe-ttl:PT6H}") Duration historyProbeTtl) {
+            @Value("${inspector.health.activity-history-probe-ttl:PT6H}") Duration historyProbeTtl,
+            @Value("${inspector.health.probe-parallelism:8}") int probeParallelism,
+            MeterRegistry metrics) {
         this.historyProbeTtl = historyProbeTtl;
         this.registry = registry;
         this.flowable = flowable;
@@ -97,21 +145,36 @@ public class EngineHealthService {
         this.clock = clock;
         this.snapshots = snapshots;
         this.startKeys = startKeys;
+        this.probeSlots = new Semaphore(Math.max(1, probeParallelism));
+        this.cycleTimer = Timer.builder("health_probe_cycle_seconds")
+                .description("Duration of one health probe cycle over all engines")
+                .register(metrics);
     }
 
     /** fixedDelay is measured from cycle completion, so slow probes never overlap. */
     @Scheduled(initialDelay = 2_000, fixedDelay = 30_000)
     public void probeAll() {
+        cycleTimer.record(this::probeCycle);
+    }
+
+    private void probeCycle() {
         Map<String, Future<EngineHealth>> futures = new LinkedHashMap<>();
         for (EngineConfig engine : registry.all()) {
-            futures.put(engine.id(), probePool.submit(() -> probeOne(engine)));
+            futures.put(engine.id(), probePool.submit(() -> {
+                probeSlots.acquire();
+                try {
+                    return probeTimed(engine); // inside the slot: the wait for it is not probe time
+                } finally {
+                    probeSlots.release();
+                }
+            }));
         }
         futures.forEach((engineId, future) -> {
             try {
                 registry.updateHealth(engineId, future.get());
             } catch (Exception ex) {
                 log.warn("Health probe for {} died unexpectedly: {}", engineId, ex.toString());
-                registry.updateHealth(engineId, EngineHealth.unreachable(rootMessage(ex), clock.millis()));
+                registry.updateHealth(engineId, died(engineId, ex));
             }
         });
     }
@@ -128,16 +191,31 @@ public class EngineHealthService {
                 .findFirst()
                 .orElse(null);
         if (engine == null) {
-            historyAnswers.remove(engineId);
+            capabilityAnswers.remove(engineId);
+            lastSuccess.remove(engineId);
             return; // not an enabled engine (disabled/removed) — nothing to probe
         }
-        historyAnswers.remove(engineId); // the endpoint may have changed: do not reuse the old answer
+        capabilityAnswers.remove(engineId); // the endpoint may have changed: do not reuse the old answer
         try {
-            registry.updateHealth(engineId, probeOne(engine));
+            registry.updateHealth(engineId, probeTimed(engine));
         } catch (Exception ex) {
             log.warn("Re-probe after registry change for {} failed: {}", engineId, ex.toString());
-            registry.updateHealth(engineId, EngineHealth.unreachable(rootMessage(ex), clock.millis()));
+            registry.updateHealth(engineId, died(engineId, ex));
         }
+    }
+
+    /** One probe with its duration and the engine's last success (#878). */
+    EngineHealth probeTimed(EngineConfig engine) {
+        long startedAt = clock.millis();
+        EngineHealth health = probeOne(engine);
+        if (health.reachable() && health.error() == null) {
+            lastSuccess.put(engine.id(), health.checkedAtEpochMs());
+        }
+        return health.withProbe(clock.millis() - startedAt, lastSuccess.get(engine.id()));
+    }
+
+    private EngineHealth died(String engineId, Exception ex) {
+        return EngineHealth.unreachable(rootMessage(ex), clock.millis()).withProbe(null, lastSuccess.get(engineId));
     }
 
     /** Package-private so tests can drive one deterministic probe without the schedule. */
@@ -147,11 +225,11 @@ public class EngineHealthService {
             EngineInfoRecord info = flowable.engineInfo(engine, CallPriority.INTERACTIVE);
             version = info != null && info.version() != null ? info.version() : "unknown";
         } catch (CallNotPermittedException open) {
-            historyAnswers.remove(engine.id());
+            capabilityAnswers.remove(engine.id());
             return EngineHealth.unreachable("circuit open — engine shedding load", clock.millis());
         } catch (Exception ex) {
             log.debug("Health probe failed for {}: {}", engine.id(), ex.toString());
-            historyAnswers.remove(engine.id()); // unreachable → re-probe once it is back
+            capabilityAnswers.remove(engine.id()); // unreachable → re-probe once it is back
             return EngineHealth.unreachable(rootMessage(ex), clock.millis());
         }
 
@@ -159,13 +237,15 @@ public class EngineHealthService {
         try {
             boolean idm = false;
             try {
-                idm = flowable.probeIdm(engine, CallPriority.INTERACTIVE);
+                idm = capability(
+                        engine, version, Capability.IDM, () -> flowable.probeIdm(engine, CallPriority.INTERACTIVE));
             } catch (RuntimeException ex) {
                 log.debug("IDM probe skipped for {}: {}", engine.id(), ex.toString());
             }
             boolean dmnHistory = false;
             try {
-                dmnHistory = dmn.probe(engine, CallPriority.INTERACTIVE);
+                dmnHistory = capability(
+                        engine, version, Capability.DMN_HISTORY, () -> dmn.probe(engine, CallPriority.INTERACTIVE));
             } catch (RuntimeException ex) {
                 log.debug("DMN probe skipped for {}: {}", engine.id(), ex.toString());
             }
@@ -175,15 +255,15 @@ public class EngineHealthService {
             Long history = historyCount(engine);
             Long historyAge = history != null && history > 0 ? oldestHistoryAgeSec(engine) : null;
             JobLanes lanes = new JobLanes(
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.EXECUTABLE),
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.TIMER),
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.SUSPENDED),
-                    flowable.countJobs(engine, CallPriority.INTERACTIVE, JobLaneKind.DEADLETTER),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.EXECUTABLE),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.TIMER),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.SUSPENDED),
+                    flowable.countJobs(engine, CallPriority.BACKGROUND, JobLaneKind.DEADLETTER),
                     history);
             Long oldestAgeSec = oldestExecutableJobAgeSec(engine, lanes.executable());
             long overdueTimers = flowable.countOverdueTimers(
                     engine,
-                    CallPriority.INTERACTIVE,
+                    CallPriority.BACKGROUND,
                     clock.instant().minusSeconds(engine.alarmsOrDefault().overdueTimerGraceSOrDefault()));
             ThroughputBoard board = board(engine.id());
             ThroughputTile starts10 = board.starts10m();
@@ -235,21 +315,32 @@ public class EngineHealthService {
     }
 
     /**
-     * The probe is an unfiltered count over the engine's activity-history table, so it is cached per engine:
-     * re-asked only with no answer yet, a changed engine version, or an expired TTL (unreachable and registry
-     * edits drop the answer). A probe that throws is not cached; the next sweep retries it.
+     * The activity-history probe is an unfiltered count over the engine's activity-history table, and the IDM
+     * and DMN answers are as static, so each is cached per engine: re-asked only with no answer yet, a changed
+     * engine version, or an expired TTL (unreachable and registry edits drop the answers). A probe that throws
+     * is not cached; the next sweep retries it.
      */
-    private boolean activityHistory(EngineConfig engine, String version) {
+    private boolean capability(EngineConfig engine, String version, Capability capability, BooleanSupplier probe) {
         Instant now = clock.instant();
-        HistoryAnswer cached = historyAnswers.get(engine.id());
+        Map<Capability, CapabilityAnswer> answers =
+                capabilityAnswers.computeIfAbsent(engine.id(), id -> new ConcurrentHashMap<>());
+        CapabilityAnswer cached = answers.get(capability);
         if (cached != null
                 && cached.version().equals(version)
                 && now.isBefore(cached.probedAt().plus(historyProbeTtl))) {
-            return cached.recorded();
+            return cached.present();
         }
-        boolean recorded = flowable.probeActivityHistory(engine, CallPriority.INTERACTIVE);
-        historyAnswers.put(engine.id(), new HistoryAnswer(version, recorded, now));
-        return recorded;
+        boolean present = probe.getAsBoolean();
+        answers.put(capability, new CapabilityAnswer(version, present, now));
+        return present;
+    }
+
+    private boolean activityHistory(EngineConfig engine, String version) {
+        return capability(
+                engine,
+                version,
+                Capability.ACTIVITY_HISTORY,
+                () -> flowable.probeActivityHistory(engine, CallPriority.INTERACTIVE));
     }
 
     /** Age of the oldest executable job (dueDate, falling back to createTime), floored at 0. */
@@ -257,7 +348,7 @@ public class EngineHealthService {
         if (executableCount == 0) {
             return null;
         }
-        JobRecord job = flowable.oldestExecutableJob(engine, CallPriority.INTERACTIVE);
+        JobRecord job = flowable.oldestExecutableJob(engine, CallPriority.BACKGROUND);
         if (job == null) {
             return null;
         }
@@ -274,7 +365,7 @@ public class EngineHealthService {
     /** Null when the route is missing or the call fails. Never a fabricated 0. */
     private Long historyCount(EngineConfig engine) {
         try {
-            return flowable.countJobsIfSupported(engine, CallPriority.INTERACTIVE, JobLaneKind.HISTORY);
+            return flowable.countJobsIfSupported(engine, CallPriority.BACKGROUND, JobLaneKind.HISTORY);
         } catch (RuntimeException e) {
             log.debug("History lane unavailable for {}: {}", engine.id(), e.toString());
             return null;
@@ -282,7 +373,7 @@ public class EngineHealthService {
     }
 
     private Long oldestHistoryAgeSec(EngineConfig engine) {
-        JobRecord job = flowable.oldestHistoryJob(engine, CallPriority.INTERACTIVE);
+        JobRecord job = flowable.oldestHistoryJob(engine, CallPriority.BACKGROUND);
         if (job == null) {
             return null;
         }
@@ -307,31 +398,21 @@ public class EngineHealthService {
                             .map(row -> String.valueOf(row[0]))
                             .toList();
             Integer flag = startKeys.cappedSince(engineId, clock.instant().minus(Duration.ofMinutes(10)));
+            ThroughputWindows windows = ThroughputWindows.of(snapshots.windowSums(engineId, since));
             return new ThroughputBoard(
-                    tile(engineId, SnapshotLane.PROC_STARTED, since, 10),
-                    tile(engineId, SnapshotLane.PROC_STARTED, since, 60),
-                    tile(engineId, SnapshotLane.PROC_STARTED, since, 1440),
-                    tile(engineId, SnapshotLane.PROC_FINISHED, since, 10),
-                    tile(engineId, SnapshotLane.TASK_CREATED, since, 10),
-                    tile(engineId, SnapshotLane.TASK_COMPLETED, since, 10),
-                    tile(engineId, SnapshotLane.CASE_STARTED, since, 10),
+                    windows.tile(SnapshotLane.PROC_STARTED, 10),
+                    windows.tile(SnapshotLane.PROC_STARTED, 60),
+                    windows.tile(SnapshotLane.PROC_STARTED, 1440),
+                    windows.tile(SnapshotLane.PROC_FINISHED, 10),
+                    windows.tile(SnapshotLane.TASK_CREATED, 10),
+                    windows.tile(SnapshotLane.TASK_COMPLETED, 10),
+                    windows.tile(SnapshotLane.CASE_STARTED, 10),
                     keys,
                     flag != null && flag > 0);
         } catch (RuntimeException e) {
             log.debug("Throughput read failed for {}: {}", engineId, e.toString());
             return new ThroughputBoard(empty, empty, empty, empty, empty, empty, empty, List.of(), false);
         }
-    }
-
-    private ThroughputTile tile(String engineId, SnapshotLane lane, Instant since, int width) {
-        List<SnapshotCount> rows =
-                snapshots.findByEngineIdAndLaneAndSampledAtGreaterThanEqualOrderBySampledAtDesc(engineId, lane, since);
-        if (rows == null) {
-            return new ThroughputTile(null, null);
-        }
-        ThroughputComparison.Windows windows = ThroughputComparison.of(
-                rows.stream().map(SnapshotCount::getCount).toList(), width);
-        return new ThroughputTile(windows.current(), windows.referenceMedian());
     }
 
     static Instant parseFlowableDate(Object value) {

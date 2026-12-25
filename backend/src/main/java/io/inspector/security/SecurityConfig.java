@@ -124,8 +124,8 @@ public class SecurityConfig {
                                 hsts.disable();
                             }
                         })
-                        // CSP report-only-FIRST (tune against the real bpmn-js/AG-Grid/CodeMirror bundle,
-                        // then flip to enforce per deploy); frame-ancestors 'none' is inside the policy.
+                        // CSP enforces unless csp-report-only is set to true (also when the key is
+                        // absent); frame-ancestors 'none' is inside the policy.
                         .contentSecurityPolicy(csp -> {
                             csp.policyDirectives(hardening.cspOrDefault());
                             if (hardening.cspReportOnlyOrDefault()) {

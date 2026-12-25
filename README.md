@@ -27,12 +27,21 @@ password `demo`. The [tutorials](docs/tutorials/) walk through it step by step.
 
 ```bash
 curl -LO https://github.com/x3kcl/process-inspector/releases/latest/download/docker-compose.release.yml
-INSPECTOR_DEV_PASSWORD=pick-one docker compose -f docker-compose.release.yml up -d
+# With two seeded demo engines, so the triage page has something to show:
+INSPECTOR_DEV_PASSWORD=pick-one docker compose -f docker-compose.release.yml --profile demo up -d
 # UI on http://localhost:8080 (loopback only; PI_BIND_ADDRESS=0.0.0.0 to serve the LAN, behind TLS).
 # Sign in as viewer / responder / operator / admin with the password you picked.
-# Point INSPECTOR_ENGINE_{A,B}_BASE_URL + ENGINE_{A,B}_PASSWORD at your engines;
-# pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
+# The engines need a minute or two to start; the seed runs after that.
+
+# Against your own engines: leave the profile out and point the inspector at them.
+INSPECTOR_DEV_PASSWORD=pick-one \
+  INSPECTOR_ENGINE_A_BASE_URL=http://engine.example:8080/flowable-rest/service ENGINE_A_PASSWORD=... \
+  docker compose -f docker-compose.release.yml up -d
+# Engine B: INSPECTOR_ENGINE_B_BASE_URL + ENGINE_B_PASSWORD. An engine that is not set shows as unreachable.
+# Pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
 ```
+
+For a production install (TLS, sign-in through your OIDC identity provider, role-split Postgres) follow [docs/INSTALL.md](docs/INSTALL.md).
 
 ## How it compares
 
@@ -85,6 +94,7 @@ Open work: the 2026-12 improvement package
 | [docs/PRODUCT-GUIDE.md](docs/PRODUCT-GUIDE.md) | **The user-facing manual**: roles, every surface (triage landing, incidents, search, instance/case detail, bulk, admin), how to read the honesty markers, and which actions exist at which role floor |
 | [docs/tutorials/](docs/tutorials/) | Eight task-based walkthroughs — sign in to the demo (https://pi.naumann.cloud, users `viewer`/`responder`/`operator`, public password `demo`) or the local dev compose (all ladder users, password `dev`) and follow the numbered steps |
 | [docs/OPERATOR-QUICK-START.md](docs/OPERATOR-QUICK-START.md) | Ten minutes of onboarding before your first shift; pair with [docs/AUDIT-ATTRIBUTION.md](docs/AUDIT-ATTRIBUTION.md) before your first mutation |
+| [docs/INSTALL.md](docs/INSTALL.md) | Production install: `docker-compose.prod.yml`, TLS proxy, OIDC sign-in, Keycloak example, upgrade and backup |
 | [docs/START-HERE.md](docs/START-HERE.md) | Two pages: what it is, the three stages, where each doc's truth lives, how to run and change it |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) | Operating the Inspector itself: health, recovery, break-glass, threat model, CI gates |
 | [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a vulnerability, and how a change lands |
@@ -162,8 +172,16 @@ compose attached (`.github/workflows/release.yml`, OPERATIONS §5):
 |-------|------------|------|
 | BFF   | `docker.io/x3kcl/process-inspector-bff` | `ghcr.io/x3kcl/process-inspector-bff` |
 | Web   | `docker.io/x3kcl/process-inspector-web` | `ghcr.io/x3kcl/process-inspector-web` |
+| Demo seed | `docker.io/x3kcl/process-inspector-seed` | `ghcr.io/x3kcl/process-inspector-seed` |
 
 The command is under [Try it](#try-it).
+
+Every published image carries a signed build-provenance and SBOM attestation. To check that an
+image was built by this repository's workflows (needs the GitHub CLI):
+
+```bash
+gh attestation verify oci://docker.io/x3kcl/process-inspector-bff:1.2.3 --repo x3kcl/process-inspector
+```
 
 New versions are cut from the Actions tab (`cut-release` → patch/minor/major — green-CI
 gated, auto-computes the next semver, tags, publishes the images and the Release), and every green

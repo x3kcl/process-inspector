@@ -1,0 +1,56 @@
+/* The main navigation in the topbar (#870). The topbar is a dark bar in both themes, so the
+   colours here are literals tuned for it, like .topbar-link. */
+/* The nav sits beside the title when at least 600px are left for it, else on its own row;
+   it wraps inside itself. Tight lines and a small row gap keep the header about as tall as the
+   flat link row was, so the first view of a page keeps its height (instance page at 1024x700). */
+header.topbar {
+  row-gap: 8px;
+}
+.main-nav {
+  flex: 1 1 min(820px, calc(100% - 280px));
+  min-width: min(100%, 600px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 20px;
+  line-height: 16px;
+}
+.main-nav-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.main-nav-group-label {
+  color: #a9bac6;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.main-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.main-nav .topbar-link[aria-current='page'] {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.main-nav-disabled {
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: not-allowed;
+}
+/* The label is greyed; the reason keeps the full link colour so it stays readable. */
+.main-nav-disabled-label {
+  color: #a9bac6;
+}
+.main-nav-reason {
+  color: #c9d6df;
+  font-size: 11px;
+}

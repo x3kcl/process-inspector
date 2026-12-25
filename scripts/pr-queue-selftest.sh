@@ -21,6 +21,7 @@ esac
 STUB
 chmod +x "$T/bin/curl"
 export FIX="$T" PATH="$T/bin:$PATH" GITHUB_PERSONAL_ACCESS_TOKEN=selftest-token PQ_SLUG=o/r PQ_INTERVAL=0 PQ_TIMEOUT=0
+export PQ_PR_STATUS=   # off: these cases pin the comment scan; in CI .ci-lib exists and the real pr_status.py would go to the network
 
 fail=0
 # fixture <ci-conclusion> <merged> <labelled>

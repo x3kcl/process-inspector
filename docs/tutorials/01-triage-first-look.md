@@ -11,9 +11,10 @@ how to read its numbers honestly (lower bounds, "as of" stamps, jobs vs. instanc
 1. **Sign in.** You land on the triage page (`/`). Note the identity strip top right:
    "Signed in as **viewer** (VIEWER)".
 2. **Read the engine health strip** (header). Expect three engines — `Engine A (demo)` and
-   `Engine B (demo)` on Flowable 6.8.0, and `Engine 7 (demo)` on 7.1.0 — each with a DEV
-   environment badge, a version, and four job-lane
-   counts: `exec / timer / susp / DLQ`, unit-labeled **jobs**. The differing version badges
+   `Engine B (demo)` on Flowable 6.8.0, and `Engine 7 (Flowable 7.x)` on 7.1.0 — each with a DEV
+   environment badge, a version, and five job-lane
+   counts: `exec / timer / susp / DLQ / hist`, unit-labeled **jobs** (`hist n/a` on an engine
+   that has no history-job lane). The differing version badges
    are the point: the inspector is one pane over a fleet that is not on one release, and
    some capabilities are gated by engine version. A non-zero DLQ count is
    expected — the demo seeds deliberately-failing processes. If an engine shows
@@ -53,9 +54,10 @@ how to read its numbers honestly (lower bounds, "as of" stamps, jobs vs. instanc
    definition-version slice — drill-through is scope-explicit; you always know which scope
    you carried.
 9. **Try the omnibox.** Copy any Process ID from the grid, then paste it into the header
-   omnibox ("paste an instance / task / job ID or a business key…"). One match navigates
-   straight to the instance detail; the resolve banner tells you it checked "N of M
-   engines" — a not-found is only *confirmed* when every engine answered.
+   omnibox ("Paste an ID or business key — ⌘K") and press Enter. One match navigates
+   straight to the instance detail. Now paste something that does not exist: the result
+   panel says it was not found and ends with "resolved against N of M engines" — a
+   not-found is only *confirmed* when every engine answered.
 
 ## What you learned
 

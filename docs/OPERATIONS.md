@@ -23,7 +23,7 @@ R-SAFE-06/07 (REQUIREMENTS-REGISTER.md).
 > `sse_emitter_errors_total` + `sse_emitter_disconnects_total` (counters; issue #624 — a client
 > that went away counts once as a disconnect, any other send failure once as an error), `bulk_jobs_running` (gauge) + `bulk_item_outcomes_total`
 > (counter, tagged `state`, tallied once per finished job). **Structured JSON logs** (gated on the
-> `oidc` prod-like profile — dev/test/it-* stay human-readable) **and correlationId MDC
+> `oidc` production profile — dev/test/it-* stay human-readable) **and correlationId MDC
 > propagation across the virtual-thread fan-out** (`MdcPropagatingExecutors`, swapped into every
 > `Executors.newVirtualThreadPerTaskExecutor()` call site) are **built**. **`GET /api/diag`
 > (door gate: ADMIN on at least one engine) is built**: breaker states, cache AGES (triage
@@ -44,7 +44,9 @@ R-SAFE-06/07 (REQUIREMENTS-REGISTER.md).
   `engine_fanout_duration_seconds` (tags `engineId`,`leg`), `resilience4j_circuitbreaker_state`,
   `sse_emitters_active` + `sse_emitter_errors_total` + `sse_emitter_disconnects_total`, `bulk_jobs_running` +
   `bulk_item_outcomes_total`, `oidc_login_failures_total`, `snapshot_last_success_seconds`,
-  `audit_retention_purge_failures_total`, Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
+  `audit_retention_purge_failures_total`, `health_probe_cycle_seconds` (one health cycle over all engines; at most
+  `inspector.health.probe-parallelism` engines, default 8, are probed at once, and each probe reads the snapshot
+  store with one aggregate query), Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
   (as opposed to age, which `GET /api/diag` reports) remains TARGET, not wired.
 - Structured JSON logs (the `oidc` profile only — see status note above); every request gets a
   `correlationId` (accept `X-Request-Id` or generate), MDC-propagated across the virtual-thread
@@ -279,8 +281,8 @@ deploy can't loop reloads forever — and falls back to the standard `.error-ban
 a second sighting. `/api/meta` + `X-Inspector-Version` skew-mismatch → non-blocking reload
 banner remains NOT built (tracked separately from #265).
 **Versioned image releases:** pushing a `v*` tag runs `.github/workflows/release.yml` on the
-self-hosted runner — builds the two shipping images and publishes each to **both**
-`docker.io/x3kcl/process-inspector-{bff,web}` and `ghcr.io/x3kcl/process-inspector-{bff,web}`
+self-hosted runner — builds the three shipping images (BFF, web, and the demo seed for the release compose's `demo` profile) and publishes each to **both**
+`docker.io/x3kcl/process-inspector-{bff,web,seed}` and `ghcr.io/x3kcl/process-inspector-{bff,web,seed}`
 in one build (docker/metadata-action lists both names) (semver + `latest` for stable;
 prerelease tags like `v1.2.3-rc1` publish only their literal version, never move `latest`,
 and mark the GitHub Release as prerelease), then creates the Release with
@@ -288,9 +290,29 @@ and mark the GitHub Release as prerelease), then creates the Release with
 Hub; `PI_REGISTRY=ghcr.io/x3kcl` overrides). Auth: the workflow `GITHUB_TOKEN`
 (`packages: write`) for ghcr, plus the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` repo secrets
 (a Read-&-Write Docker Hub access token) for Docker Hub. One-time after first publish: flip
-both ghcr packages to public visibility, and set both Docker Hub repos (auto-created on first
+every ghcr package to public visibility, and set every Docker Hub repo (auto-created on first
 push) to Public.
-**Continuous edge builds:** every **green** merge-queue batch auto-publishes the same two
+**Attestations:** both publish workflows sign a build-provenance and a CycloneDX SBOM attestation
+for every pushed image (BFF, web, seed), under both registry names, and store them next to the
+image (`.github/actions/attest-image`, `actions/attest` with `push-to-registry`). The job needs
+`id-token: write` and `attestations: write` on top of `packages: write`; permissions are set per
+job, the workflow level grants nothing, and `cut-release.yml` grants the same set to the
+`release.yml` it calls. Every action in the two workflows and in the composite action is pinned to
+a commit SHA with the version as a trailing comment (Dependabot's `github-actions` entry moves
+both). Before the job goes on, `scripts/verify-image-attestations.sh <bff|web|seed> <digest>` runs
+`gh attestation verify` four times per image (provenance and SBOM, `oci://ghcr.io/...` and
+`oci://docker.io/...`, `--repo x3kcl/process-inspector`); in `release.yml` that is before the
+GitHub Release is created. By hand, for any published tag or digest:
+`gh attestation verify oci://docker.io/x3kcl/process-inspector-bff:<version> --repo x3kcl/process-inspector`
+(add `--predicate-type https://cyclonedx.org/bom` for the SBOM). The runners need `gh`.
+**Install smoke:** both publish workflows end the image part with `scripts/install-smoke.sh demo`
+against the tag they just pushed: the release compose file alone in an empty directory,
+`--profile demo`, then a bounded wait (`INSTALL_SMOKE_BUDGET`, default 600 s) until `/api/me`
+answers 200 for `operator` and `/api/triage` has an error group with every engine reachable.
+Compose project (`pi-smoke-s<slot>`) and UI port come from the runner slot; the stack is removed
+on every path. In `release.yml` the step runs before the GitHub Release is created, so a release
+whose quick start does not come up is not announced (the images are already pushed by then).
+**Continuous edge builds:** every **green** merge-queue batch auto-publishes the same three
 images to both registries as `:edge` + `:sha-<short7>` (`publish-edge.yml`; `workflow_run`-triggered
 by the `ci` run on the `mq/**` batch branch, so a red batch never ships a build — the green-main
 doctrine applied to publishing). The job waits (bounded, 5 minutes) until the queue has
@@ -419,7 +441,7 @@ verb-intent, never after the confirm token is typed) and resolves grants from th
 principal; bulk jobs survive session expiry, cancel requires a live session. Transport/header
 posture (R-OPS-16): app-level `nosniff`/`frame-ancestors`/`Referrer-Policy`/`Permissions-Policy`
 always on, **CSP now ENFORCES** (S5 — observation window over; a deploy can set
-`csp-report-only:true` to re-observe), the demo nginx MIRRORS the app header set on the SPA
+`csp-report-only:true` to re-observe, and an absent key means enforce), the demo nginx MIRRORS the app header set on the SPA
 document it serves directly, **HSTS off in the app by default** (the proxy owns it — never
 double-emit; the demo Traefik HSTS is a moderate 24 h, no preload), CORS off. Readiness = "mapping loaded (DB rows or file seed)" + a distinct **"mapping resolves
 zero effective grants / seed failed" health indicator + alert** (READY alone can't tell seeded-fine
@@ -811,12 +833,15 @@ occurrence rows through `scripts/attention-harm-search.py` / the neutrality test
 ## 9. Compose profiles
 Dev engine profiles in `docker/docker-compose.dev.yml`: **`flowable-6`** (6.8.0 pair,
 default via `docker/.env` `COMPOSE_PROFILES`) / **`flowable-7`** (7.1.0, :8083) /
-**`legacy`** (6.3.1 pre-cliff, :8084) / **`postgres`** (:5433). Plus **`prod-like`**
-(release image +
-Postgres + OIDC stub + reverse proxy with SSE buffering off, forwarded headers on) — the
-M4 dual-auth path, Flyway, and proxy behavior are exercised before prod, not in it.
+**`legacy`** (6.3.1 pre-cliff, :8084) / **`postgres`** (:5433).
+Production is its own file, `docker/docker-compose.prod.yml` (walk-through:
+[INSTALL.md](INSTALL.md)): release images, the `oidc` profile, Postgres with the role split of
+`deploy/sql/audit-roles.sql` (the BFF connects as `inspector_app`, Flyway migrates as the owner),
+and a Caddy proxy with TLS, forwarded headers on and SSE buffering off. Its `keycloak` profile adds
+an example identity provider. `scripts/prod-compose-selftest.sh` and
+`scripts/prod-keycloak-selftest.sh` (lint part) pin that wiring.
 Secrets per target: compose `.env` mode 600 gitignored; k8s `Secret` via `envFrom`.
-Every published port of the dev, flapdemo and release compose files binds
+Every published port of the dev, flapdemo, release and prod compose files binds
 `${PI_BIND_ADDRESS:-127.0.0.1}` (LAN access is the opt-in `PI_BIND_ADDRESS=0.0.0.0`); the default
 credentials in the dev compose are acceptable only because of that. `scripts/check-compose-bind.sh`
 (lint part) fails on a port published without a loopback bind address.

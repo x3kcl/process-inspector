@@ -69,7 +69,9 @@ class EngineListScopeFactsTest {
             "advice",
             "startedCurrent",
             "startedReference",
-            "throughput"));
+            "throughput",
+            "probeDurationMs",
+            "lastSuccessEpochMs"));
 
     @Autowired
     TestRestTemplate rest;
