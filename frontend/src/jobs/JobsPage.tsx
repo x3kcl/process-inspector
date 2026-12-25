@@ -15,6 +15,7 @@ import { QueryState } from '../components/QueryState'
 import { Ts } from '../lib/Ts'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { useUrlFilters } from '../lib/useUrlFilters'
+import './JobsPage.css'
 
 type JobsPageDto = components['schemas']['JobsPage']
 type Row = components['schemas']['JobRow']
@@ -173,7 +174,7 @@ export function JobsPage() {
   }
   const showAll = rest.size === 0 ? '/jobs' : `/jobs?${rest.toString()}`
   return (
-    <section>
+    <section className="jobs-page">
       <h1>Jobs</h1>
       <nav aria-label="Job views">
         {VIEWS.map((view, index) => (
