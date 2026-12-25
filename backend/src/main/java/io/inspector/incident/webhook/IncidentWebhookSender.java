@@ -61,6 +61,11 @@ public class IncidentWebhookSender {
         this.readTimeout = readTimeout;
     }
 
+    /** Sends one storm digest (P-71b), with the bounds of {@link #send}. */
+    public Outcome sendDigest(IncidentWebhookDigest digest) {
+        return Outcome.FAILED; // stub
+    }
+
     public Outcome send(IncidentWebhookEvent event) {
         byte[] body = event.toJson();
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {

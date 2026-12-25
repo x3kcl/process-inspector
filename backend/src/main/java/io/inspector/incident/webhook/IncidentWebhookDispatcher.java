@@ -8,6 +8,7 @@ import io.inspector.incident.IncidentState;
 import io.inspector.incident.webhook.IncidentWebhookEvent.Transition;
 import io.inspector.incident.webhook.IncidentWebhookSender.Outcome;
 import io.inspector.snapshot.AggregationSampledEvent;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -64,6 +65,17 @@ public class IncidentWebhookDispatcher {
         this.episodes = episodes;
         this.incidents = incidents;
         this.clock = clock;
+    }
+
+    IncidentWebhookDispatcher(
+            IncidentWebhookConfig config,
+            IncidentWebhookSender sender,
+            IncidentEpisodeRepository episodes,
+            IncidentRepository incidents,
+            Clock clock,
+            MeterRegistry metrics,
+            IncidentWebhookProperties properties) {
+        this(config, sender, episodes, incidents, clock);
     }
 
     /**
