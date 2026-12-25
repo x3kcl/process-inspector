@@ -1,5 +1,8 @@
 package io.inspector.action;
 
+import static io.inspector.action.TaskActionTargets.linkType;
+import static io.inspector.action.TaskActionTargets.taskWriteBody;
+
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.inspector.audit.AuditEntry;
@@ -24,9 +27,6 @@ import io.inspector.client.ProcessApiClient.JobLaneKind;
 import io.inspector.client.ProcessDefinitionRecord;
 import io.inspector.client.ProcessInstanceRecord;
 import io.inspector.client.TaskActionRequest;
-import io.inspector.client.TaskField;
-import io.inspector.client.TaskRecord;
-import io.inspector.client.TaskUpdateRequest;
 import io.inspector.client.VariableRecord;
 import io.inspector.client.VariableWriteRequest;
 import io.inspector.cmmn.CaseMigrationPrecheck;
@@ -85,6 +85,7 @@ public class CorrectiveActionService {
     private final TicketPolicy ticketPolicy;
     private final DangerousActionReauthGate reauth;
     private final CaseMigrationPrecheck casePrecheck;
+    private final TaskActionTargets tasks;
 
     public CorrectiveActionService(
             EngineRegistry registry,
@@ -104,6 +105,7 @@ public class CorrectiveActionService {
         this.ticketPolicy = ticketPolicy;
         this.reauth = reauth;
         this.casePrecheck = new CaseMigrationPrecheck(cmmnClient);
+        this.tasks = new TaskActionTargets(registry, client);
     }
 
     /**
@@ -222,7 +224,7 @@ public class CorrectiveActionService {
         String reason = normalizedReason(engine, verb, request);
         String ticketId = ticketPolicy.validate(request.ticketId(), engine.environment());
 
-        Target target;
+        ActionTarget target;
         try {
             target = restateTarget(scope, engine, verb, targetId, request);
         } catch (GuardRefusedException e) {
@@ -240,7 +242,7 @@ public class CorrectiveActionService {
         // may carry a definitionKey the instance-scope check above couldn't cheaply resolve
         // (DEFINITION-kind verbs never had a key to check at all before restateTarget resolved
         // it; most INSTANCE-kind verbs' restatement already reads processDefinitionId as part of
-        // their normal fetch, so populating Target.definitionKey there is free — see each target
+        // their normal fetch, so populating ActionTarget.definitionKey there is free — see each target
         // helper's javadoc for which. EDIT_VARIABLE/UNSTICK_EVENT and CMMN targets leave it null:
         // extending those would need a genuinely EXTRA engine round-trip or (CMMN) a different
         // protection concept entirely — #184 scoped that out; see its issue body). Still before
@@ -485,7 +487,7 @@ public class CorrectiveActionService {
     }
 
     /** Tier-3 on prod: target-specific typed token, verified against the SERVER-FRESH target (SPEC §6). */
-    private void requireConfirmToken(EngineConfig engine, ActionVerb verb, Target target, ActionRequest request) {
+    private void requireConfirmToken(EngineConfig engine, ActionVerb verb, ActionTarget target, ActionRequest request) {
         if (verb.tier() < 3 || engine.environment() != EngineEnvironment.PROD) {
             return;
         }
@@ -507,7 +509,7 @@ public class CorrectiveActionService {
      * real old values, and the tier-3 token is checked against live state — never the
      * grid snapshot.
      */
-    private Target restateTarget(
+    private ActionTarget restateTarget(
             ActionScope scope, EngineConfig engine, ActionVerb verb, String targetId, ActionRequest request) {
         try {
             // CMMN scope reads the /cmmn-management DLQ projection (by-id, cap-free) instead of the
@@ -534,7 +536,8 @@ public class CorrectiveActionService {
                     jobTarget(engine, JobLaneKind.TIMER, targetId, required(request.jobId(), "jobId"), verb);
                 case RESCHEDULE_TIMER -> {
                     // #732: the row carries the requested due date beside the old one (dueDate).
-                    Target t = jobTarget(engine, JobLaneKind.TIMER, targetId, required(request.jobId(), "jobId"), verb);
+                    ActionTarget t =
+                            jobTarget(engine, JobLaneKind.TIMER, targetId, required(request.jobId(), "jobId"), verb);
                     t.auditPayload().put("newDueDate", request.dueDate());
                     yield t;
                 }
@@ -542,9 +545,9 @@ public class CorrectiveActionService {
                     jobTarget(engine, deleteLane(request), targetId, required(request.jobId(), "jobId"), verb);
                 case SUSPEND, ACTIVATE, TERMINATE_DELETE -> instanceTarget(engine, targetId);
                 case EDIT_VARIABLE -> variableTarget(engine, targetId, request);
-                case COMPLETE_TASK -> taskTarget(engine, targetId, required(request.taskId(), "taskId"), request);
+                case COMPLETE_TASK -> tasks.taskTarget(engine, targetId, required(request.taskId(), "taskId"), request);
                 case REASSIGN_TASK, UNASSIGN_TASK ->
-                    taskAssignTarget(engine, verb, targetId, required(request.taskId(), "taskId"), request);
+                    tasks.taskAssignTarget(engine, verb, targetId, required(request.taskId(), "taskId"), request);
                 case CLAIM_TASK,
                         DELEGATE_TASK,
                         RESOLVE_TASK,
@@ -552,7 +555,7 @@ public class CorrectiveActionService {
                         ADD_IDENTITY_LINK,
                         REMOVE_IDENTITY_LINK,
                         DELETE_TASK ->
-                    taskAdminTarget(engine, verb, targetId, required(request.taskId(), "taskId"), request);
+                    tasks.taskAdminTarget(engine, verb, targetId, required(request.taskId(), "taskId"), request);
                 case ADD_PARTICIPANT, REMOVE_PARTICIPANT -> participantTarget(engine, targetId, request, verb, false);
                 case DELETE_HISTORY -> historyTarget(engine, targetId, false);
                 case DELETE_CASE_HISTORY -> historyTarget(engine, targetId, true);
@@ -573,7 +576,8 @@ public class CorrectiveActionService {
         }
     }
 
-    private Target jobTarget(EngineConfig engine, JobLaneKind lane, String instanceId, String jobId, ActionVerb verb) {
+    private ActionTarget jobTarget(
+            EngineConfig engine, JobLaneKind lane, String instanceId, String jobId, ActionVerb verb) {
         JobRecord job = client.getJob(engine, CallPriority.INTERACTIVE, lane, jobId);
         if (job == null) {
             throw new GuardRefusedException(
@@ -603,7 +607,7 @@ public class CorrectiveActionService {
                             + " is a failing job waiting to retry. Reschedule would change that retry. Nothing happened.");
         }
         // #184: free — the job response already carries processDefinitionId.
-        return new Target(payload, jobId, "job id", null, definitionKeyOf(job.processDefinitionId()));
+        return new ActionTarget(payload, jobId, "job id", null, definitionKeyOf(job.processDefinitionId()));
     }
 
     /**
@@ -613,7 +617,7 @@ public class CorrectiveActionService {
      * (the CMMN projection's owner key, where BPMN uses {@code processInstanceId}). The audit
      * payload records {@code scope:cmmn} and the case context so the delta is reconstructable.
      */
-    private Target cmmnJobTarget(EngineConfig engine, String caseInstanceId, String jobId, ActionVerb verb) {
+    private ActionTarget cmmnJobTarget(EngineConfig engine, String caseInstanceId, String jobId, ActionVerb verb) {
         CmmnJobRecord job = cmmnClient.getCmmnDeadLetterJob(engine, CallPriority.INTERACTIVE, jobId);
         if (job == null) {
             throw new GuardRefusedException(
@@ -638,10 +642,10 @@ public class CorrectiveActionService {
         payload.put("planItemInstanceId", job.planItemInstanceId());
         payload.put("elementId", job.elementId());
         payload.put("exceptionMessage", job.exceptionMessage());
-        return new Target(payload, jobId, "job id", null);
+        return new ActionTarget(payload, jobId, "job id", null);
     }
 
-    private Target instanceTarget(EngineConfig engine, String instanceId) {
+    private ActionTarget instanceTarget(EngineConfig engine, String instanceId) {
         ProcessInstanceRecord instance = client.getRuntimeProcessInstance(engine, CallPriority.INTERACTIVE, instanceId);
         if (instance == null) {
             throw new GuardRefusedException(
@@ -658,7 +662,7 @@ public class CorrectiveActionService {
         // Typed token = the business key; instances without one fall back to the instance id.
         String token = businessKey != null ? businessKey : instanceId;
         // #184: free — already read into the payload above.
-        return new Target(payload, token, "business key", null, definitionKeyOf(instance.processDefinitionId()));
+        return new ActionTarget(payload, token, "business key", null, definitionKeyOf(instance.processDefinitionId()));
     }
 
     /**
@@ -670,7 +674,7 @@ public class CorrectiveActionService {
      * variable is read {@code scope=local} so the CAS pre-check sees the exact row the write
      * will touch — never a process-scope value shadowed down the tree.
      */
-    private Target variableTarget(EngineConfig engine, String instanceId, ActionRequest request) {
+    private ActionTarget variableTarget(EngineConfig engine, String instanceId, ActionRequest request) {
         ActionRequest.VariableEdit edit = requiredEdit(request);
         String executionId = blankToNull(edit.executionId());
         boolean local = executionId != null;
@@ -726,120 +730,10 @@ public class CorrectiveActionService {
         payload.put("oldValue", secret ? AuditService.REDACTED : current);
         payload.put("expectedOldValue", secret ? AuditService.REDACTED : edit.expectedOldValue());
         payload.put("newValue", secret ? AuditService.REDACTED : edit.value());
-        return new Target(payload, null, null, current);
+        return new ActionTarget(payload, null, null, current);
     }
 
-    private Target taskTarget(EngineConfig engine, String instanceId, String taskId, ActionRequest request) {
-        TaskRecord task = client.getTask(engine, CallPriority.INTERACTIVE, taskId);
-        if (task == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.NOT_FOUND,
-                    "task-gone",
-                    "Task " + taskId + " is not open (already completed?). Nothing happened.");
-        }
-        String owner = task.processInstanceId();
-        if (owner != null && !instanceId.equals(owner)) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST,
-                    "task-instance-mismatch",
-                    "Task " + taskId + " belongs to instance " + owner + ", not " + instanceId + ".");
-        }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("schema", "complete-task/v1");
-        payload.put("taskId", taskId);
-        payload.put("taskName", task.name());
-        payload.put("variables", auditVariables(request.variables()));
-        // #184: free — the task response already carries processDefinitionId.
-        return new Target(payload, taskId, "task id", null, definitionKeyOf(task.processDefinitionId()));
-    }
-
-    /**
-     * Reassign / return-to-team restatement. {@code GET /runtime/tasks/{taskId}} returns only
-     * OPEN tasks, so a null here IS the active-task gate — a completed task can no longer have
-     * its assignee changed (R-SAFE: reassignment only on currently active user tasks). The
-     * audit payload records the old and new assignee so the delta is reconstructable.
-     */
-    private Target taskAssignTarget(
-            EngineConfig engine, ActionVerb verb, String instanceId, String taskId, ActionRequest request) {
-        TaskRecord task = client.getTask(engine, CallPriority.INTERACTIVE, taskId);
-        if (task == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.NOT_FOUND,
-                    "task-not-active",
-                    "Task " + taskId + " is not an active user task (completed or already gone?) — an assignee can"
-                            + " only be changed on a live task. Nothing happened.");
-        }
-        String owner = task.processInstanceId();
-        if (owner != null && !instanceId.equals(owner)) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST,
-                    "task-instance-mismatch",
-                    "Task " + taskId + " belongs to instance " + owner + ", not " + instanceId + ".");
-        }
-        String oldAssignee = task.assignee();
-        String newAssignee = verb == ActionVerb.REASSIGN_TASK
-                ? required(request.assignee(), "assignee").strip()
-                : null;
-        if (verb == ActionVerb.REASSIGN_TASK) {
-            requireIdentity(engine, "users", newAssignee);
-        }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("schema", verb.path() + "/v1");
-        payload.put("taskId", taskId);
-        payload.put("taskName", task.name());
-        payload.put("oldAssignee", oldAssignee);
-        payload.put("newAssignee", newAssignee);
-        // #184: free — the task response already carries processDefinitionId.
-        return new Target(payload, taskId, "task id", null, definitionKeyOf(task.processDefinitionId()));
-    }
-
-    /**
-     * Claim, delegate, resolve, property update, identity-link edit, and delete. The live task
-     * read is the active-task gate. IDM is consulted only when the probe said the engine bundles
-     * it — a missing IDM route is not "user missing".
-     */
-    private Target taskAdminTarget(
-            EngineConfig engine, ActionVerb verb, String instanceId, String taskId, ActionRequest request) {
-        TaskRecord task = liveTask(engine, instanceId, taskId);
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("schema", verb.path() + "/v1");
-        payload.put("taskId", taskId);
-        payload.put("taskName", task.name());
-        switch (verb) {
-            case CLAIM_TASK -> {
-                String assignee = blankToNull(request.assignee());
-                if (assignee != null) {
-                    requireIdentity(engine, "users", assignee);
-                }
-                payload.put("oldAssignee", task.assignee());
-                payload.put("newAssignee", assignee);
-            }
-            case DELEGATE_TASK -> {
-                String assignee = required(request.assignee(), "assignee").strip();
-                requireIdentity(engine, "users", assignee);
-                payload.put("oldAssignee", task.assignee());
-                payload.put("newAssignee", assignee);
-            }
-            case RESOLVE_TASK -> {
-                String state = task.delegationState();
-                if (state == null || !"pending".equalsIgnoreCase(state)) {
-                    throw new GuardRefusedException(
-                            HttpStatus.BAD_REQUEST,
-                            "not-delegated",
-                            "Task " + taskId + " is not delegated. Delegate it first. Nothing happened.");
-                }
-                payload.put("delegationState", state);
-            }
-            case UPDATE_TASK -> payload.put("changes", taskChanges(engine, task, request));
-            case ADD_IDENTITY_LINK, REMOVE_IDENTITY_LINK -> payload.put("link", checkedLink(engine, verb, request));
-            case DELETE_TASK -> payload.put("processInstanceId", task.processInstanceId());
-            default -> throw new IllegalStateException("not a task-admin verb: " + verb);
-        }
-        String token = verb == ActionVerb.DELETE_TASK ? taskId : null;
-        return new Target(payload, token, "task id", null, definitionKeyOf(task.processDefinitionId()));
-    }
-
-    private Target historyTarget(EngineConfig engine, String id, boolean cmmn) {
+    private ActionTarget historyTarget(EngineConfig engine, String id, boolean cmmn) {
         CaseInstanceRecord caseRow =
                 cmmn ? cmmnClient.getHistoricCmmnCaseInstance(engine, CallPriority.HOUSEKEEPING, id) : null;
         ProcessInstanceRecord instance =
@@ -860,7 +754,7 @@ public class CorrectiveActionService {
         payload.put("schema", cmmn ? "delete-case-history/v1" : "delete-history/v1");
         payload.put("id", id);
         Object definitionId = cmmn ? caseRow.caseDefinitionId() : instance.processDefinitionId();
-        return new Target(payload, id, "instance id", null, definitionKeyOf(definitionId));
+        return new ActionTarget(payload, id, "instance id", null, definitionKeyOf(definitionId));
     }
 
     private static GuardRefusedException notOnProcess(ActionVerb verb) {
@@ -870,7 +764,7 @@ public class CorrectiveActionService {
                 "'" + verb.path() + "' is a CMMN case verb. Nothing happened.");
     }
 
-    private Target caseOpsTarget(EngineConfig engine, ActionVerb verb, String caseId, ActionRequest request) {
+    private ActionTarget caseOpsTarget(EngineConfig engine, ActionVerb verb, String caseId, ActionRequest request) {
         CaseInstanceRecord row = cmmnClient.getCmmnCaseInstance(engine, CallPriority.INTERACTIVE, caseId);
         if (row == null) {
             throw new GuardRefusedException(
@@ -910,7 +804,7 @@ public class CorrectiveActionService {
             payload.put("fromCaseDefinitionId", fromId);
             payload.put("toCaseDefinitionId", toId);
             payload.put("activePlanItemDefinitionIds", active);
-            return new Target(payload, caseId, "case id", null);
+            return new ActionTarget(payload, caseId, "case id", null);
         }
         if (verb == ActionVerb.EDIT_CASE_VARIABLE) {
             ActionRequest.VariableEdit edit = requiredEdit(request);
@@ -928,7 +822,7 @@ public class CorrectiveActionService {
             payload.put("newValue", secret ? AuditService.REDACTED : edit.value());
         }
         String businessKey = row.businessKey() == null ? caseId : row.businessKey();
-        return new Target(payload, businessKey, "business key", current);
+        return new ActionTarget(payload, businessKey, "business key", current);
     }
 
     private static String planAction(ActionRequest request, String... allowed) {
@@ -948,7 +842,7 @@ public class CorrectiveActionService {
                 "plan.action must be one of " + String.join(", ", allowed) + ".");
     }
 
-    private Target participantTarget(
+    private ActionTarget participantTarget(
             EngineConfig engine, String instanceId, ActionRequest request, ActionVerb verb, boolean cmmn) {
         ActionRequest.IdentityLink link = request.link();
         if (link == null) {
@@ -969,7 +863,7 @@ public class CorrectiveActionService {
                     "The starter link is history, not a permission. Nothing happened.");
         }
         if (verb == ActionVerb.ADD_PARTICIPANT) {
-            requireIdentity(engine, "users", user);
+            tasks.requireIdentity(engine, "users", user);
         }
         if (cmmn) {
             if (cmmnClient.getCmmnCaseInstance(engine, CallPriority.INTERACTIVE, instanceId) == null) {
@@ -989,15 +883,7 @@ public class CorrectiveActionService {
         payload.put("user", user);
         payload.put("type", type);
         payload.put("scope", cmmn ? "cmmn" : "bpmn");
-        return new Target(payload, null, null, null);
-    }
-
-    private static String linkType(ActionRequest request) {
-        ActionRequest.IdentityLink link = request.link();
-        if (link == null || blankToNull(link.type()) == null) {
-            return "participant";
-        }
-        return link.type().strip();
+        return new ActionTarget(payload, null, null, null);
     }
 
     /**
@@ -1014,128 +900,7 @@ public class CorrectiveActionService {
         return prefixed.length() <= 4000 ? prefixed : prefixed.substring(0, 4000);
     }
 
-    private TaskRecord liveTask(EngineConfig engine, String instanceId, String taskId) {
-        TaskRecord task = client.getTask(engine, CallPriority.INTERACTIVE, taskId);
-        if (task == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.NOT_FOUND,
-                    "task-gone",
-                    "Task " + taskId + " is not open (already completed?). Nothing happened.");
-        }
-        String owner = task.processInstanceId();
-        if (owner != null && !instanceId.equals(owner)) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST,
-                    "task-instance-mismatch",
-                    "Task " + taskId + " belongs to instance " + owner + ", not " + instanceId + ".");
-        }
-        return task;
-    }
-
-    /** Skip the lookup when IDM was not probed present. Never treat "IDM absent" as "user missing". */
-    private void requireIdentity(EngineConfig engine, String family, String identityId) {
-        var caps = registry.healthOf(engine.id()).capabilities();
-        if (caps == null || !caps.idm() || identityId == null || identityId.isBlank()) {
-            return;
-        }
-        if (!client.idmIdentityExists(engine, CallPriority.INTERACTIVE, family, identityId)) {
-            String kind = "groups".equals(family) ? "Group" : "User";
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST,
-                    "identity-missing",
-                    kind + " '" + identityId + "' is not in this engine's IDM. Nothing happened.");
-        }
-    }
-
-    private Map<String, Object> taskChanges(EngineConfig engine, TaskRecord task, ActionRequest request) {
-        ActionRequest.TaskPatch patch = request.task();
-        if (patch == null) {
-            throw missingField("task");
-        }
-        Map<String, Object> changes = new LinkedHashMap<>();
-        putChange(changes, "name", task.name(), patch.name());
-        putChange(changes, "description", task.description(), patch.description());
-        putChange(changes, "owner", task.owner(), patch.owner());
-        putChange(changes, "dueDate", task.dueDate(), patch.dueDate());
-        putChange(changes, "category", task.category(), patch.category());
-        if (patch.priority() != null) {
-            Map<String, Object> pair = new LinkedHashMap<>();
-            pair.put("old", task.priority());
-            pair.put("new", patch.priority());
-            changes.put("priority", pair);
-        }
-        if (changes.isEmpty()) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST, "task-patch-empty", "Name a field to change. Nothing happened.");
-        }
-        if (patch.dueDate() != null && !patch.dueDate().isBlank()) {
-            try {
-                java.time.Instant.parse(patch.dueDate());
-            } catch (RuntimeException e) {
-                throw new GuardRefusedException(
-                        HttpStatus.BAD_REQUEST, "due-date-invalid", "Due date must be an ISO-8601 instant.");
-            }
-        }
-        if (patch.owner() != null && !patch.owner().isBlank()) {
-            requireIdentity(engine, "users", patch.owner().strip());
-        }
-        return changes;
-    }
-
-    private static void putChange(Map<String, Object> changes, String field, String old, String incoming) {
-        if (incoming == null) {
-            return;
-        }
-        Map<String, Object> pair = new LinkedHashMap<>();
-        pair.put("old", old);
-        pair.put("new", incoming);
-        changes.put(field, pair);
-    }
-
-    private Map<String, Object> checkedLink(EngineConfig engine, ActionVerb verb, ActionRequest request) {
-        ActionRequest.IdentityLink link = request.link();
-        if (link == null) {
-            throw missingField("link");
-        }
-        String family = link.family();
-        if (!"users".equals(family) && !"groups".equals(family)) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST, "link-family-invalid", "link.family must be users or groups.");
-        }
-        String identityId = required(link.identityId(), "link.identityId").strip();
-        String type =
-                blankToNull(link.type()) == null ? "candidate" : link.type().strip();
-        if (!"candidate".equals(type) && !"assignee".equals(type) && !"owner".equals(type)) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST, "link-type-invalid", "link.type must be candidate, assignee or owner.");
-        }
-        if (verb == ActionVerb.ADD_IDENTITY_LINK) {
-            requireIdentity(engine, family, identityId);
-        }
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("family", family);
-        body.put("identityId", identityId);
-        body.put("type", type);
-        return body;
-    }
-
-    private static TaskUpdateRequest taskWriteBody(ActionRequest.TaskPatch patch) {
-        return new TaskUpdateRequest(
-                null,
-                taskField(patch.name()),
-                taskField(patch.description()),
-                taskField(patch.owner()),
-                taskField(patch.dueDate()),
-                taskField(patch.category()),
-                patch.priority());
-    }
-
-    /** Null leaves the field unchanged (key absent); blank clears it (key sent as null). */
-    private static TaskField taskField(String value) {
-        return value == null ? null : new TaskField(blankToNull(value));
-    }
-
-    private Target executionTarget(EngineConfig engine, String instanceId, ActionRequest request) {
+    private ActionTarget executionTarget(EngineConfig engine, String instanceId, ActionRequest request) {
         String executionId = required(request.executionId(), "executionId");
         ActionRequest.EventTrigger event = request.event();
         if (event == null || blankToNull(event.type()) == null) {
@@ -1166,10 +931,10 @@ public class CorrectiveActionService {
         payload.put("eventType", event.type());
         payload.put("eventName", event.name());
         payload.put("activityId", execution.activityId());
-        return new Target(payload, null, null, null);
+        return new ActionTarget(payload, null, null, null);
     }
 
-    private Target definitionTarget(EngineConfig engine, String definitionId, ActionRequest request) {
+    private ActionTarget definitionTarget(EngineConfig engine, String definitionId, ActionRequest request) {
         ProcessDefinitionRecord definition =
                 client.getProcessDefinition(engine, CallPriority.INTERACTIVE, definitionId);
         if (definition == null) {
@@ -1189,7 +954,7 @@ public class CorrectiveActionService {
         if (effectiveAt != null) {
             payload.put("effectiveAt", effectiveAt);
         }
-        return new Target(payload, key, "definition key", null, key);
+        return new ActionTarget(payload, key, "definition key", null, key);
     }
 
     /* ------------------------------- dispatch ------------------------------- */
@@ -1407,7 +1172,7 @@ public class CorrectiveActionService {
      * The instance's timer job on the same activity after a reschedule, or null when it is not
      * exactly one other job (or the read fails — the verb already succeeded, never fail it here).
      */
-    private String replacementTimerJob(EngineConfig engine, String instanceId, Target target) {
+    private String replacementTimerJob(EngineConfig engine, String instanceId, ActionTarget target) {
         try {
             Object oldId = target.auditPayload().get("jobId");
             Object element = target.auditPayload().get("elementId");
@@ -1429,7 +1194,7 @@ public class CorrectiveActionService {
 
     /** The explicit delta statement for the outcome toast (SPEC §6 tier 0 — never a bare "success"). */
     private static String deltaStatement(
-            ActionVerb verb, String targetId, ActionRequest request, Target target, String newJobId) {
+            ActionVerb verb, String targetId, ActionRequest request, ActionTarget target, String newJobId) {
         return switch (verb) {
             case RETRY_JOB ->
                 "Job " + request.jobId() + " moved back to the executable queue; engine-default retries restored."
@@ -1540,7 +1305,7 @@ public class CorrectiveActionService {
                 + link.identityId().strip() + "' " + verb + " task " + request.taskId() + ".";
     }
 
-    private static String changePhrase(Target target) {
+    private static String changePhrase(ActionTarget target) {
         Object raw = target.auditPayload().get("changes");
         if (!(raw instanceof Map<?, ?> changes) || changes.isEmpty()) {
             return "no fields";
@@ -1563,7 +1328,7 @@ public class CorrectiveActionService {
     }
 
     /** Old-assignee phrasing for the outcome toast — the server-fresh value captured at restatement. */
-    private static String assigneeWas(Target target) {
+    private static String assigneeWas(ActionTarget target) {
         Object old = target.auditPayload().get("oldAssignee");
         return old != null ? "'" + old + "'" : "unassigned";
     }
@@ -1611,19 +1376,19 @@ public class CorrectiveActionService {
         return edit;
     }
 
-    private static String required(String value, String field) {
+    static String required(String value, String field) {
         if (blankToNull(value) == null) {
             throw missingField(field);
         }
         return value;
     }
 
-    private static GuardRefusedException missingField(String field) {
+    static GuardRefusedException missingField(String field) {
         return new GuardRefusedException(
                 HttpStatus.BAD_REQUEST, "missing-field", "This verb requires '" + field + "' in the request body.");
     }
 
-    private static String blankToNull(String value) {
+    static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
 
@@ -1657,7 +1422,7 @@ public class CorrectiveActionService {
     }
 
     /** Audit copy of task-completion overrides: values of secret-named variables redacted. */
-    private static List<Map<String, Object>> auditVariables(List<ActionRequest.TypedVariable> variables) {
+    static List<Map<String, Object>> auditVariables(List<ActionRequest.TypedVariable> variables) {
         if (variables == null) {
             return List.of();
         }
@@ -1678,35 +1443,10 @@ public class CorrectiveActionService {
      * FlowSurgeryService#resolveStartDefinition}'s identical split). Null-safe: several target
      * helpers don't always have a definitionId to give (e.g. an unowned job — see each caller).
      */
-    private static String definitionKeyOf(Object rawDefinitionId) {
+    static String definitionKeyOf(Object rawDefinitionId) {
         if (rawDefinitionId == null) return null;
         String s = String.valueOf(rawDefinitionId);
         int idx = s.indexOf(':');
         return idx > 0 ? s.substring(0, idx) : s;
-    }
-
-    /**
-     * Server-fresh restatement of the verb's target: the audit payload (old values
-     * included), the tier-3 typed-token expectation, and the CAS current value.
-     */
-    private record Target(
-            Map<String, Object> auditPayload,
-            String confirmToken,
-            String confirmTokenName,
-            Object currentVariableValue,
-            // #172/#184: the resolved definition key, when the target's own restatement carries
-            // one for free — jobTarget/instanceTarget/taskTarget/taskAssignTarget/definitionTarget
-            // all populate it (see each). variableTarget/executionTarget/cmmnJobTarget leave it
-            // null (execution responses don't carry a definitionId; CMMN is a different scope
-            // entirely) — extending those needs a genuinely EXTRA engine round-trip or a whole
-            // new protection concept, scoped out of #184.
-            String definitionKey) {
-        Target(
-                Map<String, Object> auditPayload,
-                String confirmToken,
-                String confirmTokenName,
-                Object currentVariableValue) {
-            this(auditPayload, confirmToken, confirmTokenName, currentVariableValue, null);
-        }
     }
 }

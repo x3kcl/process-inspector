@@ -42,7 +42,7 @@ class MainClassLineLimitArchTest {
     private static final List<Allowance> ALLOWLIST = List.of(
             new Allowance(
                     "io.inspector.action.CorrectiveActionService",
-                    1712,
+                    1452,
                     "2026-12-25: corrective-action verb rail, outside the four #475 seams; grew from"
                             + " 1565 lines (2026-10-23) while unpinned; the split is issue #839"),
             new Allowance(
