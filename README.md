@@ -2,10 +2,79 @@
 
 [![CI](https://github.com/x3kcl/process-inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/x3kcl/process-inspector/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/x3kcl/process-inspector)](https://github.com/x3kcl/process-inspector/releases/latest)
+[![tested against Flowable 6.3 | 6.8 | 7.1 | 7.2 | 8.0](https://img.shields.io/badge/tested%20against-Flowable%206.3%20%7C%206.8%20%7C%207.1%20%7C%207.2%20%7C%208.0-blue)](https://github.com/x3kcl/process-inspector/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/x3kcl/process-inspector)](LICENSE)
 
-A centralized management plane (BAW-Inspector-style) to search, troubleshoot and **fix** process
-instances across **multiple independent Flowable engines** — strictly via the Flowable V6 REST API.
+An operations console for fleets of Flowable engines. One screen shows what is failing across
+**several independent engines**, grouped by error class; from there you open an instance, see
+why it failed, and **fix** it (retry, edit a variable, move the token, migrate), with roles, a
+guard before every risky action, and an audit trail. It talks to the engines strictly over the
+Flowable REST API (6.3 to 8.0): nothing is installed in an engine, and no engine database is
+touched.
+
+| Triage: failures across the fleet by error class | Instance detail: where and why it failed | Guard: verify a change before it is sent |
+|---|---|---|
+| [![Triage landing](docs/img/triage.png)](docs/img/triage.png) | [![Instance detail](docs/img/instance-detail.png)](docs/img/instance-detail.png) | [![Guard modal](docs/img/guard-modal.png)](docs/img/guard-modal.png) |
+
+Screenshots are frames of the feature videos in `presentation/videos/` (recorded 2026-09, v0.11.1).
+
+## Try it
+
+**Public demo:** <https://pi.naumann.cloud>. Sign in as `viewer`, `responder` or `operator`,
+password `demo`. The [tutorials](docs/tutorials/) walk through it step by step.
+
+**On your machine, from the released images** (Docker Hub and ghcr.io):
+
+```bash
+curl -LO https://github.com/x3kcl/process-inspector/releases/latest/download/docker-compose.release.yml
+INSPECTOR_DEV_PASSWORD=pick-one docker compose -f docker-compose.release.yml up -d
+# UI on http://localhost:8080 (loopback only; PI_BIND_ADDRESS=0.0.0.0 to serve the LAN, behind TLS).
+# Sign in as viewer / responder / operator / admin with the password you picked.
+# Point INSPECTOR_ENGINE_{A,B}_BASE_URL + ENGINE_{A,B}_PASSWORD at your engines;
+# pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
+```
+
+## How it compares
+
+Facts only; check each project's own pages for its current state.
+
+- **Flowable 6.x Admin app** (part of the open-source 6.x UI apps): talks to one configured
+  engine endpoint at a time, and Flowable 7 and later no longer ship it. The Inspector reads
+  6.3 to 8.0 engines side by side in one view.
+- **Flowatch** describes itself as "the browser GUI for Flowable 7+ OSS": one engine, and the
+  browser holds the engine credentials. In the Inspector the server (BFF) holds them; the
+  browser never sees an engine credential, and every operator action passes a role check, a
+  guard and the audit trail.
+- **Flowable Hub** is the operations product of Flowable's commercial offering. The
+  Inspector is Apache-2.0 and works against the open-source engines over their REST API.
+
+## Versions and upgrades
+
+- **Flowable engines:** every change is tested against real 6.3, 6.8, 7.1, 7.2 and 8.0 engines
+  before it lands on `main` (the badge above; `scripts/readme-tested-against-selftest.sh` keeps it equal to
+  the harness in `docker/docker-compose.dev.yml`).
+- **Supported releases:** security fixes go to the latest minor line only
+  ([SECURITY.md](SECURITY.md)).
+- **Upgrading:** read the release's upgrade notes in [CHANGELOG.md](CHANGELOG.md), back up
+  the `inspector` database, then swap the image tag. Schema changes are applied at start.
+
+## Status
+
+Latest release: [v0.12.0](https://github.com/x3kcl/process-inspector/releases/tag/v0.12.0)
+(2026-12-17): secret-named variables masked on every read surface, per-engine read scope,
+definition heat, and the `METRICS` grant. What changed per release:
+[CHANGELOG.md](CHANGELOG.md). Attention ordering is shipped and **flag-off**
+(`inspector.triage.attention-ordering`).
+
+The product shape is the v2 train in [docs/SPECIFICATION.md](docs/SPECIFICATION.md) §12:
+the three-stage UI (`/` triage · `/search` · `/inspect/{engineId}/{id}`), the verb catalog
+behind the guard ladder and the fail-closed audit, tracked bulk operations, saved/shared
+views, person task search (`/tasks`), CMMN case detail, migration, registry and access
+administration, and break-glass. Per-slice provenance:
+[docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md).
+
+Open work: the 2026-12 improvement package
+([docs/IMPROVEMENT-PACKAGE-2026-12.md](docs/IMPROVEMENT-PACKAGE-2026-12.md)).
 
 ## Documents
 
@@ -35,12 +104,12 @@ instances across **multiple independent Flowable engines** — strictly via the 
 ## Repo layout
 
 ```
-backend/    Spring Boot 4.1 BFF — Engine Registry, health probe, fan-out search aggregator (M1+M2)
-frontend/   Vite + React + TS — Search panel, AG-Grid results, split-pane shell (M2)
-docker/     Dev harness: compose profiles, seed BPMN (docker/processes/), seed.sh (M0)
+backend/    Spring Boot 4.1 BFF (Java 25): engine registry, fan-out reads, corrective actions, audit
+frontend/   Vite + React + TypeScript SPA: triage, search, instance and case detail, admin
+docker/     Dev harness (compose profiles per Flowable version, seed.sh), release and demo compose files
 ```
 
-## Quick start
+## Development quick start
 
 ```bash
 # 1. Two demo Flowable 6.8 engines on :8081/:8082 (the default profile, flowable-6 —
@@ -78,7 +147,7 @@ executor-starvation alarms per engine.
 ### Docker image
 
 ```bash
-# Multi-stage build (maven builder → JRE 21 alpine, runs as non-root, port 8080):
+# Multi-stage build (maven builder → JRE 25 alpine, runs as non-root, port 8080):
 docker build -t process-inspector .
 docker run -p 8080:8080 -e ENGINE_A_PASSWORD=test -e ENGINE_B_PASSWORD=test process-inspector
 ```
@@ -94,15 +163,10 @@ compose attached (`.github/workflows/release.yml`, OPERATIONS §5):
 | BFF   | `docker.io/x3kcl/process-inspector-bff` | `ghcr.io/x3kcl/process-inspector-bff` |
 | Web   | `docker.io/x3kcl/process-inspector-web` | `ghcr.io/x3kcl/process-inspector-web` |
 
-```bash
-curl -LO https://github.com/x3kcl/process-inspector/releases/latest/download/docker-compose.release.yml
-INSPECTOR_DEV_PASSWORD=pick-one docker compose -f docker-compose.release.yml up -d
-# UI on :8080; pulls from Docker Hub by default — PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
-# Point INSPECTOR_ENGINE_{A,B}_BASE_URL + ENGINE_{A,B}_PASSWORD at your engines
-```
+The command is under [Try it](#try-it).
 
 New versions are cut from the Actions tab (`cut-release` → patch/minor/major — green-CI
-gated, auto-computes the next semver, tags, publishes, drafts the Release), and every green
+gated, auto-computes the next semver, tags, publishes the images and the Release), and every green
 merge-queue batch that lands on `main` additionally publishes moving `:edge` + `:sha-<short>`
 images (`publish-edge.yml`) for tracking the latest verified build.
 
@@ -142,24 +206,6 @@ On the public demo only `viewer`, `responder` and `operator` are public, with th
 them. A deployment can split its logins the same way: `inspector.security.public-users` sign
 in with `inspector.security.public-password` only, every other user with
 `inspector.security.dev-password` only (OPERATIONS §5).
-
-## Status
-
-Latest release: [v0.11.1](https://github.com/x3kcl/process-inspector/releases/tag/v0.11.1)
-(2026-08-08). The line since v0.9.0 is the incident ledger, self-heal lanes, the CI
-dashboard, and the demo deploy hardening (durable engine state, subnet pin, sequenced
-healthchecks). Attention ordering is shipped and **flag-off**
-(`inspector.triage.attention-ordering`).
-
-The product shape is still the v2 train in [docs/SPECIFICATION.md](docs/SPECIFICATION.md) §12:
-the three-stage UI (`/` triage · `/search` · `/inspect/{engineId}/{id}`), the verb catalog
-behind the guard ladder and the fail-closed audit, tracked bulk operations, saved/shared
-views, person task search (`/tasks`), CMMN case detail, single-instance migration, registry
-and access administration, and break-glass. Per-slice provenance:
-[docs/IMPLEMENTATION-PLAN.md](docs/IMPLEMENTATION-PLAN.md).
-
-Open follow-up from the 2026-10-21 maturity review:
-[maturity-2026-10](https://github.com/x3kcl/process-inspector/issues?q=is%3Aissue+is%3Aopen+label%3Amaturity-2026-10).
 
 ## License
 
