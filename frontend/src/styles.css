@@ -432,7 +432,8 @@ a {
   flex-wrap: wrap;
   align-items: center;
 }
-/* #690: one line on detail routes — name + alarms only, the lane/throughput detail is on Stage 0.
+/* #690, #953: one line on every route except home — name + alarms only, the lane/throughput
+   detail is on Stage 0.
    Scrolls rather than clips, so an engine past the edge (and its alarm) stays reachable. */
 .engine-strip-compact {
   flex-wrap: nowrap;

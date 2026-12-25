@@ -25,8 +25,9 @@ const OLDEST_EXEC_WARN_S = 300
  */
 export function HeaderStrip() {
   const { data, error, isPending } = useEngines()
-  // #690: detail routes get a one-line strip so the diagram and tabs sit higher.
-  const compact = useLocation().pathname.startsWith('/inspect/')
+  // #690, #953: every route except home gets a one-line strip, so the page content sits
+  // higher. Home keeps the full cards: lanes, throughput and the health link are read there.
+  const compact = useLocation().pathname !== '/'
   return (
     <div
       className={`engine-strip${compact ? ' engine-strip-compact' : ''}`}
