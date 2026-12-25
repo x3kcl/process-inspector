@@ -4269,6 +4269,7 @@ export interface components {
         WhyStuck: {
             /** Format: int32 */
             deadLetterJobs?: number;
+            exceptionClass?: string;
             exceptionFirstLine?: string;
             failingActivityId?: string;
             failureTime?: string;
@@ -4277,6 +4278,7 @@ export interface components {
             retriesRemaining?: number;
             /** Format: int32 */
             retryingJobs?: number;
+            rootCause?: string;
         };
     };
     responses: never;
