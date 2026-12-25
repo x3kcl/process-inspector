@@ -6,7 +6,6 @@
 export const RAW_TABLES: Record<string, number> = {
   'admin/AdminAccessPage.tsx': 1,
   'admin/AdminEnginesPage.tsx': 1,
-  'admin/EngineSystemPage.tsx': 1,
   'admin/RemediationDemandPage.tsx': 2,
   'case/CaseVersionsPage.tsx': 2,
   'catalog/DefinitionDetailPage.tsx': 2,
