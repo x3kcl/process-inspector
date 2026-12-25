@@ -154,6 +154,39 @@ groups:
           summary: "The snapshot sampler has not succeeded for over 3 minutes"
           runbook: "RUNBOOK.md §7"
 
+      # Incident ledger (P-70). The gauges are refreshed every 30 s from the ledger, and the ledger
+      # is written by the snapshot sampler: while SnapshotSamplerStalled fires, these two show the
+      # last known state, not the current one. A regressed class came back after a human resolved it.
+      - alert: IncidentRegressed
+        expr: inspector_incidents{state="REGRESSED"} > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An error class that was resolved is failing again"
+          runbook: "RUNBOOK.md §7"
+
+      # Not "an incident exists": the oldest one has had no resolve for a whole day. The series is
+      # absent while no episode is open, so there is nothing to fire on then.
+      - alert: IncidentOpenTooLong
+        expr: inspector_incident_oldest_open_age_seconds > 86400
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An incident has been open for more than 24 hours"
+          runbook: "RUNBOOK.md §7"
+
+      # P-75: the reconciler closed a PENDING audit row as unknown — an action was dispatched and
+      # the BFF never learned how it ended (crash, lost connection). Each one needs a human look.
+      - alert: AuditPendingSwept
+        expr: increase(audit_pending_swept_total[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "An action's outcome is unknown: its audit row was swept from PENDING"
+          runbook: "RUNBOOK.md §7"
+
       # An empty purge (nothing aged out) does not increment the counter.
       - alert: AuditRetentionPurgeFailing
         expr: increase(audit_retention_purge_failures_total[1h]) > 0

@@ -1,0 +1,6 @@
+/* #934: the one-line product description at the top of the landing page. */
+.triage-subtitle {
+  margin: 0 0 8px;
+  color: var(--color-text-body);
+  font-size: 14px;
+}

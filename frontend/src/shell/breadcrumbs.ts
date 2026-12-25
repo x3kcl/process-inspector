@@ -56,6 +56,7 @@ export function caseCrumbs(input: {
   caseLabel: string
 }): Crumb[] {
   return [
+    { label: 'Cases', to: '/cases' },
     {
       label: input.engineName && input.engineName !== '' ? input.engineName : input.engineId,
       to: engineSearch(input.engineId),

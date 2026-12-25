@@ -44,9 +44,17 @@ R-SAFE-06/07 (REQUIREMENTS-REGISTER.md).
   `engine_fanout_duration_seconds` (tags `engineId`,`leg`), `resilience4j_circuitbreaker_state`,
   `sse_emitters_active` + `sse_emitter_errors_total` + `sse_emitter_disconnects_total`, `bulk_jobs_running` +
   `bulk_item_outcomes_total`, `oidc_login_failures_total`, `snapshot_last_success_seconds`,
-  `audit_retention_purge_failures_total`, `health_probe_cycle_seconds` (one health cycle over all engines; at most
+  `audit_retention_purge_failures_total`, `action_outcomes_total` (tags `action`,`outcome`; one per audit row
+  closed by a single action or a bulk envelope, counted after the row is saved; config events are not counted) +
+  `audit_pending_swept_total` (PENDING rows the reconciler closed as `unknown`; these are not in
+  `action_outcomes_total`), `health_probe_cycle_seconds` (one health cycle over all engines; at most
   `inspector.health.probe-parallelism` engines, default 8, are probed at once, and each probe reads the snapshot
-  store with one aggregate query), Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
+  store with one aggregate query), the fleet gauges `inspector_engine_reachable` (tag `engineId`) +
+  `inspector_engine_job_lane` (tags `engineId`,`lane`) + `inspector_incidents` (tag `state`) +
+  `inspector_incident_oldest_open_age_seconds` (refreshed every 30 s from the cached health map and the incident
+  ledger, no engine call; an engine that is unreachable or whose last probe is older than 2 minutes keeps
+  `inspector_engine_reachable` at 0 and loses its lane series, and the age series is absent while no incident is open),
+  Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
   (as opposed to age, which `GET /api/diag` reports) remains TARGET, not wired.
 - Structured JSON logs (the `oidc` profile only — see status note above); every request gets a
   `correlationId` (accept `X-Request-Id` or generate), MDC-propagated across the virtual-thread
@@ -110,6 +118,29 @@ carrying #772. Grant `METRICS` to the scrape account before upgrading, or the
 `metrics` user, password from `INSPECTOR_DEV_PASSWORD`), Grafana with anonymous view on `127.0.0.1:3000`, an
 OpenTelemetry collector, and Jaeger. The three dashboards are provisioned. They read the
 metrics above. Cache hit rate is still not a meter, so it is not a panel.
+
+**Observability pack (#943).** Every GitHub Release carries `process-inspector-observability.tar.gz`
+(`scripts/observability-bundle.sh`: `git archive` of `deploy/prometheus/` and `deploy/grafana/`
+as whole directories, so a rule file or dashboard added later ships without a change to the
+script; the rule unit test and the demo scrape config stay out). Using it without a clone:
+
+```bash
+curl -fsSLO https://github.com/x3kcl/process-inspector/releases/latest/download/process-inspector-observability.tar.gz
+tar -xzf process-inspector-observability.tar.gz && cd process-inspector-observability
+```
+
+- `deploy/prometheus/alert-rules.yml`: load it through `rule_files` of your Prometheus. The rules
+  select `job="process-inspector"`, so keep that job name.
+- `deploy/prometheus/prometheus.sample.yml`: a scrape job for `/actuator/prometheus` with a
+  placeholder target and a `password_file`. Prometheus has to reach the BFF itself on port 8080
+  (neither the web container nor the production proxy publishes `/actuator`), and the account needs
+  the `METRICS` grant ("Scraper account" above). It uses Basic auth, so it fits the dev sign-in
+  ladder as it stands; the `oidc` chain has no Basic auth.
+- `deploy/grafana/dashboards/*.json`: import them, or mount the folder at
+  `/var/lib/grafana/dashboards` together with `deploy/grafana/provisioning/` at
+  `/etc/grafana/provisioning`. The provisioned datasource has the uid `prometheus` and points at
+  `http://prometheus:9090`; change the URL in `provisioning/datasources/prometheus.yml` when your
+  Prometheus has another address.
 
 **System info (#509, #510).** `GET /api/engines/{id}/system` returns version, schema properties, and table counts. A viewer gets the version line only. `management/tables` answers a bare JSON array (observed on 6.8.0 and 7.1.0), not the paged `data` envelope (#627). A section the engine refuses, or answers with no tables, is listed under "Unavailable" and logged once per load as a WARN naming the section, the engine id, and the cause (`System info section 'tables' unavailable for engine …`). Copy and download live on `/admin/engines/{id}/system`. Executor numbers appear only when the registry row's `metrics_url` is set and passes the egress check. Otherwise the page says the engine does not expose them. A scrape that lacks `flowable_jobs_async_total{type="rejected"}` does not invent a zero.
 
@@ -239,7 +270,107 @@ whose actions stay inside the engines' own data (`viewer`, `responder`, `operato
 deletes deployments and releases audit legal holds, `registry-admin`/`registry-admin-2` retarget
 engines, `access-admin` reads the access configuration.
 
+### Incident webhook (P-71a)
+
+Off by default. When configured, the BFF posts one JSON event per incident-ledger transition
+to one URL: `OPEN` (a new failure class), `REGRESSED` (a resolved class is back), `RESOLVED`
+and `REOPENED` (a human undid a resolve that was already announced).
+
+| Property (env) | Meaning |
+|---|---|
+| `inspector.incident-webhook.url-ref` (`INSPECTOR_INCIDENT_WEBHOOK_URL_REF`) | NAME of the env var that holds the webhook URL. |
+| `inspector.incident-webhook.secret-ref` (`INSPECTOR_INCIDENT_WEBHOOK_SECRET_REF`) | NAME of the env var that holds the HMAC secret. |
+| `inspector.incident-webhook.egress-allowlist` (`INSPECTOR_INCIDENT_WEBHOOK_EGRESS_ALLOWLIST`, comma list) | Host globs and CIDRs the webhook may reach. Its own list: the engine allowlist does not count. Empty permits nothing. |
+| `inspector.incident-webhook.egress-ports` (`INSPECTOR_INCIDENT_WEBHOOK_EGRESS_PORTS`, comma list) | Allowed ports. Empty: any port on an allowlisted host. |
+| `inspector.incident-webhook.link-base-url` (`INSPECTOR_INCIDENT_WEBHOOK_LINK_BASE_URL`) | Public URL of this inspector, for the deep link in the payload. Empty: no link. |
+
+Rules:
+
+- The URL and the secret are read from the environment only. They are never written to a
+  log, an API response or an audit row; logs name the env var. There is no endpoint: a change
+  needs a restart.
+- Both refs unset: off. One ref unset, or a ref whose env var is empty: off, with a boot
+  warning (`INCIDENT_WEBHOOK_DISABLED`).
+- The URL must be `https`, carry no credentials in the user-info part, match the allowlist and
+  resolve to a public address (the prod rules of the engine SSRF guard, no dev escape). Plain
+  `http` is not accepted, also not on a LAN. A URL that fails this stops the boot and the
+  message names the env var and the rule. A host that only does not resolve yet does not stop
+  the boot. The check runs again before every try and pins the address
+  (`INCIDENT_WEBHOOK_TARGET_REJECTED` when it fails then).
+- Sending: at most three tries per event, 2 s connect and 3 s response timeout each, redirects
+  are not followed. A 5xx answer or an I/O error is tried again at once; any other non-2xx
+  answer fails without another try (`INCIDENT_WEBHOOK_FAILED`, with the dedup key and the
+  status only).
+- At most one event per episode and transition. The sent-marker is a column on
+  `incident_episode` (V30), stamped after a 2xx answer: a restart does not re-send. A crash
+  between the answer and the stamp re-sends once with the same `dedupKey` (at-least-once).
+- Transitions are picked up on the next sampler cycle (`inspector.snapshot.sample-interval`),
+  on a thread of their own: a hanging receiver does not slow the ledger. Up to 20 events per
+  cycle; a failed event ends the cycle's run and is tried again on the next one. An event that
+  could not be delivered within 24 hours is given up. Episodes that existed before V30 are not
+  announced; a resolve of an episode that was live then is.
+- With the sampler off (`inspector.snapshot.enabled=false`) nothing is sent.
+
+Payload (the complete list; nothing else is ever added without a change to
+DATA-CLASSIFICATION §1):
+
+| Field | Content |
+|---|---|
+| `dedupKey` | `<incidentId>:<episodeId>:<TRANSITION>`. The same key twice is the same event. A second resolve or reopen of one episode repeats its key; `occurredAt` tells them apart. |
+| `transition` | `OPEN`, `REGRESSED`, `RESOLVED` or `REOPENED`. |
+| `state` | The incident's state when the event was built. |
+| `signatureHash`, `exceptionClass` | The failure class (`exceptionClass` may be null). |
+| `message` | The normalized message (literals replaced), not a raw sample. |
+| `total`, `countsByEngine`, `engineIds` | Last observed total, the total per engine, the engine ids. |
+| `link` | `<link-base-url>/incidents/<id>`, or null. |
+| `occurredAt` | ISO-8601: episode start (`OPEN`, `REGRESSED`), episode end (`RESOLVED`), or when the reopen was noticed. |
+
+Signature (scheme `v1`): `X-Inspector-Timestamp` is the send time in epoch seconds;
+`X-Inspector-Signature` is `v1=` plus the lowercase hex HMAC-SHA256, keyed with the secret, of
+`<timestamp>.<raw body>`. A receiver recomputes it over the raw bytes, compares in constant
+time and rejects a timestamp more than 300 seconds from its own clock. Test vector: secret
+`test-secret-do-not-use`, timestamp `1767225600`, body `{"dedupKey":"7:3:OPEN"}` give
+`v1=c73f7efb0b3b7a4ce6e2f6214381633ec876df3ac3b257f23fca0d801d8718e6`
+(`IncidentWebhookEventTest`). In a shell:
+
+```bash
+expected="v1=$(printf '%s.%s' "$timestamp" "$body" | openssl dgst -sha256 -hmac "$secret" | sed 's/^.* //')"
+```
+
+**Recipe: ntfy.** ntfy does not check the signature; its access token protects the topic, so
+the token is part of the URL and the URL is the secret to guard. The template parameters turn
+the JSON into a readable notification; braces must be percent-encoded (`%7B`, `%7D`), a URL
+with raw braces is rejected as malformed.
+
+```bash
+INSPECTOR_INCIDENT_WEBHOOK_URL_REF=PI_HOOK_URL
+INSPECTOR_INCIDENT_WEBHOOK_SECRET_REF=PI_HOOK_SECRET
+INSPECTOR_INCIDENT_WEBHOOK_EGRESS_ALLOWLIST=ntfy.example.com
+INSPECTOR_INCIDENT_WEBHOOK_LINK_BASE_URL=https://inspector.example.com
+# auth = base64url of "Bearer <ntfy token>" without padding (ntfy docs, "query param")
+PI_HOOK_URL='https://ntfy.example.com/inspector?auth=<base64url>&tpl=yes&t=%7B%7B.transition%7D%7D%3A+%7B%7B.message%7D%7D&m=%7B%7B.total%7D%7D+failing.+%7B%7B.link%7D%7D'
+PI_HOOK_SECRET=<32 random bytes, e.g. openssl rand -hex 32>   # required even though ntfy ignores it
+```
+
+A self-hosted ntfy must be reachable by `https` on a public address; an ntfy that is only
+on the LAN needs the relay below in front of it.
+
+**Recipe: generic relay.** For Slack, Teams, PagerDuty or a LAN-only target, put a small relay
+of your own in between: it verifies the signature as above, drops a `dedupKey` it has seen in
+the last 10 minutes, maps the fields to the target's format and answers 2xx only once the
+target accepted (a non-2xx answer makes the Inspector try again). Point `url-ref` at the relay
+and allowlist the relay's host only. Map `OPEN`/`REGRESSED`/`REOPENED` to "trigger" and
+`RESOLVED` to "resolve", keyed by `<incidentId>:<episodeId>` (the `dedupKey` without its last
+part).
+
 ### Inspector knobs rejected at boot (#476)
+
+The reference of every bound `inspector.*` key is [CONFIGURATION.md](CONFIGURATION.md), generated
+from the configuration metadata of the build (`bash scripts/config-doc.sh`; `--check` fails on a
+stale page, `--require-descriptions` on a key without a description). A new key needs a Javadoc
+`@param` on its record, or an entry in
+`backend/src/main/resources/META-INF/additional-spring-configuration-metadata.json`, which also
+holds the code defaults.
 
 A value outside these ranges fails startup and the message names the property. Null keeps the
 code default. `inspector.triage.refresh-min-interval-s` is not checked (zero or negative disables
@@ -292,6 +423,9 @@ Hub; `PI_REGISTRY=ghcr.io/x3kcl` overrides). Auth: the workflow `GITHUB_TOKEN`
 (a Read-&-Write Docker Hub access token) for Docker Hub. One-time after first publish: flip
 every ghcr package to public visibility, and set every Docker Hub repo (auto-created on first
 push) to Public.
+The `backend` service of the release compose file has the same healthcheck as the production
+one (`wget` on `/actuator/health`, 60 s start period), so `docker compose -f docker-compose.release.yml ps`
+shows the BFF as `healthy` or `unhealthy`; no service waits on it (`scripts/release-healthcheck-selftest.sh`).
 **Attestations:** both publish workflows sign a build-provenance and a CycloneDX SBOM attestation
 for every pushed image (BFF, web, seed), under both registry names, and store them next to the
 image (`.github/actions/attest-image`, `actions/attest` with `push-to-registry`). The job needs
@@ -327,6 +461,9 @@ images are already pushed by then).
 next to the quick-start compose file: `scripts/prod-bundle.sh` packs the committed
 `docker/docker-compose.prod.yml`, `docker/prod/` and `deploy/sql/audit-roles.sql` under one folder
 (`git archive`, so nothing untracked gets in). `docs/INSTALL.md` section 2 starts from this asset.
+**Observability pack:** `release.yml` also attaches `process-inspector-observability.tar.gz`
+(`scripts/observability-bundle.sh`, built before the GitHub Release step); contents and use are in
+section 2, "Observability pack".
 **Continuous edge builds:** every **green** merge-queue batch auto-publishes the same three
 images to both registries as `:edge` + `:sha-<short7>` (`publish-edge.yml`; `workflow_run`-triggered
 by the `ci` run on the `mq/**` batch branch, so a red batch never ships a build — the green-main
@@ -350,6 +487,8 @@ patch/minor/major. It refuses a `main` HEAD without a green `ci` run, computes t
 semver from the latest *stable* tag (prereleases never advance the baseline), pushes the
 annotated tag, and *calls* `release.yml` as a reusable workflow — required because a
 `GITHUB_TOKEN`-pushed tag never fires push triggers. Prerelease tags stay manual pushes.
+**On the release day:** read the adoption numbers (compose-file downloads, unique visitors, stars)
+and add the row to [ADOPTION.md](ADOPTION.md); GitHub keeps the visitor number for 14 days only.
 
 ## 6. The audit golden master, operationally (R-AUD-01/02/03)
 - **Fail-closed**: tier ≥1 mutations are not issued if the audit INSERT fails; the error

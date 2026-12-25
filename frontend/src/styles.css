@@ -69,6 +69,9 @@
   --color-info: #2e86de;
   --color-info-border: #2b6cb0;
   --color-info-bg-alt: #e8f1fd;
+  /* purple: the "CMMN case" kind chip (#928) */
+  --color-case-kind: #6c3483;
+  --color-case-kind-border: #8e44ad;
   /* success / green */
   --color-success: #1d6f42;
   --color-success-alt: #1e8449;
@@ -140,6 +143,8 @@
     --color-info: #5ba3ea;
     --color-info-border: #5a95d4;
     --color-info-bg-alt: #16232f;
+    --color-case-kind: #d2a8e3;
+    --color-case-kind-border: #a569bd;
     /* success / green */
     --color-success: #4bb47c;
     --color-success-alt: #43a873;
@@ -195,6 +200,8 @@
   --color-info: #5ba3ea;
   --color-info-border: #5a95d4;
   --color-info-bg-alt: #16232f;
+  --color-case-kind: #d2a8e3;
+  --color-case-kind-border: #a569bd;
   --color-success: #4bb47c;
   --color-success-alt: #43a873;
   --color-success-border: #4ecb85;
@@ -336,6 +343,22 @@ body {
   font-size: 14px;
   color: var(--color-ink);
   background: var(--color-page-bg);
+}
+/* Every link without a colour of its own takes the theme's link colour (#927): the browser
+   default blue has a contrast of 1.89 on the dark page background. Element-level specificity,
+   so any class rule (.topbar-link, .lane, .breadcrumbs a, …) still wins. */
+a {
+  color: var(--color-link);
+}
+/* AG Grid cells stay white in both themes (grid theming is a later slice, see the dark-mode
+   component overrides above), so a link in a grid keeps the light theme's link colour: the dark
+   value has a contrast of 2.64 on white. :where() keeps the element-level specificity. */
+:where(.ag-theme-quartz) a {
+  color: #2569ad;
+}
+/* Secondary text (loading lines, hints, empty states): the muted text colour of the theme (#928). */
+.muted {
+  color: var(--color-text-muted);
 }
 
 .app {
@@ -3911,9 +3934,9 @@ button.skip-link {
   font-weight: 600;
   letter-spacing: 0.03em;
   padding: 1px 7px;
-  border: 1px solid #8e44ad;
+  border: 1px solid var(--color-case-kind-border);
   border-radius: 10px;
-  color: #6c3483;
+  color: var(--color-case-kind);
 }
 .case-title {
   font-size: 1.35rem;
@@ -3931,13 +3954,13 @@ button.skip-link {
   border: 1px solid currentColor;
 }
 .case-state--active {
-  color: #1e6091;
+  color: var(--color-info-border);
 }
 .case-state--completed {
   color: var(--color-success-alt);
 }
 .case-state--terminated {
-  color: #935116;
+  color: var(--color-warning-text);
 }
 .case-vitals {
   display: grid;
@@ -3989,13 +4012,13 @@ button.skip-link {
 /* cmmn-js canvas — markers mirror the bpmn-js ones; the bpmn.io watermark is untouched */
 .case-diagram {
   height: 42vh;
-  border: 1px solid #e5e7e9;
+  border: 1px solid var(--color-border-light);
   border-radius: 6px;
 }
 .case-diagram--no-layout {
   height: auto;
   padding: 1rem 1.25rem;
-  background: #f8f9f9;
+  background: var(--color-bg-faint);
 }
 .case-diagram-no-layout-title {
   font-weight: 600;

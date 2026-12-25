@@ -393,7 +393,9 @@ public class InstanceDetailService {
                 job.executionId(),
                 job.processDefinitionId(),
                 job.tenantId(),
-                handler != null ? handler : job.handlerType());
+                handler != null ? handler : job.handlerType(),
+                job.lockOwner(),
+                job.lockExpirationTime());
     }
 
     static ExternalWorkerJobDto externalWorkerRow(JobRecord job) {

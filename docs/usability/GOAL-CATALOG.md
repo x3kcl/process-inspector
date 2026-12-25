@@ -1219,6 +1219,13 @@ browser):
   (M15's self-heal spells, M16's ledger lifecycle with in-episode actions), and run as one
   exclusive wave in the order M16 staging → M15 staging → M14 → M15 → M16. First run:
   `results/2026-11-14-aug-surfaces/`.
+- **M17–M20 (the persona set, issue #884) are NOT part of the standard set either.** The
+  runner's default is the `standard` set; the persona set runs only when it is invoked with
+  `set: "persona"` (`MISSION_SETS` in `.claude/workflows/usability-run.js`), in the order
+  M17 (user `viewer`, wave 1, read-only) → M18 (`responder`, wave 2, serialized) → M19
+  (`operator`, wave 2, serialized) → M20 (`admin`, wave 3, exclusive, last). It is the
+  re-test that gates a minor release and needs a stack with one `dev` and one `prod`-tagged
+  engine (MISSIONS.md, M17 STAGING and PASS RULE).
 
 **Tester protocol (fed to every tester verbatim, enforced by the evaluator):**
 

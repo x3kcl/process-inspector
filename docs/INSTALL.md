@@ -92,6 +92,9 @@ Usually also:
 | `INSPECTOR_OIDC_GROUPS_CLAIM`, `INSPECTOR_OIDC_GROUPS_SCOPE` | The claim that lists the groups and the scope that asks for it. Both default to `groups`. |
 | `PI_REGISTRY` | `ghcr.io/x3kcl` to pull from GitHub's registry instead of Docker Hub. |
 
+The full list of `inspector.*` keys the backend binds, with type and default, is in
+[CONFIGURATION.md](CONFIGURATION.md).
+
 ## 4. Sign-in
 
 ### 4a. Your own identity provider

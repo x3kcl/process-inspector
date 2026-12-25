@@ -1,0 +1,5 @@
+/* A link outside the table takes the theme's link colour: the browser default blue fails
+   contrast on the dark theme. Table links get it from DataTable.css. */
+.cases-definitions-link {
+  color: var(--color-link);
+}

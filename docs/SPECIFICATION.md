@@ -269,6 +269,13 @@ page, sub-routes included, carries `aria-current="page"`. An entry the user may 
 visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTRY_ADMIN",
 "needs ACCESS_ADMIN"); it is not a link and not a tab stop. An admin-only user sees only the
 Admin entries they hold a grant for.
+Below 900 px the groups fold behind a Menu button (`aria-expanded`, closes on Escape and on
+navigation); reflow only, no phone layout (#932). A Help button in the topbar opens the shortcut
+list (also the `?` key), which links the eight tutorials in `docs/tutorials` (#933). The role
+label in the identity strip opens a "Your access" panel under the topbar (highest role, role per
+engine, the two fleet grants, one line per ladder role) from `GET /api/me`; the landing page
+starts with a one-line product description (#934). The shell sets `document.title` to
+"<page> — Process Inspector" from the URL on every route change (#935).
 
 **Unknown URL and render errors (#856):** a URL no route matches shows "Page not found"
 inside the shell (topbar and omnibox stay) with the path and links to triage and search. A
@@ -785,7 +792,7 @@ Detail routes render a breadcrumb from the URL plus the loaded payload (`nav` la
 Breadcrumb, current page `aria-current="page"`). The current segment is not a link, so
 `?tab=` stays. Engine links use the search codec's `engines` param. Definition and version
 link to `/definitions/{engineId}/{key}/versions` and a version-scoped search. Case detail
-is engine › case. Admin engines is Admin › Engines. There is no per-engine admin route.
+is Cases › engine › case (Cases links to `/cases`). Admin engines is Admin › Engines. There is no per-engine admin route.
 
 ### 4b. Registry administration — runtime engine lifecycle *(v2)*
 
@@ -1131,6 +1138,7 @@ remains v2.
 | **Add / remove participant** | User identity link on a running process or case (`participant` by default). The starter link is shown and cannot be removed. IDM check on add only when IDM is probed present | 1 |
 | **Terminate / delete instance** | Irreversible; runtime state destroyed; **cascade to call-activity children enumerated in the confirm**. The operator reason is sent to the engine as `deleteReason`, prefixed `inspector:<actor>[:ticket]:reason` and capped at 4000 characters. The engine still records the service account as the actor; the Inspector audit log is who asked | 3 |
 | **Delete dead-letter job** | ⚠ Orphans the execution permanently (only rescue afterwards: change-state). ADMIN-only, explicit warning | 3 |
+| **Delete job** (executable or suspended lane) | Discards one job; the execution may be orphaned. ADMIN, typed job id on prod. When the job row reports an executor lock (`lockOwner`; Flowable 7.x reports it, 6.8 does not), the confirm names the owner and the lock expiry and says that the other jobs of the instance wait until then: the delete does not release the lock ([flowable-engine #4364](https://github.com/flowable/flowable-engine/issues/4364)). Remove the warning when #4364 is fixed upstream | 3 |
 | **Migrate a cohort** *(#482, #496)* | The bulk verb `migrate-instance` (§7) over one or more completed cohort analyses, on any engines: the same per-instance migrate for each instance of the analysis's executable set. Blocker-carrying instances are never sent; each item asserts the digest its analysis recorded. By-definition `/migrate` and `/batch-migrate` are not used — they ignore an instance list (measured 2026-10-22). Prod types the **count**. | 3 |
 | **Analyze a cohort** *(#495)* | Read-only estimate over a filter (business key, start range, or one variable equals): one existing preview per instance, aggregated by activity id × finding code. Blockers (`BLOCKER_ADVICE`) are listed with their reason and excluded from the executable id set; each instance's `activityStateDigest` is stored for the migrate job. Stored in `migration_analysis`; a re-GET is the stored row, readable by an ADMIN only (#773): a non-admin gets the same 403 for a stored and an unknown id, and an ADMIN of another engine than the row's gets the unknown-id 404 — the same holds for the case-analysis and hierarchy-plan reads. Banner: "Inspector estimate — the engine is the only ground truth at execute". Wider than 500 is a labelled lower bound, which the migrate job refuses. Does not migrate. | 3 |
 | **Migrate a hierarchy** *(#497)* | A parent and its running call-activity descendants in one plan, **children first, then parent** — the bulk verb `migrate-instance` (§7) with an order. The plan is the running tree under one instance or a cohort, read under the Hierarchy caps (depth 10, 50 children per node, 500 nodes) and stored; a tree wider or deeper than the caps is reported with exact totals and refused, not partly migrated. Per source definition the operator configures a target and mapping (one cohort analysis over that definition's instances) or skips it. A child that failed, is unknown, was not run, is protected or was blocked by the analysis leaves its parent `not_run` with the named cause — unless a read shows that a not-run or skipped child is no longer running or already on its target (nothing is left to migrate, whether that happened before or after its analysis); never the reverse; siblings continue. Right before a parent is sent its running children are read again: one that is not in the plan (started after the plan was stored) leaves the parent `not_run` naming it, until a new plan holds it. A stored plan older than `inspector.hierarchy-plan-max-age` (default 24 h) is refused at submit and purged by the retention job. A definition that is also its own ancestor is reported. Prod types the **executable count**. One audit correlation id for the plan. The plan builder opens from the Hierarchy tab of the parent (**Migrate this hierarchy…**, ADMIN): the tree, and per definition its status (Pending · Analyzing… · Configured · Analysis failed · Skipped), a target version, an optional mapping, Configure or Skip; submit sends the stored plan id. | 3 |
@@ -1183,7 +1191,10 @@ dead-lettering). The picker lists the recent completed siblings from the same sc
 desc, capped at the scan size) to choose from without pasting anything; the manual id input
 remains the escape hatch for anything outside that list — an older run, a cross-definition
 compare, or when the sibling query itself failed. A brand-new definition version with no
-completed run yet lists nothing and drops straight to the manual input. Rendered as three synchronized diffs, **all from historic queries** (read-only,
+completed run yet lists nothing and drops straight to the manual input. When the lookup answers
+an explicit `found=false`, the banner's compare button is disabled with the reason and offers two
+searches (completed runs of any version, active runs of the definition); a pending or failed
+lookup leaves it enabled (#936). Rendered as three synchronized diffs, **all from historic queries** (read-only,
 cheap — the successful siblings are gone from runtime, so runtime tables are never touched):
 - **Variables** — key-by-key value differences on the **256 KiB capped projection** (the same
   truncated projection the ledger renders); a value over the cap is never fetched in full just
@@ -1582,7 +1593,11 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   (per-deployment requirable) **ticketId**, regex-validated and linkified via
   `ticket-url-template` (R-AUD-07) — captured by an optional "Ticket ID" field on every
   reason-bearing confirm dialog (destructive modal, edit-variable verify, bulk submits);
-  bulk completion can fire a signed webhook (v1.x).
+  bulk completion can fire a signed webhook (v1.x). The incident ledger sends a signed
+  webhook event per transition (OPEN, REGRESSED, RESOLVED, REOPENED), at most one per episode
+  and transition, when `inspector.incident-webhook` is configured: whitelisted payload, URL
+  and secret by env ref, https to an allowlisted host only, three tries, never blocks the
+  ledger (OPERATIONS §5).
 - **Watchlist** (R-BAU-05, v1.x): per-user pinned composite IDs as a landing panel with
   changed-since-last-seen indication; with the start-of-shift delta ("changes since
   <marker>") and future maintenance snapshots, it shares ONE count-snapshot store.
@@ -1714,7 +1729,7 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
   cancel-focused, Esc per tier, focus returns to invoker or nearest survivor.
   ⌘K / Ctrl+K focuses the header omnibox from anywhere; `?` opens the shortcut list.
   Detail routes show a URL-derived breadcrumb (engine › definition › version › instance,
-  engine › case, Admin › Engines). Keyboard-only path LENGTH is a first-class concern, served by skip controls (the
+  Cases › engine › case, Admin › Engines). Keyboard-only path LENGTH is a first-class concern, served by skip controls (the
   standard off-screen-until-focused pattern): a shell-level "Skip to main content" link
   bypasses the header gauntlet on every page, and the instance detail page — only while
   the instance actually holds dead-letter jobs — renders a "Skip to failed job" control
@@ -1845,7 +1860,8 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
     copy-for-ticket; watchlist + start-of-shift delta (one snapshot store); suspend
     reason/review-by; business summary; timers-due-in-window; ops reporting; support bundle;
     forensic passthrough; stacktrace ergonomics; engine advisories; secret-rotation file refs;
-    clock-skew badges; capability invalidation; CSV export; print styles; webhook.
+    clock-skew badges; capability invalidation; CSV export; print styles; bulk-completion
+    webhook (the incident webhook has landed, §9).
 - **v2 — landed:** migration at scale (cohort analysis, hierarchy-aware batch migration of
   process instances and cases, mapping editor — #482) and definition version comparison
   (element-level diff of two versions on the diagram — #503).

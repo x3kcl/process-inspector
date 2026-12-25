@@ -7,6 +7,7 @@ import type { TabProps } from '../InspectPage'
 import { RawJsonExport } from '../RawJsonExport'
 import { useNearestSibling, useSiblingDiff } from '../useInstanceQueries'
 import { divergenceMarkers } from './diffFormat'
+import { SiblingAlternatives } from './SiblingAlternatives'
 import { selectComparePane } from './siblingState'
 import { TimingBars } from './TimingBars'
 import { VariableDiffPane } from './VariableDiffPane'
@@ -21,7 +22,12 @@ import { VariableDiffPane } from './VariableDiffPane'
  * variables are compared on the byte-capped projection (over-cap pairs are flagged, never
  * fetched in full).
  */
-export default function ComparisonTab({ engineId, instanceId, onDivergence }: TabProps) {
+export default function ComparisonTab({
+  engineId,
+  instanceId,
+  onDivergence,
+  subjectStatus,
+}: TabProps) {
   const [params, setParams] = useSearchParams()
   const siblingParam = params.get('sibling') ?? undefined
 
@@ -88,6 +94,10 @@ export default function ComparisonTab({ engineId, instanceId, onDivergence }: Ta
         <p className="zero-state">
           No completed instance of this definition version was found to auto-compare. Paste the
           process-instance id of a known-good run above to compare against it.
+          <SiblingAlternatives
+            engineId={engineId}
+            definitionKey={nearest.data?.processDefinitionKey}
+          />
         </p>
       ) : pane.kind === 'diff-pending' ? (
         <p className="zero-state">Computing the diff against {effectiveSibling}…</p>
@@ -111,7 +121,11 @@ export default function ComparisonTab({ engineId, instanceId, onDivergence }: Ta
               variables may not line up. Comparisons are most meaningful within one version.
             </div>
           )}
-          <CompareHeader subject={diff.data?.subject} sibling={diff.data?.sibling} />
+          <CompareHeader
+            subject={diff.data?.subject}
+            sibling={diff.data?.sibling}
+            subjectStatus={subjectStatus}
+          />
 
           <section className="comparison-section" aria-label="Path divergence on the diagram">
             <h3>Path — where the two runs diverged</h3>
@@ -271,14 +285,19 @@ function SiblingPicker({
 function CompareHeader({
   subject,
   sibling,
+  subjectStatus,
 }: {
   subject: SiblingInstanceRef | undefined
   sibling: SiblingInstanceRef | undefined
+  /** The subject's derived status (the tab opens on an ACTIVE instance too). */
+  subjectStatus: string | undefined
 }) {
   return (
     <div className="compare-header">
       <div className="compare-side">
-        <span className="compare-role">▲ This run (failed)</span>
+        <span className="compare-role">
+          ▲ This run{subjectStatus !== undefined && ` (${subjectStatus.toLowerCase()})`}
+        </span>
         <code>{subject?.processInstanceId}</code>
         <span className="value-muted">
           {subject?.businessKey !== undefined && `key ${subject.businessKey} · `}

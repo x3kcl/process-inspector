@@ -27,5 +27,7 @@ public record InstanceJobs(
             String executionId,
             String processDefinitionId,
             String tenantId,
-            String handlerType) {}
+            String handlerType,
+            String lockOwner, // executor holding the job right now (7.x wire; 6.8 does not report it)
+            String lockExpirationTime) {}
 }

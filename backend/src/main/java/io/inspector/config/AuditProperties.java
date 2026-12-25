@@ -2,6 +2,7 @@ package io.inspector.config;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -24,6 +25,15 @@ import org.springframework.validation.annotation.Validated;
  *       containing exactly one {@code &#123;ticketId&#125;} token (so a {@code javascript:}/{@code data:}
  *       scheme is rejected before it can render).
  * </ul>
+ *
+ * @param ticketIdPattern Regular expression a ticket id must match. Unset: every non-blank id is
+ *     accepted.
+ * @param ticketRequiredOn Where a mutation needs a ticket id: none, prod (production engines
+ *     only) or all.
+ * @param ticketUrlTemplate http or https URL with exactly one {ticketId} token. The UI turns
+ *     ticket ids into links with it.
+ * @param retentionDays Days an audit partition is kept before the purge may drop it. At least
+ *     400.
  */
 @Validated
 @ConfigurationProperties(prefix = "inspector.audit")
@@ -99,5 +109,7 @@ public record AuditProperties(
         if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
             throw new IllegalArgumentException("inspector.audit.ticket-url-template must be an http(s) URL");
         }
+        // The shared link-template rail on top: a fixed host, no credentials (P-73a).
+        UrlTemplateValidator.validate("inspector.audit.ticket-url-template", template, Set.of("ticketId"), true);
     }
 }

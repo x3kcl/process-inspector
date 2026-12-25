@@ -4,6 +4,7 @@ import { clearBasicAuth } from '../api/auth'
 import { postLogout } from '../api/client'
 import { useMe } from '../api/me'
 import { setSignedOut } from '../api/session'
+import { YourAccess } from './YourAccess'
 
 /**
  * The dev identity affordance (usability W3): "who am I" + a Sign out control in the header.
@@ -25,7 +26,7 @@ export function IdentityStrip() {
   // Nothing to show until identity resolves (and it is hidden entirely once signed out, since
   // Shell overlays SignIn and the ['me'] cache was cleared).
   if (me.data === undefined) return null
-  const { username, role } = me.data
+  const { username } = me.data
 
   const signOut = () => {
     setBusy(true)
@@ -49,7 +50,8 @@ export function IdentityStrip() {
       <span className="identity-who">
         <span className="identity-label">Signed in as</span>{' '}
         <strong>{username ?? 'unknown'}</strong>
-        {(role ?? '') !== '' && <span className="identity-role"> ({role})</span>}
+        {/* #934: the role is a button that opens "Your access"; nothing without a role (#758). */}{' '}
+        <YourAccess me={me.data} />
       </span>
       <button
         type="button"

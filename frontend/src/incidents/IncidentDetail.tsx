@@ -26,6 +26,7 @@ import { countStripLabel } from './liveness'
 import { ReopenIncidentModal } from './ReopenIncidentModal'
 import { ResolveIncidentModal } from './ResolveIncidentModal'
 import { SelfHealBadge } from './SelfHealBadge'
+import { incidentSummaryMarkdown } from './summaryMarkdown'
 import { useIncident } from './useIncidents'
 
 export function IncidentDetail() {
@@ -196,6 +197,15 @@ export function IncidentDetail() {
         >
           Reopen
         </button>
+        {incident !== undefined && (
+          <CopyButton
+            text={incidentSummaryMarkdown(
+              incident,
+              `${window.location.origin}/incidents/${String(id)}`,
+            )}
+            label="copy summary"
+          />
+        )}
       </div>
 
       <h2>Arrival-rate timeline</h2>

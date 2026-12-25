@@ -1,0 +1,32 @@
+/* The Help entry (#933): the topbar button and the tutorial list in the shortcut dialog. */
+/* The button reads like the nav links beside it; the topbar is dark in both themes. */
+.help-button {
+  background: none;
+  border: 1px solid #4a5b6b;
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.help-tutorials-title {
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+.help-tutorials-note {
+  margin: 0 0 6px;
+  color: var(--color-text-body);
+  font-size: 13px;
+}
+.help-tutorials {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.help-tutorials a {
+  color: var(--color-link);
+}
+.help-tutorials a:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}

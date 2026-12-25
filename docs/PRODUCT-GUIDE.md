@@ -90,6 +90,9 @@ auto-excludes them as `skipped (protected)`.
   hidden — and **auto-resurface** badged "GREW SINCE ACK: +45" / "NEW VERSION SINCE ACK" /
   "ACK EXPIRED". Ack is noise control for the landing; for "we fixed this", use the incident
   ledger's Resolve (§5 — the distinction matters).
+- **copy summary** (on each card and on the incident detail page): the error class as a
+  Markdown block for a ticket or a chat — class, normalized message, counts per engine,
+  signature hash and a link back. It quotes the normalized message only, never the raw sample.
 - **Attention ordering** (flag-gated, `inspector.triage.attention-ordering`, off by
   default): when live, cards here AND on the Incident Ledger reorder by a cost-aware score
   instead of raw count. See [OPERATOR-QUICK-START.md](OPERATOR-QUICK-START.md#reading-the-attention-ranking)
@@ -288,11 +291,17 @@ engines degrade to a labeled partial envelope, same as search.
 ## 8a. Jobs (`/jobs`, "Jobs")
 
 **Answers:** "which jobs sit in this lane, on which engine, and why" without opening an
-instance first. VIEWER floor, read-only. Pick a **lane** (executable, timer, suspended,
+instance first. VIEWER floor to read. Pick a **lane** (executable, timer, suspended,
 deadletter, history), optionally one **engine** and a minimum age in minutes; all of it,
 and the sort, is in the URL, so a reload or a shared link shows the same list. Each row has
 the engine, job id, instance and definition (both links), element, retries left, due time,
 the first line of the exception (the full text on hover), lock owner and created time.
+**Stack trace** in the Actions column reads the full trace of a failed job of a process
+instance when you click it, and shows it under the table. The same column has **Retry job**
+on the dead-letter lane and **Fire timer now** on the timer lane, one job at a time: the
+same action as on the instance page (RESPONDER on that engine, audited, a second click on a
+prod engine). A control you may not use is greyed with the reason; a refusal is shown in
+the row.
 Three ready views sit above the filters: **Timers due in the next hour**, **Executable
 older than 15 min** and **Dead-letter** (retries exhausted). The lane chips on every engine
 card of the health strip open this page for that engine and lane. The list is one page per
@@ -300,11 +309,14 @@ engine: when an engine has more, or could not be read, it is named in a "Lower b
 
 ## 9. Case (CMMN) detail (`/case/{engineId}/{caseInstanceId}`)
 
-The breadcrumb is engine › case (the case segment is the current page).
+The breadcrumb is Cases › engine › case: Cases leads to `/cases`, the engine to the process
+search of that engine, and the case segment is the current page.
 
 A co-deployed CMMN case gets its own read-mostly Stage-2 route (SPEC §4 "CMMN case detail",
 [CMMN-CASE-DETAIL-PHASE-2.md](CMMN-CASE-DETAIL-PHASE-2.md)) — reached from the Stage-0
 out-of-scope drawer, the omnibox ("open the read-only case detail"), or a "Called from" link.
+The Cases page (`/cases`, §9a) lists the case definitions and sends you to the same omnibox
+for one case.
 Gated to **Flowable 6.8+** (older engines are dead-letter-blind on the CMMN context —
 refused, never faked). What differs from BPMN:
 
@@ -319,6 +331,15 @@ refused, never faked). What differs from BPMN:
   job id) — the delete warning is scope-honest: *a CMMN case has no change-state rescue in
   this tool*, so the plan item is orphaned for good. Everything else (suspend, terminate,
   variable edit) is refused for cases.
+
+## 9a. Cases (`/cases`)
+
+The door to CMMN. The page lists **case definitions**, not case instances: the latest version
+of every case definition on the engines that offer CMMN (key, version, engine, name, running
+count), with links to the definition and to its versions page. There is no list of case
+instances: to open one case, paste its id into the ID box in the header (the omnibox). An engine without CMMN is named on the page ("CMMN cases are not available on this
+engine"), and when none of your engines offers CMMN the page says so instead of showing an
+empty table.
 
 ## 10. Bulk operations & the operations drawer
 
@@ -451,10 +472,13 @@ time of the oldest such job, not the moment it failed. Both come from the landin
 triage data. The most-failing key is listed first. Latest-only is on by default, so failures
 on older versions are counted only after you turn it off. A count shown with `≥` is a floor
 (an engine's failure scan hit its cap, or one engine gave no answer);
-`unknown` means the engine gave no answer, not zero. Key, name, latest-only and sort are in
+`unknown` means the engine gave no answer, not zero. **Kind** narrows the list to BPMN or
+CMMN (`?kind=CMMN` is what the Cases page links to); it filters the rows already loaded.
+Key, name, kind, latest-only and sort are in
 the address, so a reload or a shared link shows the same list. Open an engine link for the
 diagram, the XML, what the version is waiting for
-(subscriptions), and how many jobs sit on each lane; the open tab is in the address too. **Compare** diffs two versions on the
+(subscriptions), and how many jobs sit on each lane (a count links to the Jobs page for that
+lane, engine and definition); the open tab is in the address too. **Compare** diffs two versions on the
 diagram (`+` added, `~` changed) and lists what was removed. That diff is the inspector's
 reading of the XML, not Flowable validating a migration. **Migrate** jumps to the existing
 version on-ramp.

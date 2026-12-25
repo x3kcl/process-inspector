@@ -66,6 +66,13 @@ services:
       - INSPECTOR_SECURITY_DEVPASSWORD=${INSPECTOR_DEV_PASSWORD:?set a sign-in password}
     extra_hosts:
       - host.docker.internal:host-gateway # so an engine URL can name the docker host
+    # `docker compose ps` shows the BFF as healthy once it answers; nothing waits on this.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     depends_on:
       postgres:
         condition: service_healthy

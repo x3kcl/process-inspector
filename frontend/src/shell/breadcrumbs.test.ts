@@ -30,12 +30,12 @@ describe('inspectCrumbs', () => {
 })
 
 describe('other trails', () => {
-  it('case trail is engine then the case', () => {
+  it('case trail is Cases, then the engine, then the case', () => {
     expect(
       caseCrumbs({ engineId: 'eng1', engineName: 'Payments', caseLabel: 'dispute' }).map(
         (c) => c.label,
       ),
-    ).toEqual(['Payments', 'dispute'])
+    ).toEqual(['Cases', 'Payments', 'dispute'])
   })
 
   it('definition versions trail stops on the key', () => {

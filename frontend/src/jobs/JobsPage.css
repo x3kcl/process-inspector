@@ -1,5 +1,0 @@
-/* Links outside the table (the job views, "Show all") take the theme's link colour: the
-   browser default blue fails contrast on the dark theme. Table links get it from DataTable.css. */
-.jobs-page a {
-  color: var(--color-link);
-}

@@ -19,6 +19,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       it is wired into the write/connect path (S3/S4). Empty ports ⇒ any TCP port on an
  *       allowlisted host.</li>
  * </ul>
+ *
+ * @param source db: engines are stored in the database and edited in the application;
+ *     inspector.engines seeds it once. config: engines come from configuration only and cannot be
+ *     edited in the application.
+ * @param egressAllowlist Host patterns (for example *.corp.example.com) and CIDR blocks an engine
+ *     URL may point to. Empty permits nothing.
+ * @param egressPorts TCP ports an engine URL may use. Empty: every port on an allowed host.
  */
 @ConfigurationProperties(prefix = "inspector.registry")
 public record RegistryProperties(Source source, List<String> egressAllowlist, Set<Integer> egressPorts) {

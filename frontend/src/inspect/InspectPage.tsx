@@ -1,9 +1,10 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import type { InstanceDetail } from '../api/model'
 import { useEngines } from '../api/useEngines'
+import { ActionHint } from '../components/ActionHint'
 import { CopyButton } from '../components/CopyButton'
 import { EnvBadge } from '../components/EnvBadge'
 import { StatusChip } from '../components/StatusChip'
@@ -16,12 +17,18 @@ import { inspectCrumbs } from '../shell/breadcrumbs'
 import { restoreRouteFocus } from '../shell/routeFocus'
 import { instanceLoadFailureCopy } from './loadFailure'
 import type { DivergenceMarkerSet } from './comparison/diffFormat'
+import { SiblingAlternatives } from './comparison/SiblingAlternatives'
 import { InstanceActions } from './InstanceActions'
 import { RetryFailedJob } from './RetryFailedJob'
 import type { TabId } from './tabs'
 import { DEFAULT_TAB, TAB_LABELS, isTabId } from './tabs'
 import { buildErrorTicketText, buildTicketText } from './ticket'
-import { useInstanceDiagram, useInstanceTasks, useInstanceVitals } from './useInstanceQueries'
+import {
+  useInstanceDiagram,
+  useInstanceTasks,
+  useInstanceVitals,
+  useNearestSibling,
+} from './useInstanceQueries'
 import { describeWaits } from './waitingOn'
 import { useExecutionOverlay } from './diagram/useExecutionOverlay'
 
@@ -52,6 +59,8 @@ export interface TabProps {
    * single top diagram renders the ▲/△ overlay. undefined clears it. Ignored by other tabs.
    */
   onDivergence?: (markers: DivergenceMarkerSet | undefined) => void
+  /** The instance's derived status, once the vitals are loaded. Read by the Compare tab only. */
+  subjectStatus?: string
   /**
    * #237 skip-to-retry: true while the page-local skip control has requested that the
    * Errors & Jobs tab hand focus to the first dead-letter action once its lane data is
@@ -193,7 +202,7 @@ export function InspectPage() {
               className="open-logs"
               href={vitals.data.telemetryUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
               open logs ↗
             </a>
@@ -301,6 +310,7 @@ export function InspectPage() {
             selectedActivityId={selectedActivityId}
             onShowOnDiagram={onShowOnDiagram}
             onDivergence={setDivergence}
+            subjectStatus={vitals.data?.status}
             focusDeadLetterAction={retryFocusPending && tab === 'errors-jobs'}
             onDeadLetterActionFocused={onDeadLetterActionFocused}
           />
@@ -534,6 +544,11 @@ function WhyStuckStrip({
   onOpenJobs: () => void
 }) {
   const whyStuck = vitals.whyStuck
+  // #936: the same cached read the Compare tab makes. Only an explicit found=false greys the
+  // button; a pending or failed lookup is not "no sibling" (siblingState.ts).
+  const nearest = useNearestSibling(engineId, instanceId)
+  const noSibling = nearest.data?.found === false
+  const noSiblingHintId = useId()
   if (whyStuck === undefined) return null
   const deadLetter = whyStuck.deadLetterJobs ?? 0
   const retrying = whyStuck.retryingJobs ?? 0
@@ -588,9 +603,28 @@ function WhyStuckStrip({
           />{' '}
         </>
       )}
-      <button type="button" className="compare-cta" onClick={onCompare}>
+      <button
+        type="button"
+        className="compare-cta"
+        onClick={onCompare}
+        disabled={noSibling}
+        aria-describedby={noSibling ? noSiblingHintId : undefined}
+      >
         Compare with a sibling — why did this one fail? →
       </button>
+      {noSibling && (
+        <>
+          {' '}
+          <ActionHint
+            id={noSiblingHintId}
+            text="No completed run of this definition version to compare with"
+          />
+          <SiblingAlternatives
+            engineId={engineId}
+            definitionKey={nearest.data?.processDefinitionKey ?? vitals.definitionKey}
+          />
+        </>
+      )}
     </div>
   )
 }

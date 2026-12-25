@@ -230,7 +230,13 @@ jobs:
         # docs/INSTALL.md section 2 downloads it.
         run: bash scripts/prod-bundle.sh "$RUNNER_TEMP/process-inspector-prod.tar.gz"
 
-      - name: GitHub Release (quick-start compose and production bundle attached)
+      - name: Build the observability pack (alert rules, dashboards, sample scrape config)
+        # deploy/prometheus/ and deploy/grafana/ of this commit as one tar.gz, without the rule
+        # test and the demo scrape config (scripts/observability-bundle.sh, #943). The asset
+        # name is fixed: docs/OPERATIONS.md section 2 names it.
+        run: bash scripts/observability-bundle.sh "$RUNNER_TEMP/process-inspector-observability.tar.gz"
+
+      - name: GitHub Release (quick-start compose, production bundle and observability pack attached)
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           # Explicit so the workflow_call path releases the input tag, not the caller's ref.
@@ -241,4 +247,5 @@ jobs:
           files: |
             docker/docker-compose.release.yml
             ${{ runner.temp }}/process-inspector-prod.tar.gz
+            ${{ runner.temp }}/process-inspector-observability.tar.gz
           body_path: ${{ runner.temp }}/release-body.md

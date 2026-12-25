@@ -18,6 +18,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * <p>The {@code REGISTRY_ADMIN} group stays in {@code SecurityProperties.registryAdminGroup} under
  * the file source (unchanged, no dual source of truth); under {@code db} it is a store row.
+ *
+ * @param source Where the mapping of groups to scopes lives. file: the mounted YAML file, read-
+ *     only in the application. db: the database, editable in the application.
+ * @param accessAdminGroup Group whose members always administer access, whatever the file or the
+ *     database holds. Blank: no such floor.
  */
 @ConfigurationProperties(prefix = "inspector.security.mapping")
 public record MappingProperties(String source, String accessAdminGroup) {

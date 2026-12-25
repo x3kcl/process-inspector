@@ -9,6 +9,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * also when the key is absent (a deploy sets {@code csp-report-only: true} to re-observe against
  * its bundle), and HSTS is <b>opt-in, off by default</b> so the app never double-emits
  * {@code Strict-Transport-Security} alongside the proxy's deliberately-weak {@code stsSeconds}.
+ *
+ * @param csp Content-Security-Policy value. Blank uses the built-in policy, which fits the
+ *     bundled UI.
+ * @param cspReportOnly true sends the policy as Content-Security-Policy-Report-Only instead of
+ *     enforcing it.
+ * @param permissionsPolicy Permissions-Policy value. Blank uses the built-in policy, which denies
+ *     geolocation, camera, microphone, USB, payment and motion sensors.
+ * @param hstsEnabled true makes the application send Strict-Transport-Security. Leave it off when
+ *     the reverse proxy sends the header.
+ * @param hstsMaxAgeS max-age of Strict-Transport-Security in seconds. Used only when hsts-enabled
+ *     is true.
+ * @param sessionAbsoluteCapHours Hours after which a session ends, whatever its activity. Zero or
+ *     less uses the default. The idle timeout is server.servlet.session.timeout.
  */
 @ConfigurationProperties(prefix = "inspector.security.http")
 public record HttpHardeningProperties(

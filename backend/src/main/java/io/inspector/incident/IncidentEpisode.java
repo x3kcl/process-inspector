@@ -58,6 +58,14 @@ public class IncidentEpisode {
     @Column(name = "ticket_id")
     private String ticketId;
 
+    /** When the start event (OPEN or REGRESSED) reached the incident webhook; NULL = not sent (V30). */
+    @Column(name = "webhook_start_sent_at")
+    private Instant webhookStartSentAt;
+
+    /** When the RESOLVED event reached the incident webhook; NULL = not sent (V30). */
+    @Column(name = "webhook_end_sent_at")
+    private Instant webhookEndSentAt;
+
     protected IncidentEpisode() {
         // JPA
     }
@@ -104,5 +112,13 @@ public class IncidentEpisode {
 
     public String getTicketId() {
         return ticketId;
+    }
+
+    public Instant getWebhookStartSentAt() {
+        return webhookStartSentAt;
+    }
+
+    public Instant getWebhookEndSentAt() {
+        return webhookEndSentAt;
     }
 }

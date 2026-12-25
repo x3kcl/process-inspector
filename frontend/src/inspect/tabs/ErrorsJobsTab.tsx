@@ -477,7 +477,7 @@ function JobRow({
             <span className="value-muted">none</span>
           )}
           {telemetryUrl !== undefined && (
-            <a className="open-logs" href={telemetryUrl} target="_blank" rel="noreferrer">
+            <a className="open-logs" href={telemetryUrl} target="_blank" rel="noopener noreferrer">
               open logs ↗
             </a>
           )}
@@ -878,6 +878,32 @@ function DeleteJobButton({
               <li className="cascade-warning">
                 ⚠ Deleting this job can orphan the execution. There is no undo.
               </li>
+              {/* flowable-engine #4364: deleting a job an executor holds leaves the instance
+                  locked until the lock expires. Only engines that report the lock on the job
+                  row (7.x; 6.8 does not) get this line. Remove when #4364 is fixed upstream. */}
+              {job.lockOwner != null && job.lockOwner !== '' && (
+                <li className="cascade-warning">
+                  ⚠ Locked by executor <code>{job.lockOwner}</code>. Deleting does not release the
+                  lock: other jobs of this instance wait until{' '}
+                  {job.lockExpirationTime != null && job.lockExpirationTime !== '' ? (
+                    <Ts iso={job.lockExpirationTime} />
+                  ) : (
+                    'the lock expires'
+                  )}{' '}
+                  (
+                  <a
+                    href="https://github.com/flowable/flowable-engine/issues/4364"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    // No global link colour: the browser default blue is ~1.7:1 on the dark
+                    // modal card. Take the warning ink instead; the underline marks the link.
+                    style={{ color: 'inherit' }}
+                  >
+                    flowable-engine #4364
+                  </a>
+                  ).
+                </li>
+              )}
             </ul>
           }
           cascade={{ victims: [] }}

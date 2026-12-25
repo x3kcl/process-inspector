@@ -190,9 +190,11 @@ inspector:
   # Transport/header/session posture (IDP-SECURITY.md §8, R-OPS-16). All defaults are safe; shown
   # here for legibility. CSP now ENFORCES (S5): the report-only observation window is over and the
   # permissive-but-real policy held against the bpmn-js/AG-Grid/CodeMirror bundle. A deploy mid
-  # bundle-change can set csp-report-only:true to re-observe. TIGHTENING the still-permissive
-  # 'unsafe-inline'/'unsafe-eval' directives is the tracked follow-up. HSTS stays OFF here (the
-  # reverse proxy owns Strict-Transport-Security — never double-emit).
+  # bundle-change can set csp-report-only:true to re-observe. This default applies to the BFF's
+  # own responses (/api/*) and still carries 'unsafe-inline'/'unsafe-eval' in script-src. The SPA
+  # document is served by nginx with its own, stricter policy (frontend/nginx.conf, #941:
+  # script-src 'self' only). HSTS stays OFF here (the reverse proxy owns
+  # Strict-Transport-Security — never double-emit).
   security:
     http:
       csp-report-only: false
@@ -337,6 +339,20 @@ inspector:
     regression-min-count: 1
     retention-days: 400
     list-cap: 500
+  # Incident webhook (P-71a, docs/OPERATIONS.md): one signed JSON event per ledger transition.
+  # Off until BOTH refs are set. url-ref and secret-ref are the NAMES of the env vars that hold
+  # the webhook URL and the HMAC secret, never the values (a set ref whose env var is empty
+  # disables the hook with a boot warning). The URL must be https and its host must match
+  # egress-allowlist (host globs and CIDRs, comma separated). This list is the webhook's own:
+  # inspector.registry.egress-allowlist does not count, and empty permits nothing. A rejected
+  # URL fails boot. egress-ports empty = any port. link-base-url is this inspector's public URL
+  # for the deep link in the payload (empty = no link). Not editable at runtime.
+  incident-webhook:
+    url-ref: "${INSPECTOR_INCIDENT_WEBHOOK_URL_REF:}"
+    secret-ref: "${INSPECTOR_INCIDENT_WEBHOOK_SECRET_REF:}"
+    egress-allowlist: "${INSPECTOR_INCIDENT_WEBHOOK_EGRESS_ALLOWLIST:}"
+    egress-ports: "${INSPECTOR_INCIDENT_WEBHOOK_EGRESS_PORTS:}"
+    link-base-url: "${INSPECTOR_INCIDENT_WEBHOOK_LINK_BASE_URL:}"
   # RETRYING risk lane self-heal statistics (RETRYING-RISK-LANE.md, #351, gated on the locked
   # design #347). Pure derive-on-read over the incident ledger's own occurrence + audit stores
   # (zero new engine calls, zero new persistence) — enabled=true only starts the §4.2

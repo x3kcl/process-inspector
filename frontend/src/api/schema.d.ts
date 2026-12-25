@@ -3387,6 +3387,8 @@ export interface components {
             handlerType?: string;
             id?: string;
             lane?: string;
+            lockExpirationTime?: string;
+            lockOwner?: string;
             processDefinitionId?: string;
             /** Format: int32 */
             retries?: number;

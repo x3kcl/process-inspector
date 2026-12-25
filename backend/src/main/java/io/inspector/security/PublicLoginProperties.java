@@ -8,6 +8,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * sign in with {@code public-password}; every other ladder user keeps {@code dev-password}. Both
  * unset = one shared password, as before. Env: {@code INSPECTOR_SECURITY_PUBLICPASSWORD},
  * {@code INSPECTOR_SECURITY_PUBLICUSERS} (comma list). The rules are in {@link DevLogins}.
+ *
+ * @param publicPassword Password of the public demo users named in public-users, on the non-OIDC
+ *     sign-in. Set it together with public-users; it must differ from dev-password, which must
+ *     then be set too.
+ * @param publicUsers Sign-in names that use public-password. Every other built-in user keeps dev-
+ *     password.
  */
 @ConfigurationProperties(prefix = "inspector.security")
 public record PublicLoginProperties(String publicPassword, List<String> publicUsers) {}

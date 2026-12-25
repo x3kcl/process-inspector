@@ -186,7 +186,9 @@ export function DefinitionDetailPage() {
       {tab === 'subscriptions' && (
         <Subscriptions data={subs.data} engineId={engineId} error={subs.error} />
       )}
-      {tab === 'jobs' && <JobLanes data={jobs.data} error={jobs.error} />}
+      {tab === 'jobs' && (
+        <JobLanes data={jobs.data} engineId={engineId} definitionId={id} error={jobs.error} />
+      )}
       {tab === 'heat' && (
         <HeatTab engineId={engineId} currentId={id} versions={row?.versions ?? []} />
       )}
@@ -309,7 +311,17 @@ function Subscriptions({
   )
 }
 
-function JobLanes({ data, error }: { data: Jobs | undefined; error: Error | null }) {
+function JobLanes({
+  data,
+  engineId,
+  definitionId,
+  error,
+}: {
+  data: Jobs | undefined
+  engineId: string
+  definitionId: string
+  error: Error | null
+}) {
   if (error != null) return <p role="alert">{error.message}</p>
   if (data?.scope === 'CMMN')
     return <p>These four lanes are the BPMN job queues. Case jobs are not listed here.</p>
@@ -325,14 +337,29 @@ function JobLanes({ data, error }: { data: Jobs | undefined; error: Error | null
         </tr>
       </thead>
       <tbody>
-        {(data?.lanes ?? []).map((lane) => (
-          <tr key={lane.lane}>
-            <td>{lane.lane}</td>
-            <td>
-              {lane.lowerBound === true ? `≥ ${String(lane.total ?? 0)}` : String(lane.total ?? 0)}
-            </td>
-          </tr>
-        ))}
+        {(data?.lanes ?? []).map((lane) => {
+          const total = lane.total ?? 0
+          const text = lane.lowerBound === true ? `≥ ${String(total)}` : String(total)
+          // The Jobs page reads lane, engine and definition from the URL (#923). A failed
+          // count (a lower-bound zero) may still hide jobs, so it links too.
+          const jobs = new URLSearchParams({
+            lane: lane.lane ?? '',
+            engine: engineId,
+            definition: definitionId,
+          })
+          return (
+            <tr key={lane.lane}>
+              <td>{lane.lane}</td>
+              <td>
+                {total > 0 || lane.lowerBound === true ? (
+                  <Link to={`/jobs?${jobs.toString()}`}>{text}</Link>
+                ) : (
+                  text
+                )}
+              </td>
+            </tr>
+          )
+        })}
       </tbody>
     </table>
   )

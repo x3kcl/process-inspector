@@ -7,8 +7,11 @@ import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.config.InspectorProperties.EngineEnvironment;
 import io.inspector.config.InspectorProperties.EngineMode;
 import io.inspector.config.InspectorProperties.Timeouts;
+import io.inspector.config.UrlTemplateValidator;
 import java.time.Instant;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The seam between a persisted {@link EngineRegistryRow} and the in-memory {@link EngineConfig}
@@ -22,6 +25,8 @@ import java.util.Locale;
  * Secrets remain env-var NAMES only.
  */
 public final class EngineRegistryMapper {
+
+    private static final Logger log = LoggerFactory.getLogger(EngineRegistryMapper.class);
 
     private EngineRegistryMapper() {}
 
@@ -66,7 +71,7 @@ public final class EngineRegistryMapper {
                 row.getAccentColor(),
                 enabled,
                 row.getTenantId(),
-                row.getTelemetryUrlTemplate(),
+                storedTemplate(row, environment),
                 auth,
                 mode,
                 timeouts,
@@ -78,6 +83,21 @@ public final class EngineRegistryMapper {
                 null, // deepPagingMaxDepth: not a registry column — the 5000 default applies
                 row.getLifecycle(),
                 row.getMetricsUrl());
+    }
+
+    /**
+     * A row saved before the template rule existed (P-73a) must not fail the whole registry load:
+     * the engine loads without its telemetry link, and the log says which template to fix. New
+     * writes never get here with a bad template — {@code EngineRegistryStore} refuses them.
+     */
+    private static String storedTemplate(EngineRegistryRow row, EngineEnvironment environment) {
+        try {
+            UrlTemplateValidator.forEngine(row.getId(), row.getTelemetryUrlTemplate(), environment);
+            return row.getTelemetryUrlTemplate();
+        } catch (IllegalArgumentException e) {
+            log.warn("Telemetry link dropped for a stored registry row: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**
