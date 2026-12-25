@@ -101,6 +101,14 @@ export function Shell() {
               <ThemeToggle />
               {/* R-UXQ-09: the persisted grid-density control lives on every stage. */}
               <DensityToggle />
+              {/* #933: the visible way into the shortcut list and the tutorials ("?" is the key). */}
+              <button
+                type="button"
+                className="topbar-link help-button"
+                onClick={shortcuts.openSheet}
+              >
+                Help
+              </button>
               {/* Usability W3: who-am-I + Sign out (dev ladder). Hidden while signed out. */}
               {!authRequired && <IdentityStrip />}
               {live && <HeaderStrip />}

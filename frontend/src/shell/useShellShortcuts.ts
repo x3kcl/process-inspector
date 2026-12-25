@@ -3,7 +3,11 @@ import { shortcutChord } from './shortcuts'
 
 const OMNIBOX_ID = 'omnibox'
 
-export function useShellShortcuts(): { sheetOpen: boolean; closeSheet: () => void } {
+export function useShellShortcuts(): {
+  sheetOpen: boolean
+  openSheet: () => void
+  closeSheet: () => void
+} {
   const [sheetOpen, setSheetOpen] = useState(false)
   const armed = useRef(false)
   const previous = useRef<HTMLElement | null>(null)
@@ -48,6 +52,9 @@ export function useShellShortcuts(): { sheetOpen: boolean; closeSheet: () => voi
 
   return {
     sheetOpen,
+    openSheet: () => {
+      setSheetOpen(true)
+    },
     closeSheet: () => {
       setSheetOpen(false)
     },
