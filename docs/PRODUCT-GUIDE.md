@@ -468,7 +468,8 @@ CMMN (`?kind=CMMN` is what the Cases page links to); it filters the rows already
 Key, name, kind, latest-only and sort are in
 the address, so a reload or a shared link shows the same list. Open an engine link for the
 diagram, the XML, what the version is waiting for
-(subscriptions), and how many jobs sit on each lane; the open tab is in the address too. **Compare** diffs two versions on the
+(subscriptions), and how many jobs sit on each lane (a count links to the Jobs page for that
+lane, engine and definition); the open tab is in the address too. **Compare** diffs two versions on the
 diagram (`+` added, `~` changed) and lists what was removed. That diff is the inspector's
 reading of the XML, not Flowable validating a migration. **Migrate** jumps to the existing
 version on-ramp.
