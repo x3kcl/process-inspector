@@ -2,9 +2,11 @@ import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
+import { catalogIncomplete, useDefinitionCatalog } from '../api/definitionCatalog'
 import type { EngineDto, ResolveMatch, ResolveResponse } from '../api/model'
 import { resolveQuery } from '../api/queries'
 import { useEngines } from '../api/useEngines'
+import { MAX_DEFINITION_OPTIONS, matchDefinitionKeys } from '../components/definitionKeyMatch'
 import { StatusChip } from '../components/StatusChip'
 import { uncoveredClause } from '../lib/coverage'
 import { encodeSearch } from '../search/urlState'
@@ -116,6 +118,65 @@ const KIND_LABELS: Record<string, string> = {
   CMMN_CASE: 'CMMN case',
 }
 
+/**
+ * #871: what else the text may be when no ID or exact business key matched — part of a business
+ * key (the search's "contains" filter) or part of a process definition's key or name, matched
+ * here against the cached definition catalog.
+ */
+function NotFoundFallbacks({ query, onNavigate }: { query: string; onNavigate: () => void }) {
+  const text = query.trim()
+  const catalog = useDefinitionCatalog(text !== '')
+  if (text === '') return null
+  const definitions = matchDefinitionKeys(text, catalog.data?.definitions ?? [])
+  const shown = definitions.slice(0, MAX_DEFINITION_OPTIONS)
+  const note = [
+    catalog.isPending ? 'Checking process definitions…' : '',
+    catalog.isError ? 'Process definitions could not be checked.' : '',
+    catalog.isSuccess && definitions.length === 0 ? `No process definition matches “${text}”.` : '',
+    definitions.length > shown.length
+      ? `Showing the first ${String(shown.length)} of ${String(definitions.length)} matching definitions.`
+      : '',
+    catalogIncomplete(catalog.data)
+      ? 'These are the first matches only: the definition list was capped or an engine did not answer.'
+      : '',
+  ]
+    .filter((line) => line !== '')
+    .join(' ')
+  return (
+    <>
+      <ul className="omnibox-matches">
+        <li>
+          <Link
+            className="omnibox-match"
+            to={`/search?${encodeSearch({ businessKeyLike: text }).toString()}`}
+            onClick={onNavigate}
+          >
+            Search business keys containing “{text}”
+          </Link>
+        </li>
+        {shown.map((definition) => (
+          <li key={definition.key}>
+            <Link
+              className="omnibox-match"
+              to={`/search?${encodeSearch({ processDefinitionKey: definition.key }).toString()}`}
+              onClick={onNavigate}
+            >
+              <span className="match-kind">definition</span>
+              <span>
+                Search instances of <code>{definition.key}</code>
+              </span>
+              {definition.name !== undefined && (
+                <span className="value-muted">{definition.name}</span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {note !== '' && <p className="omnibox-note">{note}</p>}
+    </>
+  )
+}
+
 /** The disambiguation dropdown: kind + engine + status per match, honesty line below. */
 function ResolvePanel({
   response,
@@ -144,6 +205,9 @@ function ResolvePanel({
             ' — but some registered engines were not searched (below)'}
           .
         </p>
+      ) : null}
+      {matches.length === 0 ? (
+        <NotFoundFallbacks query={response.query ?? ''} onNavigate={onNavigate} />
       ) : (
         <ul className="omnibox-matches">
           {matches.map((match, index) => {

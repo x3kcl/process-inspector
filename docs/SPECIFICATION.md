@@ -739,7 +739,13 @@ to detail; more than one (any mix of kinds/engines — IDs are only engine-uniqu
 disambiguation list (kind, engine badge, status chip), never auto-navigate; business key →
 always a pre-filtered search (hierarchy-aware; root vs child rows marked); any engine
 unreachable → "resolved against N of M engines" banner; zero hits → explicit "not found on
-any reachable engine" naming the engines. When no BPMN kind matches on a scope-capable engine
+any reachable engine" naming the engines, followed by two ways on (#871): a link to the
+search with the text as **business key contains**, and up to five links to the search for a
+process definition whose key or name contains the text (case ignored; an exact key is offered
+alone). The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
+only for this not-found state and matched in the browser, so it works the same on every
+engine version; when that list was capped or an engine did not answer, the panel says these
+are the first matches only. When no BPMN kind matches on a scope-capable engine
 (Flowable ≥ 6.8), a co-deployed **CMMN case** with that id is surfaced as a read-only
 `CMMN_CASE` row that **navigates to its Stage-2 detail** (`/case/{engineId}/{caseId}`, §4 Stage 2,
 "open the read-only case detail") rather than a false not-found — a pasted Case id from the
@@ -1400,7 +1406,7 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
 | Omnibox | any ID kind or business key, auto-resolved across engines (§4) |
 | Target engines | multi-select; unreachable engines shown, labeled |
 | Status | flag predicates: Active, Completed, Suspended, **Failed**, **Failing (retries left)** — with facet counts |
-| Process definition | key or name; **definition version**; deployment time |
+| Process definition | key or name; **definition version**; deployment time. The engine filter is the exact key. A typed **Definition key** may be part of a key or name (#871): on Search it is matched in the browser against the cached definition catalog — an exact key or no match is sent as typed, one match is replaced by its key, several are offered as a pick list and nothing is sent until one is picked. The request and the URL always carry an exact key; the Search click does not wait for the catalog |
 | Timeframe | `startedAfter/Before` AND **failure time** (DLQ job `createTime`) — "failed in the last hour" must not depend on when the instance started |
 | Business data | `businessKey` (exact + `businessKeyLike`), variables (name/operator/value, `like` supported). ⚠ Variable-value search hits typically-unindexed engine tables (`ACT_RU/HI_VARINST`): the form warns and nudges "narrow by definition"; a per-engine flag can require it. A filter on a **secret-named** variable (R-AUD-11) is refused with `secret-variable-filter` before any engine call, whatever the operation — each guess would reveal the value one row-count at a time, and the engine query has no existence-only operation to offer instead. On engines that silently drop the like-filter (6.3-era), `businessKeyLike` degrades to a per-engine error in the envelope — never silently unfiltered rows (ARCH §2.3) |
 | Current activity | activity id/name contains |

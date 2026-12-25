@@ -1,5 +1,11 @@
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
+import {
+  catalogIncomplete,
+  definitionCatalogQuery,
+  useDefinitionCatalog,
+} from '../api/definitionCatalog'
 import type { EngineDto, InstanceStatus, SearchRequest, SearchResponse } from '../api/model'
 import { ALL_STATUSES } from '../api/model'
 import { isInactiveLifecycle, lifecycleGloss } from '../lib/enginePolicy'
@@ -7,6 +13,11 @@ import { formatCount } from '../lib/format'
 import { encodeSearch, hasSearch, parseDefinitionVersion } from '../search/urlState'
 import { SaveViewControl } from '../views/SaveViewControl'
 import { CopyButton } from './CopyButton'
+import {
+  MAX_DEFINITION_OPTIONS,
+  matchDefinitionKeys,
+  type DefinitionKeyOption,
+} from './definitionKeyMatch'
 
 interface Props {
   engines: EngineDto[]
@@ -104,6 +115,18 @@ function RailForm({
   const [engineIds, setEngineIds] = useState<string[]>(initial?.engineIds ?? [])
   const [statuses, setStatuses] = useState<InstanceStatus[]>(initial?.statuses ?? [])
   const [definitionKey, setDefinitionKey] = useState(initial?.processDefinitionKey ?? '')
+  // #871: a TYPED key may be a fragment. Typing reads the definition catalog once (cached); the
+  // submit matches against it. A key that came from the URL is exact already: no read.
+  const queryClient = useQueryClient()
+  const [keyTyped, setKeyTyped] = useState(false)
+  useDefinitionCatalog(keyTyped && definitionKey.trim() !== '')
+  const [keyPicks, setKeyPicks] = useState<{ options: DefinitionKeyOption[]; partial: boolean }>()
+  // The Search button sits far below the field: move focus to the first pick, which also
+  // scrolls the list into view, so the question is never asked off screen.
+  const picksRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    picksRef.current?.querySelector('button')?.focus()
+  }, [keyPicks])
   // #233: the version filter must round-trip through the form like every other field —
   // a drill-link's version scope silently vanishing on the next rail submit would be the
   // same wrong-target bug the drill fix closed.
@@ -167,7 +190,29 @@ function RailForm({
     // Guard the handler too: programmatic/implicit submission (form.requestSubmit,
     // dispatched submit events) does not consult the button's disabled state.
     if (blank) return
-    onSubmit(buildRequest())
+    const request = buildRequest()
+    if (!keyTyped || request.processDefinitionKey === undefined) {
+      onSubmit(request)
+      return
+    }
+    // #871: the engine filter is exact, so the request always carries a real key: the typed
+    // value when it is one (or nothing matches, or the catalog has not answered — the submit
+    // never waits), the only match when there is exactly one; several ask instead of guessing.
+    // Read from the cache, not from the last render: the answer may have landed since.
+    const catalog = queryClient.getQueryData(definitionCatalogQuery.queryKey)
+    const options = matchDefinitionKeys(request.processDefinitionKey, catalog?.definitions ?? [])
+    if (options.length > 1) {
+      setKeyPicks({ options, partial: catalogIncomplete(catalog) })
+      return
+    }
+    submitWithKey(request, options[0]?.key ?? request.processDefinitionKey)
+  }
+
+  const submitWithKey = (request: SearchRequest, key: string) => {
+    setDefinitionKey(key)
+    setKeyTyped(false)
+    setKeyPicks(undefined)
+    onSubmit({ ...request, processDefinitionKey: key })
   }
 
   // §8 facets: counts only for statuses the executed plan could observe; any count under
@@ -247,10 +292,42 @@ function RailForm({
             value={definitionKey}
             onChange={(e) => {
               setDefinitionKey(e.target.value)
+              setKeyTyped(true)
+              setKeyPicks(undefined)
             }}
             placeholder="orderFulfilment"
+            title="An exact definition key, or part of a key or name — a part is matched against the deployed definitions when you search"
           />
         </label>
+        {keyPicks !== undefined && (
+          <div
+            ref={picksRef}
+            className="definition-key-picks"
+            role="group"
+            aria-label="Matching definitions"
+          >
+            <p className="rail-hint">
+              “{definitionKey.trim()}” matches {String(keyPicks.options.length)} definitions — pick
+              one
+              {keyPicks.options.length > MAX_DEFINITION_OPTIONS &&
+                ` (first ${String(MAX_DEFINITION_OPTIONS)} shown, type more to narrow)`}
+              {keyPicks.partial &&
+                '; these are the first matches only, the definition list was capped'}
+              :
+            </p>
+            {keyPicks.options.slice(0, MAX_DEFINITION_OPTIONS).map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => {
+                  submitWithKey(buildRequest(), option.key)
+                }}
+              >
+                {option.name === undefined ? option.key : `${option.key} — ${option.name}`}
+              </button>
+            ))}
+          </div>
+        )}
         <label>
           Definition version
           <input
