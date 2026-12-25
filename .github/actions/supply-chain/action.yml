@@ -45,7 +45,7 @@ runs:
       with:
         username: ${{ inputs.dockerhub-username }}
         password: ${{ inputs.dockerhub-token }}
-    - uses: docker/setup-buildx-action@v3
+    - uses: docker/setup-buildx-action@v4
     - name: Build BFF image (loaded locally for scanning, not pushed)
       id: build_bff
       uses: docker/build-push-action@v6
