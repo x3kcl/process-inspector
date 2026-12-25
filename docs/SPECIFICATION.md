@@ -1698,6 +1698,12 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
   per scope, update-in-place, never stacked. Toasts: own-action outcomes only, max 3,
   overflow collapses to the drawer, never the sole record. Passive surfaces update silently,
   never steal focus, never mutate a grid with selected rows. Bulk jobs toast exactly twice.
+- **List pages.** A list page is built from the list kit: `DataTable` (caption, client sort
+  with `aria-sort`, sticky header, empty row), `QueryState` (loading, error with Retry,
+  empty), `useUrlFilters` with `useDebouncedValue` (filters and sort in the URL, 400 ms
+  debounce) and `Ts` for timestamps. The AG Grid search and audit grids are not part of it.
+  Hand-rolled `<table>` markup is a guarded burn-down: `rawTableGuard.test.ts` fails on a new
+  one and on a stale line in `frontend/src/components/rawTables.ts`.
 - **Language:** English-only, deliberately (see §11).
 
 ## 11. Non-goals & explicitly rejected (with reasons)
