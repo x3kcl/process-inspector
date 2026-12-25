@@ -1702,7 +1702,13 @@ and would rewrite working M1/M2 code for no capability gain); Go/FastAPI/Kotlin 
 
 ## 10a. UX quality standards (R-UXQ-01…07 — CI-enforced where automatable)
 
-- **Accessibility — WCAG 2.1 AA.** Color never carries meaning alone: environment bands
+- **Accessibility — WCAG 2.2 AA.** The four 2.2 deltas are held by tests (#955, #956): a
+  button, select or text field is at least 24 px tall (2.5.8; checkboxes and radio buttons
+  keep the browser's size); a control focused with the keyboard is never under the closed
+  Operations bar (2.4.11); no stylesheet sets text below 11 px; a disabled button's label
+  keeps 4.5:1 in both themes, because a gated action is shown disabled next to its reason.
+  Not claimed: reflow at 320 px (1.4.10) — the product is a desktop tool without a phone layout.
+  Color never carries meaning alone: environment bands
   co-render the literal `PROD/TEST/DEV` token + distinct border styles; status chips keep
   text at every density; diagram markers use shape+glyph (dead-letter = ⚠ badge), the
   sibling diff differentiates by stroke style + endpoint glyphs, not red/green hue.
