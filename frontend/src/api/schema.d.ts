@@ -2733,6 +2733,14 @@ export interface components {
             version?: number;
             versions?: components["schemas"]["VersionRef"][];
         };
+        DefinitionFailure: {
+            /** Format: int64 */
+            failedInstances?: number;
+            key?: string;
+            oldestFailedJobCreated?: string;
+            /** Format: int32 */
+            version?: number;
+        };
         DefinitionHeat: {
             /** Format: date-time */
             asOf?: string;
@@ -4172,6 +4180,9 @@ export interface components {
         };
         TriageDashboardResponse: {
             asOf?: string;
+            definitionFailures?: {
+                [key: string]: components["schemas"]["DefinitionFailure"][];
+            };
             engines?: components["schemas"]["EngineDto"][];
             errorGroups?: components["schemas"]["ErrorGroup"][];
             perEngine?: {
