@@ -41,7 +41,7 @@ runs:
         cache-dependency-path: frontend/package-lock.json
     - name: Docker Hub login (rate-limit mitigation)
       continue-on-error: true
-      uses: docker/login-action@v3
+      uses: docker/login-action@v4
       with:
         username: ${{ inputs.dockerhub-username }}
         password: ${{ inputs.dockerhub-token }}
