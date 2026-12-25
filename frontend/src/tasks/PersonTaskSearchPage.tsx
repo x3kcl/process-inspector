@@ -14,6 +14,7 @@ import { TaskAssignModal } from '../actions/TaskAssignModal'
 import type { TaskAssignMode } from '../actions/TaskAssignModal'
 import type { ActionProblem } from '../actions/problem'
 import { ActionHint } from '../components/ActionHint'
+import { DataTable, type Column } from '../components/DataTable'
 import { PartialResultsBanner } from '../components/PartialResultsBanner'
 import { useToast } from '../components/toast'
 import { formatCount } from '../lib/format'
@@ -83,6 +84,78 @@ export function PersonTaskSearchPage() {
   }
 
   const summary = summarizePartials(query.data?.perEngine)
+  const engineOf = (row: PersonTaskRow) => (engines.data ?? []).find((e) => e.id === row.engineId)
+  const engineName = (row: PersonTaskRow) => engineOf(row)?.name ?? row.engineId ?? ''
+  // Built here: the action cell needs the engines, the caller and the modal opener.
+  const columns: Column<PersonTaskRow>[] = [
+    {
+      id: 'task',
+      header: 'Task',
+      sortValue: (row) => row.taskName,
+      cell: (row) => (
+        <span className="ledger-name">
+          {row.taskName ?? <span className="value-muted">(unnamed)</span>}
+          {row.taskDefinitionKey !== undefined && (
+            <code className="element-id"> {row.taskDefinitionKey}</code>
+          )}
+        </span>
+      ),
+    },
+    { id: 'engine', header: 'Engine', sortValue: engineName, cell: engineName },
+    {
+      id: 'process',
+      header: 'Process',
+      sortValue: (row) => row.processDefinitionKey,
+      cell: (row) => (
+        <>
+          {row.processDefinitionKey ?? <span className="value-muted">—</span>}
+          {(row.processInstanceId ?? '') !== '' && (
+            <code className="element-id"> {row.processInstanceId}</code>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'match',
+      header: 'Match',
+      sortValue: matchLabel,
+      cell: (row) => (
+        <span className={`status-chip ${(row.matchReason ?? 'assigned').toLowerCase()}`}>
+          {matchLabel(row)}
+        </span>
+      ),
+    },
+    {
+      id: 'created',
+      header: 'Created',
+      sortValue: (row) => epochMs(row.createTime),
+      cell: (row) => <Ts iso={row.createTime} relative />,
+    },
+    {
+      id: 'due',
+      header: 'Due',
+      sortValue: (row) => epochMs(row.dueDate),
+      cell: (row) => <Ts iso={row.dueDate} relative />,
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      cell: (row) => (
+        <PersonTaskActions
+          row={row}
+          environment={engineOf(row)?.environment}
+          engineMode={engineOf(row)?.mode}
+          me={me.data}
+          onReassign={() => {
+            openModal('reassign', row)
+          }}
+          onReturn={() => {
+            openModal('return', row)
+          }}
+        />
+      ),
+    },
+  ]
   const modalEngine = (engines.data ?? []).find((e) => e.id === modal?.row.engineId)
 
   return (
@@ -133,46 +206,14 @@ export function PersonTaskSearchPage() {
                 : `No open tasks assigned to, or claimable by, "${urlPerson}".`}
             </p>
           ) : (
-            <table className="ledger-table">
-              <caption className="visually-hidden">
-                {formatCount((query.data.rows ?? []).length)} tasks for {urlPerson}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Task</th>
-                  <th scope="col">Engine</th>
-                  <th scope="col">Process</th>
-                  <th scope="col">Match</th>
-                  <th scope="col">Created</th>
-                  <th scope="col">Due</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(query.data.rows ?? []).map((row, index) => (
-                  <PersonTaskRowView
-                    key={row.taskId ?? `row-${String(index)}`}
-                    row={row}
-                    engineName={
-                      (engines.data ?? []).find((e) => e.id === row.engineId)?.name ??
-                      row.engineId ??
-                      ''
-                    }
-                    environment={
-                      (engines.data ?? []).find((e) => e.id === row.engineId)?.environment
-                    }
-                    engineMode={(engines.data ?? []).find((e) => e.id === row.engineId)?.mode}
-                    me={me.data}
-                    onReassign={() => {
-                      openModal('reassign', row)
-                    }}
-                    onReturn={() => {
-                      openModal('return', row)
-                    }}
-                  />
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              caption={`${formatCount((query.data.rows ?? []).length)} tasks for ${urlPerson}`}
+              className="ledger-table"
+              columns={columns}
+              rows={query.data.rows ?? []}
+              rowKey={(row) => `${row.engineId ?? ''}-${row.taskId ?? ''}`}
+              empty={`No open tasks assigned to, or claimable by, "${urlPerson}".`}
+            />
           )}
         </>
       )}
@@ -206,9 +247,18 @@ function toTaskDto(row: PersonTaskRow): TaskDto {
   }
 }
 
-interface RowProps {
+function matchLabel(row: PersonTaskRow): string {
+  return row.matchReason === 'CANDIDATE' ? 'Claimable' : 'Assigned'
+}
+
+/** Epoch milliseconds for the sort; null (sorted last) when there is no usable timestamp. */
+function epochMs(iso: string | undefined): number | null {
+  const ms = iso === undefined ? NaN : Date.parse(iso)
+  return Number.isNaN(ms) ? null : ms
+}
+
+interface ActionsProps {
   row: PersonTaskRow
-  engineName: string
   environment: string | undefined
   engineMode: string | undefined
   me: MeDto | undefined
@@ -216,18 +266,16 @@ interface RowProps {
   onReturn: () => void
 }
 
-function PersonTaskRowView({
+/** The two gated row actions with their reasons (the Actions cell). */
+function PersonTaskActions({
   row,
-  engineName,
   environment,
   engineMode,
   me,
   onReassign,
   onReturn,
-}: RowProps) {
-  const engineId = row.engineId ?? ''
-  const instanceId = row.processInstanceId ?? ''
-  const roleHint = roleOn(me, engineId)
+}: ActionsProps) {
+  const roleHint = roleOn(me, row.engineId ?? '')
 
   const gate = actionGate({
     meta: VERBS.reassignTask,
@@ -239,77 +287,53 @@ function PersonTaskRowView({
   const assigned = row.assignee !== undefined
 
   return (
-    <tr>
-      <td className="ledger-name">
-        {row.taskName ?? <span className="value-muted">(unnamed)</span>}
-        {row.taskDefinitionKey !== undefined && (
-          <code className="element-id"> {row.taskDefinitionKey}</code>
+    <span className="task-actions">
+      <span className="action-slot">
+        <button
+          type="button"
+          className="row-action"
+          disabled={!gate.enabled}
+          aria-describedby={gate.enabled ? undefined : `person-reassign-hint-${row.taskId ?? ''}`}
+          title={gate.enabled ? undefined : (gate.detail ?? gate.reason)}
+          onClick={onReassign}
+        >
+          Reassign
+        </button>
+        {!gate.enabled && gate.reason !== undefined && (
+          <ActionHint
+            id={`person-reassign-hint-${row.taskId ?? ''}`}
+            text={gate.reason}
+            tone="gate"
+          />
         )}
-      </td>
-      <td>{engineName}</td>
-      <td>
-        {row.processDefinitionKey ?? <span className="value-muted">—</span>}
-        {instanceId !== '' && <code className="element-id"> {instanceId}</code>}
-      </td>
-      <td>
-        <span className={`status-chip ${(row.matchReason ?? 'assigned').toLowerCase()}`}>
-          {row.matchReason === 'CANDIDATE' ? 'Claimable' : 'Assigned'}
-        </span>
-      </td>
-      <td>
-        <Ts iso={row.createTime} relative />
-      </td>
-      <td>
-        <Ts iso={row.dueDate} relative />
-      </td>
-      <td className="task-actions">
-        <span className="action-slot">
-          <button
-            type="button"
-            className="row-action"
-            disabled={!gate.enabled}
-            aria-describedby={gate.enabled ? undefined : `person-reassign-hint-${row.taskId ?? ''}`}
-            title={gate.enabled ? undefined : (gate.detail ?? gate.reason)}
-            onClick={onReassign}
-          >
-            Reassign
-          </button>
-          {!gate.enabled && gate.reason !== undefined && (
-            <ActionHint
-              id={`person-reassign-hint-${row.taskId ?? ''}`}
-              text={gate.reason}
-              tone="gate"
-            />
-          )}
-        </span>
-        <span className="action-slot">
-          <button
-            type="button"
-            className="row-action"
-            disabled={!gate.enabled || !assigned}
-            aria-describedby={
-              !gate.enabled || !assigned ? `person-return-hint-${row.taskId ?? ''}` : undefined
-            }
-            title={
-              !gate.enabled
-                ? (gate.detail ?? gate.reason)
-                : !assigned
-                  ? 'already unassigned — nothing to return'
-                  : undefined
-            }
-            onClick={onReturn}
-          >
-            Return to team
-          </button>
-          {gate.enabled && !assigned && (
-            <ActionHint
-              id={`person-return-hint-${row.taskId ?? ''}`}
-              text="Blocked: already unassigned"
-              tone="gate"
-            />
-          )}
-        </span>
-      </td>
-    </tr>
+      </span>
+      <span className="action-slot">
+        <button
+          type="button"
+          className="row-action"
+          disabled={!gate.enabled || !assigned}
+          aria-describedby={
+            !gate.enabled || !assigned ? `person-return-hint-${row.taskId ?? ''}` : undefined
+          }
+          title={
+            !gate.enabled
+              ? (gate.detail ?? gate.reason)
+              : !assigned
+                ? 'already unassigned — nothing to return'
+                : undefined
+          }
+          onClick={onReturn}
+        >
+          Return to team
+        </button>
+        {gate.enabled && !assigned && (
+          <ActionHint
+            id={`person-return-hint-${row.taskId ?? ''}`}
+            text="Blocked: already unassigned"
+            tone="gate"
+          />
+        )}
+      </span>
+    </span>
   )
 }

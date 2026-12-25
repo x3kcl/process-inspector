@@ -24,5 +24,4 @@ export const RAW_TABLES: Record<string, number> = {
   'shell/ShortcutSheet.tsx': 1,
   'surgery/MappingEditor.tsx': 1,
   'surgery/RestartModal.tsx': 1,
-  'tasks/PersonTaskSearchPage.tsx': 1,
 }
