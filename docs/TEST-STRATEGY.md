@@ -20,7 +20,7 @@ one-line miss does not flake the build (owner decision 2026-11-17):
 | Gate | Measured (2026-11-17, unit scope) | Floor |
 |---|---|---|
 | Backend bundle, `mvn test` | 83.2% line / 68.8% branch | 80% line / 65% branch (`jacoco:check` in the `unit` job) |
-| Backend packages (one rule each) | surgery 87.8, config 91.0, dto 90.5, attention 97.8, sibling 98.2, stream 94.1, bulk 86.1, incident 86.8, diag 100, audit 90.1, selfheal 94.0, ops 87.5, aggregate 91.4, client 85.7, triage 96.1, security.mapping 96.8 | line: 84, 88, 87, 94, 95, 91, 83, 83, 97, 87, 91, 84, 88, 82, 93, 93 (same order). Packages under the bundle floor have no package rule |
+| Backend packages (one rule each) | surgery 87.8, config 91.0, dto 90.5, attention 97.8, sibling 98.2, stream 94.1, bulk 86.1, incident 86.8, diag 100, audit 90.1, selfheal 94.0, ops 87.5, aggregate 91.4, client 85.7, triage 96.1, security.mapping 96.8 | line: 84, 88, 87, 94, 95, 91, 83, 83, 97, 87, 91, 84, 88, 82, 93, 93 (same order). Added 2026-12-25 (#938), measured that day, same rule: action 71.7, security 77.6, migration 87.8, registry 83.2, floors 68, 74, 84, 80; action and security are under the bundle floor and are gated anyway (write paths and login). The other packages under the bundle floor have no package rule |
 | Frontend, `npm run test:coverage` | 62.5% line / 51.9% branch / 52.5% functions / 61.4% statements | 59% line / 48% branch / 49% functions / 58% statements. `queries.ts` lines 97 (measured 100), `EditorPanel.tsx` lines 72 (measured 75) |
 
 **Ratchet.** When measured coverage has risen so that measured minus 3 (rounded down) exceeds

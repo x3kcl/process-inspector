@@ -262,7 +262,11 @@
       <!-- Floors = measured minus 3 points, rounded down (2026-11-17 `mvn test`, unit scope:
            bundle 83.2% line / 68.8% branch; one PACKAGE rule per package, same rule).
            Ratchet: when measured minus 3 exceeds a floor, raise it in the same or next PR;
-           never lower one without an owner decision recorded in the PR. TEST-STRATEGY.md §1. -->
+           never lower one without an owner decision recorded in the PR. TEST-STRATEGY.md §1.
+           2026-12-25 (#938), same rule, measured that day: action 71.7, security 77.6 (exact
+           package, security.mapping and security.reauth are separate), migration 87.8,
+           registry 83.2. action and security sit under the bundle floor and are gated anyway:
+           they hold the write paths and the login. -->
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
@@ -509,6 +513,58 @@
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
                       <minimum>0.93</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+                <rule>
+                  <element>PACKAGE</element>
+                  <includes>
+                    <include>io.inspector.action</include>
+                  </includes>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.68</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+                <rule>
+                  <element>PACKAGE</element>
+                  <includes>
+                    <include>io.inspector.security</include>
+                  </includes>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.74</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+                <rule>
+                  <element>PACKAGE</element>
+                  <includes>
+                    <include>io.inspector.migration</include>
+                  </includes>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.84</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+                <rule>
+                  <element>PACKAGE</element>
+                  <includes>
+                    <include>io.inspector.registry</include>
+                  </includes>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.80</minimum>
                     </limit>
                   </limits>
                 </rule>
