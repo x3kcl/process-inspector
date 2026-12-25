@@ -49,11 +49,12 @@ import org.springframework.web.client.RestClientResponseException;
  * server-fresh restatement → target resolution → protection → reason → typed confirm → fail-closed
  * audit → ONE engine call, never retried → honest close-out) and its BFF-simulation honesty.
  *
- * <p><b>P0 spike (2026-07-09):</b> Flowable's REST API exposes NO migration validator on any
- * version — only the execute route {@code POST /runtime/process-instances/{id}/migrate}
- * (document field {@code activityMappings}). So the "preview" is a BFF static auto-map check
- * ({@link MigrationDiff}), an explicit Inspector estimate — never an engine validation. Execute
- * is the one real engine call; the engine's verbatim apply-time rejection is the ground truth.
+ * <p><b>P0 spike (2026-07-09):</b> up to Flowable 7.2 the REST API exposes NO migration validator,
+ * only the execute route {@code POST /runtime/process-instances/{id}/migrate} (document field
+ * {@code activityMappings}). So the "preview" is a BFF static auto-map check ({@link
+ * MigrationDiff}), an explicit Inspector estimate. On 8.0+ the engine's validator is asked too,
+ * as advice ({@link EngineMigrationValidation}, #968). Execute is the one engine call that moves
+ * anything; the engine's verbatim apply-time rejection is the ground truth.
  */
 @Service
 public class MigrationService {
@@ -101,6 +102,13 @@ public class MigrationService {
      */
     public MigrationPreview preview(String engineId, String instanceId, MigrationRequest request, Authentication auth) {
         MigrationPlan plan = plan(engineId, instanceId, request, auth);
+        EngineMigrationValidation validation = EngineMigrationValidation.of(
+                client,
+                registry.healthOf(engineId).capabilities(),
+                plan.engine(),
+                CallPriority.INTERACTIVE,
+                instanceId,
+                plan.document());
         return new MigrationPreview(
                 engineId,
                 instanceId,
@@ -109,7 +117,7 @@ public class MigrationService {
                 plan.fromVersion(),
                 plan.target().definitionId(),
                 plan.target().version(),
-                false,
+                validation.validated(),
                 plan.executable(),
                 plan.activities(),
                 plan.instanceFindings(),
@@ -120,7 +128,8 @@ public class MigrationService {
                 "/runtime/process-instances/" + instanceId + "/migrate",
                 plan.restBody(),
                 plan.summary(),
-                MigrationPreview.BANNER);
+                validation.banner(),
+                validation.messages());
     }
 
     /* --------------------------------- execute (S2) --------------------------------- */

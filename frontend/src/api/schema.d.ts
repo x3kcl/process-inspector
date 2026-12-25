@@ -2885,6 +2885,7 @@ export interface components {
             externalWorkerJobs?: boolean;
             idm?: boolean;
             migration?: boolean;
+            migrationValidation?: boolean;
             scopeType?: boolean;
             timerReschedule?: boolean;
         };
@@ -3535,6 +3536,7 @@ export interface components {
             /** Format: int32 */
             callActivityChildCount?: number;
             engineId?: string;
+            engineMessages?: string[];
             enginePath?: string;
             engineValidated?: boolean;
             executable?: boolean;

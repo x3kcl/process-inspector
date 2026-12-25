@@ -451,10 +451,9 @@ public class ProcessApiClient {
         repository.migrateInstance(engine, priority, processInstanceId, migrationDocument);
     }
 
-    /** POST /runtime/process-instances/{id}/validate-migration. Stub: the RED commit of #968. */
     public List<String> validateMigration(
             EngineConfig engine, CallPriority priority, String processInstanceId, MigrationDocument migrationDocument) {
-        throw new UnsupportedOperationException("validate-migration is not built yet (#968)");
+        return repository.validateMigration(engine, priority, processInstanceId, migrationDocument);
     }
 
     public ProcessInstanceRecord startProcessInstance(

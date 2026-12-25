@@ -23,6 +23,10 @@ corrective-actions safety, operator-UX/product, Gemini adversarial, + adversaria
 **re-locked the design — see "P0 RE-LOCK DECISIONS" below.** Two decisive findings (full detail +
 evidence in §2):
 
+> ⚠️ **2026-12-25 (#967/#968):** finding 1 holds through 7.2.0 only. Flowable **8.0.0** has
+> `POST /runtime/process-instances/{id}/validate-migration` (§2.1). On 8.0+ the pre-check asks it
+> and shows its messages as advice (§2.2); everything below is unchanged for 6.5 to 7.2.
+
 1. **There is NO migration *validate* endpoint in the Flowable REST API — on ANY version.**
    `ProcessInstanceResource` exposes exactly one migration method,
    `migrateProcessInstance(id, documentJson) → void` (execute). The engine's
@@ -44,7 +48,8 @@ The panel was **unanimous on Option A** and hardened it. These decisions govern 
 §0/§3/§5/§6/§8 text is preserved with inline `⚠️ P0:` markers where superseded.
 
 **Core decision — the "preview" is a BFF *static auto-map check*, an honest estimate, NOT an engine
-validation.** The engine is the ground truth only at execute; there is no REST validator to call.
+validation.** The engine is the ground truth only at execute; there is no REST validator to call
+(up to 7.2; on 8.0+ the engine's validator adds advisory messages to the same estimate, §2.2).
 
 1. **Diff scope = the instance's currently-ACTIVE activity IDs** (from `listExecutions`, exactly as
    change-state reads active activities), diffed against the **target** model — *not* the full
@@ -95,8 +100,9 @@ validation.** The engine is the ground truth only at execute; there is no REST v
    (§3 rail 2, §5 Panel B) — it would 404 on every engine, forever; a flag for a universally-absent
    feature is itself dishonest. The `migration` cap (≥6.5) gates **execute**; pre-6.5 (6.3.1
    confirmed no `/migrate` route) → greyed with reason (ProblemDetail, never a dead 404 passthrough).
-   **No engine ever earns an "engine checked" badge** — one uniform "Inspector estimate" banner for
-   every migration-capable engine (the pre-spike three-state "checked / UNCHECKED / off" model is
+   **No engine ever earns an "engine checked" badge** (⚠️ superseded for 8.0+ by §2.2: the banner
+   there says the engine's validator was asked, and still calls both checks advice) — one uniform
+   "Inspector estimate" banner for every migration-capable engine (the pre-spike three-state "checked / UNCHECKED / off" model is
    dead).
 9. **Definition-versions on-ramp ships in slice-1 regardless** — read-only, count-only Stage-0
    ("37 running on v3 · latest v5"). Standalone diagnostic value (answers "how bad, how many, which
@@ -199,6 +205,8 @@ against the extracted `flowable-rest-*.jar` resource classes + `flowable-engine-
 | `POST /runtime/process-instances/{id}/migrate` (execute) | **404 — no endpoint** (capability cliff, pre-6.5) | **200** ✓ token moved v1→v2, `processDefinitionId` advanced | **200** ✓ |
 | any validate path (`…/migrate/validate`, `…/migration/validate`, `runtime/process-instance-migration/validate`, by-definition `repository/process-definitions/{id}/migrate/validate`) | 404 | **404 — does not exist** | **500 "No endpoint" — does not exist** |
 
+(7.2.0 and 8.0.0 were measured later: §2.1. 8.0.0 has `…/validate-migration`.)
+
 - **Execute — CONFIRMED:** `POST /runtime/process-instances/{id}/migrate`, body = the migration
   document (raw JSON, parsed by the engine, not a REST DTO), returns **`void`/empty 200**. Bytecode:
   `ProcessInstanceResource.migrateProcessInstance(String id, String documentJson)` — the ONLY
@@ -271,6 +279,27 @@ route. Measured on dockerized `flowable/flowable-rest:7.2.0` and `:8.0.0` with t
   answered 200 `{"validationMessages":[]}`; on 7.2.0 it is the same 500 "No endpoint".
 - **Known gap in the validator (upstream #4360, not reproduced here):** it can pass a document whose
   migrate then fails when loop characteristics changed. An empty list is advice, not clearance.
+
+### 2.2 Engine-validated pre-check on 8.0+ (#968, built)
+- **Capability `migrationValidation`** = engine version ≥ 8.0, derived from the version like the
+  other cliffs. It is never probed: on 7.x the absent route answers 500, which would count against
+  the engine's circuit breaker.
+- **Pre-check only.** When the capability is set, `POST /api/instances/{engineId}/{id}/migrate/preview`
+  sends the exact document it shows (`restBody`) to `validate-migration`: read client and read
+  timeout, interactive lane, one call, never retried, no audit row (the call changes nothing on the
+  engine). The response gains `engineValidated:true` and `engineMessages` (the engine's sentences,
+  verbatim; an empty list means it reported nothing).
+- **Advisory, like the findings.** The messages never change `executable`, never block and never
+  unlock: every rail in §4 is the same with zero or ten messages. An empty list is not a clearance
+  (upstream #4360). The modal lists them in their own block under the banner.
+- **A validator that does not answer never blocks.** Timeout, 5xx or an open breaker ⇒
+  `engineValidated:false`, no `engineMessages` key, and a banner that says the validator did not
+  answer and the result is the Inspector's estimate only.
+- **Engines below 8.0 are byte-identical to before:** `engineValidated:false`, the old banner, and
+  no `engineMessages` key at all (absent, not `[]`, so "no messages" can never be read as a pass).
+- **Execute is unchanged.** It does not call the validator; its audit payload keeps
+  `engineValidated:false`, which is the truth for that row. The engine's apply-time rejection stays
+  the only binding check.
 
 ## 3. Guardrails — pre-flight, BFF-side, run for BOTH validate and execute
 Mirror `FlowSurgeryService.planChangeState` ORDER exactly:

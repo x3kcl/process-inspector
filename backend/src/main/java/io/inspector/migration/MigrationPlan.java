@@ -116,7 +116,8 @@ record MigrationPlan(
      * {@code bffWarnings} — an ad-hoc {@code "id (STATUS)"} string list — is REPLACED by the
      * typed {@code bffFindings} plus {@code taxonomyVersion}. A replaced/retyped key bumps the
      * schema string; audit readers discriminate on {@code schema} and render v1 rows as before.
-     * {@code engineValidated:false} is constant forever — no finding ever implies the engine
+     * {@code engineValidated:false} is constant: execute never calls the engine's validator (the 8.0+
+     * pre-check does, as advice, #968), and no finding ever implies the engine
      * checked anything.
      *
      * <p>A {@code BLOCKER_ADVICE} finding can never appear in a successful execute row (execute
@@ -126,7 +127,7 @@ record MigrationPlan(
     Map<String, Object> auditPayload() {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("schema", MigrationService.MIGRATE_ACTION + "/v2");
-        payload.put("engineValidated", false); // the constant honesty marker (P0-6)
+        payload.put("engineValidated", false); // execute does not validate (P0-6, #968)
         payload.put("fromProcessDefinitionId", fromDefinitionId);
         payload.put("toProcessDefinitionId", target.definitionId());
         payload.put("toProcessDefinitionKey", fromKey);
