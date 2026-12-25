@@ -17,6 +17,7 @@ import { restoreRouteFocus } from '../shell/routeFocus'
 import { instanceLoadFailureCopy } from './loadFailure'
 import type { DivergenceMarkerSet } from './comparison/diffFormat'
 import { InstanceActions } from './InstanceActions'
+import { RetryFailedJob } from './RetryFailedJob'
 import type { TabId } from './tabs'
 import { DEFAULT_TAB, TAB_LABELS, isTabId } from './tabs'
 import { buildErrorTicketText, buildTicketText } from './ticket'
@@ -242,6 +243,9 @@ export function InspectPage() {
             onCompare={() => {
               selectTab('comparison')
             }}
+            onOpenJobs={() => {
+              selectTab('errors-jobs')
+            }}
           />
         )}
         {vitals.data !== undefined && (
@@ -375,11 +379,13 @@ function VitalsBody({
   instanceId,
   vitals,
   onCompare,
+  onOpenJobs,
 }: {
   engineId: string
   instanceId: string
   vitals: InstanceDetail
   onCompare: () => void
+  onOpenJobs: () => void
 }) {
   const definition =
     vitals.definitionName ?? vitals.definitionKey ?? vitals.processDefinitionId ?? '(unknown)'
@@ -457,7 +463,15 @@ function VitalsBody({
         )}
       </div>
 
-      {vitals.whyStuck !== undefined && <WhyStuckStrip vitals={vitals} onCompare={onCompare} />}
+      {vitals.whyStuck !== undefined && (
+        <WhyStuckStrip
+          engineId={engineId}
+          instanceId={instanceId}
+          vitals={vitals}
+          onCompare={onCompare}
+          onOpenJobs={onOpenJobs}
+        />
+      )}
 
       {waits.length > 0 && (
         <p className="waiting-for">
@@ -505,7 +519,20 @@ function VitalsBody({
 }
 
 /** SPEC §4: exception first line, failing activity, retries state — present iff stuck. */
-function WhyStuckStrip({ vitals, onCompare }: { vitals: InstanceDetail; onCompare: () => void }) {
+function WhyStuckStrip({
+  engineId,
+  instanceId,
+  vitals,
+  onCompare,
+  onOpenJobs,
+}: {
+  engineId: string
+  instanceId: string
+  vitals: InstanceDetail
+  onCompare: () => void
+  /** Selects the Errors & Jobs tab — where a retry's outcome line renders. */
+  onOpenJobs: () => void
+}) {
   const whyStuck = vitals.whyStuck
   if (whyStuck === undefined) return null
   const deadLetter = whyStuck.deadLetterJobs ?? 0
@@ -551,6 +578,16 @@ function WhyStuckStrip({ vitals, onCompare }: { vitals: InstanceDetail; onCompar
         )}
         {' · '}details in the Errors &amp; Jobs tab
       </p>
+      {/* #873: the fix first, visible to a mouse user — only once retries are exhausted. */}
+      {deadLetter > 0 && (
+        <>
+          <RetryFailedJob
+            engineId={engineId}
+            instanceId={instanceId}
+            onOpenJobs={onOpenJobs}
+          />{' '}
+        </>
+      )}
       <button type="button" className="compare-cta" onClick={onCompare}>
         Compare with a sibling — why did this one fail? →
       </button>

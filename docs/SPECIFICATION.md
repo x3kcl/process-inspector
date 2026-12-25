@@ -491,6 +491,11 @@ gap here: [link]" is the ticket-handover primitive.
   status chip + badges, business key, started/duration, current activity — and when
   FAILED/FAILING, the **"why stuck" strip**: exception first line, retries state ("3/3
   exhausted" or "attempt 2 of 3, next retry 14:35"), failing activity, stacktrace expander.
+  With dead-letter jobs the strip carries the retry itself: one job → **Retry failed job**,
+  the Errors & Jobs tab's tier-0 retry with the same gate (greyed with the reason for a role
+  below RESPONDER or a read-only engine; two-step on prod), which opens that tab so its
+  outcome line shows; several jobs → **Retry failed jobs (n)…**, which only opens the tab —
+  it never picks a job.
   When waiting: **what it waits for** (message/signal subscription name, timer due date).
   An ACTIVE instance folds current activity and waits into one **"Waiting on"** line, one
   entry per thing: `user task 'Income verification' · held by kermit · since …` (assignee or
