@@ -291,7 +291,10 @@ Answers "what is broken, how much, where" in zero keystrokes:
   shows the whole probe result to every role that may list engines (#879): the advisor's
   OK / WARN / CRIT verdict and text, the five job lanes, the two oldest-job ages, overdue
   timers, the probe duration and the last successful probe (kept while the engine is
-  unreachable). Table counts on that page still need ADMIN on the engine.
+  unreachable). Table counts on that page still need ADMIN on the engine; when the engine
+  answers 404 on `/management/tables` (Flowable 8.1+ without
+  `flowable.rest.table-management.enabled=true`) the page says the counts are switched off or
+  not offered (`tables-disabled`), any other failed read is listed as unavailable (`tables`).
   **Scope-filtered reads (R-SAFE-17, issue #740):** under `inspector.security.scope-reads-enforced`
   the engine list behind the strip carries only the engines the caller may read (a disabled engine
   in scope still lists greyed); a per-engine read of another engine (`/api/engines/{id}/system`)

@@ -24,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 
 /**
  * Management facts for one engine (#509) plus an optional actuator scrape (#510). A missing route
@@ -113,6 +114,11 @@ public class EngineSystemInfoService {
                 throw new IllegalStateException("empty /management/tables answer");
             }
             return out;
+        } catch (HttpClientErrorException.NotFound e) {
+            // Flowable 8.1+ registers the route only with flowable.rest.table-management.enabled=true:
+            // a 404 means switched off or not offered, not a broken read (#915).
+            fail(engine, "tables-disabled", e, failures);
+            return List.of();
         } catch (RuntimeException e) {
             fail(engine, "tables", e, failures);
             return List.of();
