@@ -1497,25 +1497,57 @@ nothing for it either (measured: `{"validationMessages":[]}` for parallel → se
 fails at migrate).
 
 **Calibration** (by hand, engine-direct, flowable-rest 6.8.0 / 7.1.0 / 7.2.0 / 8.0.0 on H2, one
-user task `work`, the instance waiting in it, empty `activityMappings`):
+user task `work`, the instance waiting in it, empty `activityMappings`). Recalibrated 2026-12-25 on
+warm engines: every row 11 times on one 6.8.0 engine and 4 times each on 7.1.0, 7.2.0 and 8.0.0,
+all rows interleaved, so every attempt after the first ran after earlier multi-instance instances
+had existed. The first table (one attempt per row on freshly booted engines) had recorded single
+6.8 outcomes as if they were stable; they are not.
 
-| source → target | 6.8.0 | 7.1.0 | 7.2.0 | 8.0.0 |
-|---|---|---|---|---|
-| not multi-instance → parallel ×3 | 200, 1 open task → 3 | 200, 1 → 3 | 200, 1 → 3 | 200, 1 → 3 |
-| parallel ×3 → sequential ×3 | 500 | 500 | 500 | 500 |
-| sequential ×3 → parallel ×3 | 500 | 500 | 500 | 500 |
-| parallel ×3 → parallel ×5 | **200, 3 open tasks → 5** | 500 | 500 | 500 |
-| sequential ×3 → sequential ×5 | 500 | 500 | 500 | 500 |
-| parallel ×3 → not multi-instance | **200, 3 open tasks → 1** | 500 | 500 | 500 |
-| collection expression changed (`${a}` → `${b}`) | 200, no effect | 200 | 200 | 200 |
-| element variable changed | 200, no effect | 200 | 200 | 200 |
-| completion condition added (parallel ×3) | 500 (see below) | 200 | 200 | 200 |
-| parallel ×3, nothing changed | **500** (see below) | 200 | 200 | 200 |
-| sequential ×3, nothing changed | 200 | 200 | 200 | 200 |
+7.1.0, 7.2.0 and 8.0.0 gave the same answer on every attempt:
 
-Every 500 is the same `ACT_FK_EXE_PARENT` foreign-key violation and is atomic: same definition,
-same tasks, a task still completes, the engine stays up. The `/model` JSON keys read
-(`loopCharacteristics.sequential`, `.loopCardinality`) are identical on all four versions.
+| source → target | 7.1.0 / 7.2.0 / 8.0.0 |
+|---|---|
+| not multi-instance → parallel ×3 | 200, 1 open task → 3 |
+| parallel ×3 → sequential ×3 | 500 |
+| sequential ×3 → parallel ×3 | 500 |
+| parallel ×3 → parallel ×5 | 500 |
+| sequential ×3 → sequential ×5 | 500 |
+| parallel ×3 → not multi-instance | 500 |
+| sequential ×3 → not multi-instance | 500 |
+| collection expression changed (`${a}` → `${b}`) | 200, same as "nothing changed" |
+| element variable changed | 200, same as "nothing changed" |
+| completion condition added (parallel ×3) | 200, same as "nothing changed" |
+| parallel ×3, nothing changed | 200, 3 → 3 (see the known gaps) |
+| sequential ×3, nothing changed | 200, 1 → 1 |
+
+**6.8.0 is not repeatable.** As soon as the instance waits in a multi-instance activity, the same
+migrate on the same engine ends in one of two ways, changing from attempt to attempt: the atomic
+500, or 200 with the run re-created from the target model. This holds for every row, including the
+two where nothing changed:
+
+| source → target | 6.8.0: times 500 (atomic) | 6.8.0: times 200, and what happened |
+|---|---|---|
+| not multi-instance → parallel ×3 | 0 | 11: 1 open task → 3 (the only stable row) |
+| parallel ×3 → sequential ×3 | 4 | 7: 3 open tasks → 1 |
+| sequential ×3 → parallel ×3 | 7 | 4: 1 → 3 |
+| parallel ×3 → parallel ×5 | 4 | 7: 3 → 5 |
+| sequential ×3 → sequential ×5 | 5 | 6: 1 → 1 |
+| parallel ×3 → not multi-instance | 7 | 4: 3 → 1 plain task |
+| sequential ×3 → not multi-instance | 4 | 7: 1 → 1 plain task |
+| collection expression changed (3 → 2 elements) | 9 | 2: 3 → 2 |
+| element variable changed | 9 | 2: 3 → 3 |
+| completion condition added (parallel ×3) | 6 | 5: 3 → 3 |
+| parallel ×3, nothing changed | 5 | 6: 3 → 3 |
+| sequential ×3, nothing changed | 7 | 4: 1 → 1 |
+
+The counts are observations, not probabilities to rely on. When 6.8 accepts, it starts the run
+again: with one of three instances already completed, `nrOfCompletedInstances` went from 1 back to
+0 (parallel: 2 open tasks → 3; with cardinality 5: 2 → 5; sequential: counter back to 0).
+
+Every 500, on every version, is the same `ACT_FK_EXE_PARENT` foreign-key violation and is atomic:
+same definition, same tasks, a task still completes, the engine stays up. After every 200 a task
+still completed too. The `/model` JSON keys read (`loopCharacteristics.sequential`,
+`.loopCardinality`) are identical on all four versions.
 
 **Predicate.** For every entry the ladder mapped (`toActivityId` set and present in the target,
 including an operator override), compare the source activity's loop settings with those of the
@@ -1527,20 +1559,31 @@ activity id, however many executions the run holds. Only the activity that is it
 multi-instance is compared; a task inside a multi-instance subprocess is covered by the
 subprocess's own (active) scope entry.
 
-**Not compared, on purpose:** collection expression, element variable, completion condition. They
-migrated without effect on every version, so a finding there would be noise.
+**Not compared, on purpose:** collection expression, element variable, completion condition. On
+7.1, 7.2 and 8.0 they migrated exactly like an unchanged setup. On 6.8 they share the fate of every
+active multi-instance activity (rejected, or the run re-created, then with the new collection), and
+a finding on the change would not separate them from the unchanged case.
 
 **Severity: WARNING, never a blocker** (§14.6). On 7.x and 8.0 the engine's own atomic rejection is
-the backstop. On 6.8 a changed cardinality or a removed setup is accepted and the engine re-creates
-the instances with the new count; the wording says so. Adding multi-instance is accepted
-everywhere and turns the one token into a whole run; that wording does not cite #4360.
+the backstop. On 6.8 there is no backstop to count on: any of the changes, the sequential flag
+included, can be accepted, and then the number of open tasks changes without a word from the
+engine. The wording says so. Adding multi-instance is accepted everywhere and turns the one token
+into a whole run; that wording does not cite #4360.
 
-**Known gap, not covered by this code:** on 6.8.0 an active PARALLEL cardinality multi-instance
-task fails to migrate even when its setup is unchanged (same foreign-key error, atomic). There is
-no difference to detect, so there is no finding; the engine's message at execute is the only signal.
+**Known gaps, not covered by this code** (no model difference, so nothing to compare; both would
+need a finding on "the instance waits in a multi-instance activity", which is a new design):
+
+- **6.8.0, any active multi-instance activity, unchanged model:** the migrate is rejected with the
+  foreign-key error on some attempts and accepted on others, and when accepted the run starts
+  again (completed counter back to 0, all instances open again).
+- **7.1.0 / 7.2.0 / 8.0.0, active PARALLEL multi-instance activity with part of the run done,
+  unchanged model:** the migrate answers 200 and the already completed instance gets an open task
+  again (2 open tasks → 3 on every attempt, 2 of 2 per version; `nrOfCompletedInstances` stays 1).
+  A sequential run was not affected (1 → 1, counter kept).
 
 **Tests.** `MultiInstanceChangeFindingTest` (predicate, wording, ladder interplay, the recorded
 8.0 `/model` JSON under `src/test/resources/migration/`), the vocabulary pin in
 `MigrationDiffTest`, and `MigrationFindingsIT` probe G (`taxProbeG` v1 parallel ×3 → v2
-sequential ×3 on 6.8 and 7.1: warned, executable, the engine's rejection surfaces as 502
-`engine-rejected`, the instance stays workable).
+sequential ×3 on 6.8 and 7.1: warned and executable on both. On 7.1 the engine's rejection is
+pinned: 502 `engine-rejected`, nothing moved. On 6.8 the case accepts either measured outcome, 200
+and moved or the same 502 and nothing moved. On both the instance stays workable).

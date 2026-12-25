@@ -249,11 +249,13 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
     }
 
     /**
-     * §14.13 (#970). Hand-calibrated on flowable-rest 6.8.0, 7.1.0, 7.2.0 and 8.0.0: a changed or
-     * removed multi-instance setup under a live run fails with a foreign-key error (upstream
-     * flowable-engine #4360) on 7.x/8.0, atomically; 6.8 accepts a changed cardinality or a
-     * removal and re-creates the instances. Adding multi-instance is accepted everywhere and
-     * turns the one token into a whole run. The 8.0 validator reports none of this.
+     * §14.13 (#970). Hand-calibrated on flowable-rest 6.8.0, 7.1.0, 7.2.0 and 8.0.0, every case
+     * several times on a warm engine: a changed or removed multi-instance setup under a live run
+     * fails with a foreign-key error (upstream flowable-engine #4360) on 7.x/8.0, atomically and
+     * every time. 6.8.0 answers the same migrate differently from one attempt to the next: either
+     * the same atomic error, or it accepts and re-creates the run from the target model. Adding
+     * multi-instance is accepted everywhere and turns the one token into a whole run. The 8.0
+     * validator reports none of this.
      */
     static MigrationFinding multiInstanceChanged(
             String activityId, Optional<LoopCharacteristics> from, Optional<LoopCharacteristics> to) {
@@ -263,11 +265,13 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
                 ? " The engines we calibrated (Flowable 6.8, 7.1, 7.2 and 8.0) accept this, and the one live token"
                         + " becomes a full multi-instance run at migrate: one open task became three in"
                         + " calibration. Verify that is intended."
-                : " The engines we calibrated reject most such changes at execute with a foreign-key error"
-                        + " (upstream flowable-engine #4360) — atomically, the instance stays as it is. Flowable 6.8"
-                        + " instead ACCEPTS a changed cardinality or a removed multi-instance setup and re-creates"
-                        + " the running instances with the new count (three open tasks became five, or one, in"
-                        + " calibration); work already done in the current run is not carried over.";
+                : " Flowable 7.1, 7.2 and 8.0 reject such a change at execute with a foreign-key error (upstream"
+                        + " flowable-engine #4360) — atomically, the instance stays as it is. Flowable 6.8 is not"
+                        + " predictable here: in calibration the same migrate was sometimes rejected the same way and"
+                        + " sometimes ACCEPTED, and when accepted the engine re-created the run from the target model"
+                        + " and silently changed the number of open tasks (three became one for a changed sequential"
+                        + " flag, five for a changed cardinality, one plain task for a removed setup); work already"
+                        + " done in the current run is not carried over.";
         return new MigrationFinding(
                 Code.MULTI_INSTANCE_CHANGED,
                 Severity.WARNING,
@@ -275,7 +279,7 @@ public record MigrationFinding(Code code, Severity severity, String activityId, 
                 compared + consequence
                         + " Flowable's own validator (8.0) does not report this. The estimate compares the"
                         + " sequential flag and the loop cardinality only; a changed collection or completion"
-                        + " condition migrated without effect in calibration and is not compared.");
+                        + " condition made no difference on 7.1, 7.2 and 8.0 and is not compared.");
     }
 
     private static String describe(Optional<LoopCharacteristics> loop) {
