@@ -463,7 +463,8 @@ function VitalsBody({
         <p className="waiting-for">
           Waiting on:{' '}
           {waits.map((wait, index) => (
-            <span key={`${String(index)}:${wait.lead}`} className="waiting-chip">
+            <span key={`${String(index)}:${wait.lead}`}>
+              {index > 0 && '; '}
               {wait.lead}
               {wait.time !== undefined && (
                 <>
