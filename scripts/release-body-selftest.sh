@@ -78,3 +78,9 @@ has bff-digest               'ghcr.io/owner/repo-bff@sha256:a'
 has web-digest               'ghcr.io/owner/repo-web@sha256:b'
 if grep -qF 'PI_VERSION=v' "$BODY"; then bad "no-v-in-image-tag: $(grep -F 'PI_VERSION=v' "$BODY")"; else ok no-v-in-image-tag; fi
 check_ rendered-body-resolves 0 "$BODY"
+
+# #844: the body carries an upgrade-notes block that links CHANGELOG.md at the released tag
+# (the tag, not main: the notes a reader opens must be the ones that shipped with this release)
+has upgrade-notes-heading    '### Upgrade notes'
+has changelog-link-at-tag    'https://github.com/owner/repo/blob/v9.9.9/CHANGELOG.md'
+if grep -qF 'blob/main/CHANGELOG.md' "$BODY"; then bad "changelog-link-not-main: $(grep -F 'blob/main/CHANGELOG.md' "$BODY")"; else ok changelog-link-not-main; fi
