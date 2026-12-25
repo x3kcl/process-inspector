@@ -13,7 +13,9 @@
 //   put all keys of one change into one patch.
 // House pattern for a text filter: local draft state -> useDebouncedValue(draft) ->
 // setFilters in an effect; form submit calls setFilters at once; the queryKey reads
-// `filters`, never the draft.
+// `filters`, never the draft. The draft is seeded from `filters` once, so the page also
+// resets it when `filters` changes to a value it did not write itself (a link to the same
+// page): see the `seen` state in catalog/DeploymentsPage.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 

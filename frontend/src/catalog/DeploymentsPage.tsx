@@ -45,6 +45,13 @@ export function DeploymentsPage() {
   const [filters, setFilters] = useUrlFilters({ name: '', sort: '' })
   const [draft, setDraft] = useState(filters.name)
   const debounced = useDebouncedValue(draft)
+  // The URL changed. The page's own writes equal the trimmed draft or its debounced value;
+  // anything else came from outside (a link, an edited address) and resets the field.
+  const [seen, setSeen] = useState(filters.name)
+  if (filters.name !== seen) {
+    setSeen(filters.name)
+    if (filters.name !== debounced.trim() && filters.name !== draft.trim()) setDraft(filters.name)
+  }
   useEffect(() => {
     setFilters({ name: debounced.trim() })
   }, [debounced, setFilters])
