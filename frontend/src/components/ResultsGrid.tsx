@@ -54,6 +54,8 @@ export function ResultsGrid({
     if (deselectSignal !== undefined && deselectSignal > 0) gridRef.current?.api.deselectAll()
   }, [deselectSignal])
 
+  // #954: the order is the default reading order — what explains a failure sits next to Open,
+  // the engine and the ids follow. Only the hide set is stored (lib/columnVisibility.ts).
   const columns = useMemo<ColDef<ProcessInstanceRow>[]>(
     () => [
       {
@@ -88,6 +90,73 @@ export function ResultsGrid({
         },
       },
       {
+        headerName: 'Status',
+        field: 'status',
+        width: 200,
+        cellRenderer: (p: CustomCellRendererProps<ProcessInstanceRow>) =>
+          p.data === undefined ? null : (
+            <StatusChip
+              status={p.data.status}
+              flags={p.data.flags}
+              terminationReason={p.data.terminationReason ?? undefined}
+              engineId={p.data.engineId}
+              instanceId={p.data.processInstanceId}
+            />
+          ),
+      },
+      {
+        headerName: 'Definition',
+        colId: 'definition',
+        hide: hiddenColumns.has('definition'),
+        width: 200,
+        valueGetter: (p) => {
+          if (p.data === undefined) return ''
+          const name = p.data.processDefinitionName ?? p.data.processDefinitionKey ?? ''
+          const version = p.data.definitionVersion
+          return version === undefined ? name : `${name} · v${String(version)}`
+        },
+      },
+      {
+        headerName: 'Current Activity / Error',
+        field: 'currentActivityOrError',
+        hide: hiddenColumns.has('currentActivityOrError'),
+        flex: 1,
+        minWidth: 220,
+        tooltip: true,
+      },
+      // R-UXQ-03: time cells render through <Ts> — absolute + zone token + relative age,
+      // with the full UTC ISO on hover/aria (native title; no AG Grid tooltip needed).
+      {
+        headerName: 'Failure Time',
+        field: 'failureTime',
+        hide: hiddenColumns.has('failureTime'),
+        width: 230,
+        cellRenderer: (p: CustomCellRendererProps<ProcessInstanceRow>) => (
+          <Ts iso={p.data?.failureTime} relative />
+        ),
+      },
+      {
+        headerName: 'Engine',
+        field: 'engineName',
+        width: 190,
+        cellRenderer: (p: CustomCellRendererProps<ProcessInstanceRow>) => {
+          if (p.data === undefined) return null
+          const engine =
+            p.data.engineId !== undefined ? enginesById.get(p.data.engineId) : undefined
+          return (
+            <span className="engine-cell">
+              <EnvBadge
+                environment={engine?.environment}
+                accentColor={p.data.engineColor ?? engine?.accentColor}
+                mode={engine?.mode}
+                lifecycle={engine?.lifecycle}
+              />
+              {p.data.engineName ?? p.data.engineId}
+            </span>
+          )
+        },
+      },
+      {
         // R-SAFE-05 (goal-catalog #97 remainder): the point-of-action badge (InstanceActions)
         // and the bulk-bar auto-exclusion already existed — this is the missing "see it before
         // you even open the row" half, so a protected instance never looks like any other row
@@ -107,27 +176,6 @@ export function ResultsGrid({
               title="Protected instance — destructive verbs require ADMIN + a reason"
             >
               🔒 Protected
-            </span>
-          )
-        },
-      },
-      {
-        headerName: 'Engine',
-        field: 'engineName',
-        width: 190,
-        cellRenderer: (p: CustomCellRendererProps<ProcessInstanceRow>) => {
-          if (p.data === undefined) return null
-          const engine =
-            p.data.engineId !== undefined ? enginesById.get(p.data.engineId) : undefined
-          return (
-            <span className="engine-cell">
-              <EnvBadge
-                environment={engine?.environment}
-                accentColor={p.data.engineColor ?? engine?.accentColor}
-                mode={engine?.mode}
-                lifecycle={engine?.lifecycle}
-              />
-              {p.data.engineName ?? p.data.engineId}
             </span>
           )
         },
@@ -179,35 +227,6 @@ export function ResultsGrid({
         },
       },
       {
-        headerName: 'Status',
-        field: 'status',
-        width: 200,
-        cellRenderer: (p: CustomCellRendererProps<ProcessInstanceRow>) =>
-          p.data === undefined ? null : (
-            <StatusChip
-              status={p.data.status}
-              flags={p.data.flags}
-              terminationReason={p.data.terminationReason ?? undefined}
-              engineId={p.data.engineId}
-              instanceId={p.data.processInstanceId}
-            />
-          ),
-      },
-      {
-        headerName: 'Definition',
-        colId: 'definition',
-        hide: hiddenColumns.has('definition'),
-        width: 200,
-        valueGetter: (p) => {
-          if (p.data === undefined) return ''
-          const name = p.data.processDefinitionName ?? p.data.processDefinitionKey ?? ''
-          const version = p.data.definitionVersion
-          return version === undefined ? name : `${name} · v${String(version)}`
-        },
-      },
-      // R-UXQ-03: time cells render through <Ts> — absolute + zone token + relative age,
-      // with the full UTC ISO on hover/aria (native title; no AG Grid tooltip needed).
-      {
         headerName: 'Start Time',
         field: 'startTime',
         hide: hiddenColumns.has('startTime'),
@@ -215,23 +234,6 @@ export function ResultsGrid({
         cellRenderer: (p: CustomCellRendererProps<ProcessInstanceRow>) => (
           <Ts iso={p.data?.startTime} relative />
         ),
-      },
-      {
-        headerName: 'Failure Time',
-        field: 'failureTime',
-        hide: hiddenColumns.has('failureTime'),
-        width: 230,
-        cellRenderer: (p: CustomCellRendererProps<ProcessInstanceRow>) => (
-          <Ts iso={p.data?.failureTime} relative />
-        ),
-      },
-      {
-        headerName: 'Current Activity / Error',
-        field: 'currentActivityOrError',
-        hide: hiddenColumns.has('currentActivityOrError'),
-        flex: 1,
-        minWidth: 220,
-        tooltip: true,
       },
     ],
     [enginesById, hiddenColumns],
