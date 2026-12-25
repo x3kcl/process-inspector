@@ -1550,7 +1550,9 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
     reason. The value lives in that component's state only — not the query cache — and is gone
     on hide, unmount or navigation; a copy button sits beside it.
 - Surfaced four ways: **per-instance tab** (what did the last shift try), **global
-  operations log** page (filterable by actor/action/engine/ticketId/time, with a streaming
+  operations log** page (filterable by actor/action/engine/ticketId/time — the window is a
+  date + time pair per bound with quick ranges for the last 1 h / 24 h / 7 d, and a bound that
+  is no valid instant shows an error at its field and is never sent — with a streaming
   **CSV export** over the same filters — R-AUD-08; formula-escaped per R-OPS-08, skeleton
   columns only: payload/response bodies stay role-gated in the app per R-AUD-03), **recent
   operations** on the triage landing, and the **shift report** (R-AUD-05): a "My shift (last 8 h)"

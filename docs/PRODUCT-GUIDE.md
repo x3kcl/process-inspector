@@ -387,7 +387,9 @@ service account — this log is the authoritative WHO."** (Full story:
 [AUDIT-ATTRIBUTION.md](AUDIT-ATTRIBUTION.md).)
 
 - **Filters**: actor, action, ticket, since, until, engine. The applied filters are in the
-  address, so a reload or a pasted link shows the same log. **"My shift (last 8 h)"** presets
+  address, so a reload or a pasted link shows the same log. Since and until are a date and a
+  time field each (your local time; sent as UTC), with **Last 1 h / Last 24 h / Last 7 d** as
+  one-click ranges; a window that cannot be sent shows its error at the field. **"My shift (last 8 h)"** presets
   to your own actions in the last 8 h. **"Copy shift report"** exports plain text (UTC ISO), UNKNOWN outcomes
   grouped first under NEEDS VERIFICATION — the handover artifact. **"Export CSV"** streams
   the filtered skeleton columns (payload bodies never travel; cells formula-escaped).
