@@ -122,6 +122,17 @@ updates:
     labels: [supply-chain]
     open-pull-requests-limit: 5
 
+  # The demo seed image of the release compose's `demo` profile (#885); a shipping image.
+  - package-ecosystem: docker
+    directory: /docker/seed
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:17"
+      timezone: Etc/UTC
+    labels: [supply-chain]
+    open-pull-requests-limit: 5
+
   # Images outside the product build: the two MCP dev-tooling images and the Keycloak the
   # OidcKeycloakIT starts (its tag lives in a one-line Dockerfile so it is visible here, #840).
   - package-ecosystem: docker
