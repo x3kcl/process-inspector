@@ -241,6 +241,10 @@ engines, `access-admin` reads the access configuration.
 
 ### Inspector knobs rejected at boot (#476)
 
+The reference of every bound `inspector.*` key is [CONFIGURATION.md](CONFIGURATION.md), generated
+from the configuration metadata of the build (`bash scripts/config-doc.sh`; `--check` fails on a
+stale page).
+
 A value outside these ranges fails startup and the message names the property. Null keeps the
 code default. `inspector.triage.refresh-min-interval-s` is not checked (zero or negative disables
 the throttle). `self-heal-floor` must be in `[0, 1]`. `burst-exit` must be `<= burst-onset` (both

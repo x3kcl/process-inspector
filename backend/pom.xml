@@ -202,6 +202,22 @@
 
   <build>
     <plugins>
+      <!-- Build time only: writes META-INF/spring-configuration-metadata.json, the source of
+           docs/CONFIGURATION.md (scripts/config-doc.sh, #939). A processor path, not an
+           optional dependency: javac 23+ runs no processor found on the class path, and
+           this keeps the jar out of the application. Version from the Boot BOM. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.springframework.boot</groupId>
+              <artifactId>spring-boot-configuration-processor</artifactId>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
