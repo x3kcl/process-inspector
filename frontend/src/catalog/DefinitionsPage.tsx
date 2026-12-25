@@ -52,7 +52,9 @@ function failedOf(rows: Row[], triage: Triage | undefined): Failed {
     }
     const match = failures.find((entry) => entry.key === row.key && entry.version === row.version)
     failed.count = (failed.count ?? 0) + (match?.failedInstances ?? 0)
-    if (leg.deadletterTruncated === true) failed.floor = true
+    // dlqScan is the marker every engine sends; deadletterTruncated stays false before 6.8.
+    if (leg.deadletterTruncated === true || leg.dlqScan?.startsWith('truncated') === true)
+      failed.floor = true
     const stamp = match?.oldestFailedJobCreated
     if (stamp != null && (failed.oldest === null || Date.parse(stamp) < Date.parse(failed.oldest)))
       failed.oldest = stamp

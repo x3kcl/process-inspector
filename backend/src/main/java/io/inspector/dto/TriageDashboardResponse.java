@@ -40,7 +40,9 @@ public record TriageDashboardResponse(
      * that hold a dead-letter job (the FAILED status rule), and the create time of the oldest
      * such job (ISO-8601 UTC; null when no job carried a readable stamp). That is when the job
      * was created, not the moment it failed. A capped dead-letter scan makes both a lower bound
-     * and is marked by {@code perEngine.deadletterTruncated}.
+     * and is marked by {@code perEngine.dlqScan} ({@code truncated@N}) or {@code
+     * perEngine.deadletterTruncated}; the latter alone is not enough, it stays false on engines
+     * without the scopeType capability.
      */
     public record DefinitionFailure(String key, int version, long failedInstances, String oldestFailedJobCreated) {}
 
