@@ -8,11 +8,11 @@ import { useQuery } from '@tanstack/react-query'
 import type { EngineDto, InstanceDetail } from '../api/model'
 import { useInstanceAction } from '../api/actions'
 import { fetchInstanceHierarchy } from '../api/queries'
+import { InstanceActionOutcome } from '../actions/ActionOutcome'
 import { DestructiveModal } from '../actions/DestructiveModal'
 import { InlineConfirm } from '../actions/InlineConfirm'
 import { VERBS, actionGate, needsTwoStepConfirm } from '../actions/catalog'
 import { cascadeVictims } from '../actions/cascade'
-import { problemBanner } from '../actions/problem'
 import type { ActionProblem } from '../actions/problem'
 import { roleOn, useMe } from '../api/me'
 import { ActionHint } from '../components/ActionHint'
@@ -114,10 +114,8 @@ export function InstanceActions({
             auditPath,
           })
         },
-        onError: (error) => {
-          // The modal renders its own problem banner; inline verbs toast the failure.
-          if (!terminateOpen) toast({ kind: 'error', text: problemBanner(error.problem) })
-        },
+        // No error toast: the terminate modal renders its own problem banner, and a failed
+        // suspend/activate shows in the outcome line below (#848).
       },
     )
   }
@@ -331,6 +329,7 @@ export function InstanceActions({
           }}
         />
       )}
+      <InstanceActionOutcome engineId={engineId} instanceId={instanceId} scope="instance" />
       {terminateOpen && (
         <TerminateModal
           engineId={engineId}

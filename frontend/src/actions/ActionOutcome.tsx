@@ -1,5 +1,10 @@
-// Stub for the RED commit of #848: the outcome line renders nothing yet.
-import type { ReactElement } from 'react'
+// The one outcome line for the inline (no-modal) instance verbs (#848). The outcome is kept
+// per instance in the query cache, written by useInstanceAction at hook level, so it survives
+// the unmount of the row that fired the verb. Modal verbs keep their own banner and are never
+// recorded here.
+import { useQuery } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
+import { problemBanner } from './problem'
 import type { ActionProblem } from './problem'
 
 export interface ActionOutcome {
@@ -8,17 +13,63 @@ export interface ActionOutcome {
   problem: ActionProblem
 }
 
+/** Where an outcome is shown: next to the header verbs, or above the job lanes. */
 export type OutcomeScope = 'instance' | 'job'
+
+const SCOPE_BY_VERB: Partial<Record<string, OutcomeScope>> = {
+  suspend: 'instance',
+  activate: 'instance',
+  'retry-job': 'job',
+  'trigger-timer': 'job',
+  'reschedule-timer': 'job',
+  'move-to-history-job': 'job',
+}
+
+/** The scope of an inline verb; undefined for every verb that reports elsewhere (modals). */
+export function outcomeScope(verb: string): OutcomeScope | undefined {
+  return SCOPE_BY_VERB[verb]
+}
 
 export function actionOutcomeKey(engineId: string, instanceId: string): string[] {
   return ['action-outcome', engineId, instanceId]
 }
 
-export const ActionOutcomeLine: (props: { outcome: ActionOutcome }) => ReactElement | null = () =>
-  null
+export function recordActionOutcome(
+  queryClient: QueryClient,
+  engineId: string,
+  instanceId: string,
+  outcome: ActionOutcome,
+): void {
+  if (outcomeScope(outcome.verb) === undefined) return
+  queryClient.setQueryData(actionOutcomeKey(engineId, instanceId), outcome)
+}
 
-export const InstanceActionOutcome: (props: {
+export function ActionOutcomeLine({ outcome }: { outcome: ActionOutcome }) {
+  return (
+    <div className="action-outcome action-outcome-failure" role="alert">
+      <span aria-hidden>✗ </span>
+      {problemBanner(outcome.problem)}
+    </div>
+  )
+}
+
+/** The stored outcome of this instance, when its verb belongs to this place on the page. */
+export function InstanceActionOutcome({
+  engineId,
+  instanceId,
+  scope,
+}: {
   engineId: string
   instanceId: string
   scope: OutcomeScope
-}) => ReactElement | null = () => null
+}) {
+  // A cache slot, not a fetch: it is only ever written by recordActionOutcome.
+  const { data: outcome } = useQuery<ActionOutcome | null>({
+    queryKey: actionOutcomeKey(engineId, instanceId),
+    queryFn: () => null,
+    enabled: false,
+    staleTime: Infinity,
+  })
+  if (outcome == null || outcomeScope(outcome.verb) !== scope) return null
+  return <ActionOutcomeLine outcome={outcome} />
+}

@@ -4,6 +4,7 @@
 // Mutations are NEVER auto-retried (corrective-actions skill §4) and never optimistic:
 // callers re-fetch server truth via useInstanceAction's invalidation.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { recordActionOutcome } from '../actions/ActionOutcome'
 import type { ActionProblem } from '../actions/problem'
 import { parseActionProblem } from '../actions/problem'
 import { api } from './client'
@@ -29,10 +30,23 @@ export async function dispatchInstanceAction(
   verb: string,
   body: ActionRequest,
 ): Promise<ActionResult> {
-  const { data, error, response } = await api.POST(
-    '/api/instances/{engineId}/{instanceId}/actions/{verb}',
-    { params: { path: { engineId, instanceId, verb } }, body },
-  )
+  // A fetch that rejects (network abort, blocked request) has no response to decode. The
+  // request may still have reached the BFF, so the outcome is UNKNOWN, never "not sent" (#848).
+  const result = await api
+    .POST('/api/instances/{engineId}/{instanceId}/actions/{verb}', {
+      params: { path: { engineId, instanceId, verb } },
+      body,
+    })
+    .catch((cause: unknown) => {
+      throw new ActionError({
+        status: 0,
+        code: 'no-response',
+        title: 'No response',
+        detail: cause instanceof Error ? cause.message : String(cause),
+        outcome: 'unknown',
+      })
+    })
+  const { data, error, response } = result
   if (data === undefined) throw new ActionError(parseActionProblem(response.status, error))
   return data
 }
@@ -66,13 +80,22 @@ export interface ActionInput {
  * The one mutation hook for instance verbs. No retry, no optimistic update; whatever
  * happened (success, refusal, even UNKNOWN — the pre-flight read may have moved state),
  * every instance segment plus the audit trail is re-fetched so the UI renders only
- * server truth (corrective-actions skill §4).
+ * server truth (corrective-actions skill §4). A failed inline verb leaves its outcome in
+ * the per-instance outcome slot (#848): written here, at hook level, because the row that
+ * fired the verb may be gone by the time the request settles.
  */
 export function useInstanceAction(engineId: string, instanceId: string) {
   const queryClient = useQueryClient()
   return useMutation<ActionResult, ActionError, ActionInput>({
     retry: false,
     mutationFn: ({ verb, body }) => dispatchInstanceAction(engineId, instanceId, verb, body),
+    onError: (error, { verb }) => {
+      recordActionOutcome(queryClient, engineId, instanceId, {
+        kind: 'failure',
+        verb,
+        problem: error.problem,
+      })
+    },
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['instance', engineId, instanceId] }),

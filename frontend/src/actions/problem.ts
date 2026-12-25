@@ -12,7 +12,7 @@ export interface ActionProblem {
   status: number
   /** Machine-readable code: cas-conflict, audit-unavailable, reason-required,
    *  confirm-token-mismatch, job-gone, engine-rejected, engine-read-only,
-   *  outcome-unknown, … */
+   *  outcome-unknown, … and the client-side no-response (the request got no answer). */
   code: string
   title: string
   detail: string
@@ -102,6 +102,10 @@ function bannerSentence(problem: ActionProblem): string {
       return `The engine rejected the action — nothing happened. Engine said: ${problem.engineBody !== undefined && problem.engineBody !== '' ? problem.engineBody : problem.detail}`
     case 'outcome-unknown':
       return 'The action was dispatched but the engine never answered — it MAY have executed. Do not resubmit; re-check the instance state and the audit trail.'
+    case 'no-response':
+      // Raised client-side when the request got no response at all (#848): it may or may not
+      // have reached the BFF, so this never claims "not sent".
+      return 'No response arrived for this request — the outcome is unknown: the action MAY have executed. Do not resubmit; re-check the instance state and the audit trail.'
     case 'outcome-verification-failed':
       return 'The action was dispatched and likely executed, but recording the outcome failed. Do not resubmit; the audit row stays "unknown" until verified.'
     case 'engine-read-only':

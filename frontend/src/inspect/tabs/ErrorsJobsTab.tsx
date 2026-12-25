@@ -7,6 +7,7 @@ import type { ActionRequest } from '../../api/actions'
 import { fetchJobStacktrace } from '../../api/queries'
 import { useEngines } from '../../api/useEngines'
 import { externalWorkerLaneVisible } from '../externalWorker'
+import { InstanceActionOutcome, outcomeScope } from '../../actions/ActionOutcome'
 import { DestructiveModal } from '../../actions/DestructiveModal'
 import { InlineConfirm } from '../../actions/InlineConfirm'
 import { VERBS, actionGate, needsTwoStepConfirm } from '../../actions/catalog'
@@ -89,6 +90,7 @@ export default function ErrorsJobsTab({
   return (
     <div className="job-lanes-tab">
       <RawJsonExport data={jobs} filename={`${engineId}-${instanceId}-jobs.json`} />
+      <InstanceActionOutcome engineId={engineId} instanceId={instanceId} scope="job" />
       {empty && (
         <p className="zero-state">
           No jobs in any lane — this instance is not failing, retrying, scheduled, or suspended at
@@ -445,7 +447,12 @@ function JobActions({
           })
         },
         onError: (error) => {
-          if (!deleteOpen) toast({ kind: 'error', text: problemBanner(error.problem) })
+          // Inline verbs report in the outcome line above the lanes (#848); the dead-letter
+          // delete modal renders its own banner. Only a delete whose modal already closed
+          // still toasts.
+          if (!deleteOpen && outcomeScope(verb) === undefined) {
+            toast({ kind: 'error', text: problemBanner(error.problem) })
+          }
         },
       },
     )
