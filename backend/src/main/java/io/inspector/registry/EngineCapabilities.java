@@ -80,6 +80,11 @@ public record EngineCapabilities(
         return false;
     }
 
+    /** Copy with the validate-migration flag. Stub: the RED commit of #968. */
+    public EngineCapabilities withMigrationValidation(boolean migrationValidation) {
+        return this;
+    }
+
     public static EngineCapabilities none() {
         return new EngineCapabilities(false, false, false, false, false, false);
     }
