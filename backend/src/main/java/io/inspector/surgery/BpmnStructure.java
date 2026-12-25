@@ -71,6 +71,7 @@ public final class BpmnStructure {
 
     private final Map<String, FlowNode> nodes;
     private final Map<String, String> miScopeOf; // element id -> its multi-instance root id
+    private final Map<String, LoopCharacteristics> loops; // multi-instance root id -> its loop settings
     private final Set<String> parallelForks;
     private final Set<String> parallelJoins;
     private final Map<String, List<String>> incoming; // node id -> source node ids (same scope)
@@ -80,6 +81,7 @@ public final class BpmnStructure {
     private BpmnStructure(
             Map<String, FlowNode> nodes,
             Map<String, String> miScopeOf,
+            Map<String, LoopCharacteristics> loops,
             Set<String> parallelForks,
             Set<String> parallelJoins,
             Map<String, List<String>> incoming,
@@ -87,6 +89,7 @@ public final class BpmnStructure {
             Map<String, List<Flow>> eventGatewayCatches) {
         this.nodes = nodes;
         this.miScopeOf = miScopeOf;
+        this.loops = loops;
         this.parallelForks = parallelForks;
         this.parallelJoins = parallelJoins;
         this.incoming = incoming;
@@ -113,9 +116,9 @@ public final class BpmnStructure {
      */
     public record LoopCharacteristics(boolean sequential, String loopCardinality) {}
 
-    /** Stub: the RED commit of #970. */
+    /** The loop settings of {@code activityId} when it is itself multi-instance; empty otherwise. */
     public Optional<LoopCharacteristics> loopCharacteristicsOf(String activityId) {
-        return Optional.empty();
+        return Optional.ofNullable(loops.get(activityId));
     }
 
     /** The multi-instance root whose body contains {@code activityId} (the root maps to itself). */
@@ -194,7 +197,8 @@ public final class BpmnStructure {
 
     public static BpmnStructure parse(Map<String, Object> modelJson, String bpmnXml) {
         Map<String, String> miScopeOf = new LinkedHashMap<>();
-        scanModelJsonForMultiInstance(modelJson, miScopeOf);
+        Map<String, LoopCharacteristics> loops = new LinkedHashMap<>();
+        scanModelJsonForMultiInstance(modelJson, miScopeOf, loops);
 
         Map<String, FlowNode> nodes = new LinkedHashMap<>();
         Set<String> parallelGateways = new HashSet<>();
@@ -241,7 +245,7 @@ public final class BpmnStructure {
                 }
             }
         });
-        return new BpmnStructure(nodes, miScopeOf, forks, joins, incoming, scopeOf, Map.copyOf(catches));
+        return new BpmnStructure(nodes, miScopeOf, loops, forks, joins, incoming, scopeOf, Map.copyOf(catches));
     }
 
     /**
@@ -250,12 +254,13 @@ public final class BpmnStructure {
      * {@code flowElementMap} belongs to that root's body, recursively.
      */
     @SuppressWarnings("unchecked")
-    private static void scanModelJsonForMultiInstance(Map<String, Object> container, Map<String, String> miScopeOf) {
+    private static void scanModelJsonForMultiInstance(
+            Map<String, Object> container, Map<String, String> miScopeOf, Map<String, LoopCharacteristics> loops) {
         Object processes = container.get("processes");
         if (processes instanceof List<?> list) {
             for (Object process : list) {
                 if (process instanceof Map<?, ?> map) {
-                    scanFlowElementMap((Map<String, Object>) map, null, miScopeOf);
+                    scanFlowElementMap((Map<String, Object>) map, null, miScopeOf, loops);
                 }
             }
         }
@@ -263,7 +268,10 @@ public final class BpmnStructure {
 
     @SuppressWarnings("unchecked")
     private static void scanFlowElementMap(
-            Map<String, Object> container, String currentMiRoot, Map<String, String> miScopeOf) {
+            Map<String, Object> container,
+            String currentMiRoot,
+            Map<String, String> miScopeOf,
+            Map<String, LoopCharacteristics> loops) {
         Object flowElementMap = container.get("flowElementMap");
         if (!(flowElementMap instanceof Map<?, ?> elements)) {
             return;
@@ -275,10 +283,18 @@ public final class BpmnStructure {
             String id = String.valueOf(entry.getKey());
             Map<String, Object> el = (Map<String, Object>) element;
             String miRoot = el.get("loopCharacteristics") != null ? id : currentMiRoot;
+            if (el.get("loopCharacteristics") instanceof Map<?, ?> loop) {
+                Object cardinality = loop.get("loopCardinality");
+                loops.putIfAbsent(
+                        id,
+                        new LoopCharacteristics(
+                                Boolean.TRUE.equals(loop.get("sequential")),
+                                cardinality == null ? null : blankToNull(cardinality.toString())));
+            }
             if (miRoot != null) {
                 miScopeOf.putIfAbsent(id, miRoot);
             }
-            scanFlowElementMap(el, miRoot, miScopeOf);
+            scanFlowElementMap(el, miRoot, miScopeOf, loops);
         }
     }
 

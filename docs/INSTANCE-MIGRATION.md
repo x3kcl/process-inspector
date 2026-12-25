@@ -880,7 +880,7 @@ the resolution.
 > what were design proposals are now shipped as described. spec-sync lockstep edits (SPEC §5 row
 > wording, ARCH §4 table, REQUIREMENTS-REGISTER R-SEM-21) landed with the build.
 >
-> **As built:** `MigrationFinding` (8 codes, 3 severities, `TAXONOMY_VERSION = 2`),
+> **As built:** `MigrationFinding` (9 codes since §14.13, 3 severities, `TAXONOMY_VERSION = 3`),
 > `MigrationDiff`'s node-kind ladder + `instanceFindings()`, `ActivityDiffEntry.findings[]` with
 > severity DERIVED from findings (so `SCOPE_REMOVED`/`BOUNDARY_REMOVED` are statuses, not
 > severities), `MigrationPreview.findings[]`, the `migrate-instance/v2` audit payload, and
@@ -1065,6 +1065,7 @@ down each ladder; first match wins.
 | `ACTIVE_IN_REMOVED_SCOPE` | `WARNING` | LEAF active id that maps by id, but some scope id on its SOURCE `nestingPath` has `!target.has(scopeId)` (takes precedence over `NESTING_PATH_CHANGED`) | compliance/state-mapping: position preserved, containing state is not | [M2] [M3] — `stepA` `[scopeA] → []`, engine 200 |
 | `NESTING_PATH_CHANGED` | `WARNING` | same id + type, `sourcePath ≠ targetPath`, every source-path scope still exists in the target | change-region reasoning (moved between still-existing regions) | existing status, retyped; live-proven shape in [M1]-family runs |
 | `TYPE_CHANGED_SAME_ID` | `WARNING` (loud, distinct — decision P0-5 unchanged) | same id, different source/target element type | compliance violated silently: same position, different behavior | [M6] — wording MUST now say the new behavior **can execute immediately during the migrate call** (calibrated: a sync serviceTask ran the instance to completion) |
+| `MULTI_INSTANCE_CHANGED` | `WARNING` | a MAPPED entry (auto or operator override) whose source activity and target activity differ in multi-instance presence, `sequential` flag or `loopCardinality`; appended to the ladder's result, never replacing it | compliance: same position, a different instance set | §14.13 — hand-calibrated on 6.8.0, 7.1.0, 7.2.0, 8.0.0 (#970) |
 | `BOUNDARY_SUBSCRIPTION_REMOVED` | `WARNING` | active id whose source type is `boundaryEvent` with `!target.has(id)` | loss of an event-region: a deadline/compensation path silently disappears | [M2] [M4] — engine 200 on 6.8.0 AND 7.1.0, timer job dropped without trace; **downgraded from today's false blocker (P14-B; see the downgrade-asymmetry note below)** |
 | `BOUNDARY_CLOCK_RESET` | `INFO` | ANY active `boundaryEvent`-typed execution exists (changed or not) | temporal-state non-preservation under re-subscription | [M5] — **version-divergent**: an IDENTICAL PT72H timer restarted at migrate time on 6.8.0 but kept its original due date on 7.1.0. Wording says "may reset", never "will"; the estimate never models per-version behavior (ceiling). Instance-specific surfacing of the existing banner clause |
 
@@ -1177,7 +1178,8 @@ Each candidate below is dropped under P14-C, with the residual risk labelled ins
   refinement of `BOUNDARY_SUBSCRIPTION_REMOVED`/`BOUNDARY_CLOCK_RESET`, and [M5] proves the
   dominant risk (clock reset) is change-independent anyway. DROPPED — id-presence form only.
 - **MI mapping-rule modelling** (one-to-many/many-to-one legality, MI-body re-entry): engine
-  rules. DROPPED beyond the single MI-root blocker retention argued in §14.3.
+  rules. DROPPED beyond the single MI-root blocker retention argued in §14.3. (Still dropped:
+  §14.13 later added only a comparison of two loop settings, after calibration.)
 - **Event-subprocess / event-registry / message-signal re-correlation analysis**: engine +
   registry semantics. DROPPED — banner.
 - **Call-activity child reasoning**: stays what it is today — a counted blast-radius guard
@@ -1242,7 +1244,7 @@ Contract precedent (R-AUD-02: "per-verb versioned schemas"; §7: version now so 
     `MAPPED_BY_OVERRIDE`-resolved history (execute refuses 422 while any is unresolved — [M8]);
     warnings/info CAN now appear for the two downgraded cases ([M3]/[M4]) that previously could
     not reach execute at all.
-  - **ADD `taxonomyVersion`** (`1` as shipped by #355; **`2` since §14.11** — a code addition AND a
+  - **ADD `taxonomyVersion`** (`1` as shipped by #355; **`2` since §14.11**, **`3` since §14.13**; v2 was a code addition AND a
     predicate/severity split of an existing code, both of which the rule below requires a bump for)
     — the findings-vocabulary generation, so a future vocabulary
     change is detectable without another schema bump. Bump `taxonomyVersion` on ANY vocabulary
@@ -1448,7 +1450,7 @@ land green.
 
 ### 14.12 Cohort aggregation (#495)
 
-A cohort analysis runs the same preview — the §14 findings, `taxonomyVersion` 2, no extra engine
+A cohort analysis runs the same preview — the §14 findings, the current `taxonomyVersion`, no extra engine
 call per instance — across the S2 filter (one page, cap 500 — #496). Each instance is counted
 once: any `BLOCKER_ADVICE` is a blocker and is left out of the executable id set, with the finding
 detail as its reason; otherwise a `WARNING` is a warning; otherwise the instance is clean (`INFO`
@@ -1481,3 +1483,64 @@ the same with or without them. The cohort modal shows "Flowable's validator answ
 analyzed instances" with the groups, says how many were not validated when N < M, and claims "no
 problems" only for the N. On an engine below 8.0 it says engine validation is not available; a
 count of 0 is never shown as a clearance. Rows stored before #969 read as 0 and no messages.
+
+### 14.13 `MULTI_INSTANCE_CHANGED` — the ninth code (#970, 2026-12-25)
+
+> Status: **built.** `TAXONOMY_VERSION 2 → 3`. This is a design change to the closed vocabulary:
+> §14.5 dropped "MI mapping-rule modelling" because nothing had been calibrated. It has been
+> calibrated now, and the finding stays inside the ceiling: it compares two fields of the model
+> JSON the preview already holds, makes no engine call and predicts no verdict.
+
+**Why.** A changed multi-instance setup under a live run is upstream flowable-engine #4360. The
+static estimate showed such an activity as a clean auto-map, and the 8.0 validator (§2.2) reports
+nothing for it either (measured: `{"validationMessages":[]}` for parallel → sequential, which then
+fails at migrate).
+
+**Calibration** (by hand, engine-direct, flowable-rest 6.8.0 / 7.1.0 / 7.2.0 / 8.0.0 on H2, one
+user task `work`, the instance waiting in it, empty `activityMappings`):
+
+| source → target | 6.8.0 | 7.1.0 | 7.2.0 | 8.0.0 |
+|---|---|---|---|---|
+| not multi-instance → parallel ×3 | 200, 1 open task → 3 | 200, 1 → 3 | 200, 1 → 3 | 200, 1 → 3 |
+| parallel ×3 → sequential ×3 | 500 | 500 | 500 | 500 |
+| sequential ×3 → parallel ×3 | 500 | 500 | 500 | 500 |
+| parallel ×3 → parallel ×5 | **200, 3 open tasks → 5** | 500 | 500 | 500 |
+| sequential ×3 → sequential ×5 | 500 | 500 | 500 | 500 |
+| parallel ×3 → not multi-instance | **200, 3 open tasks → 1** | 500 | 500 | 500 |
+| collection expression changed (`${a}` → `${b}`) | 200, no effect | 200 | 200 | 200 |
+| element variable changed | 200, no effect | 200 | 200 | 200 |
+| completion condition added (parallel ×3) | 500 (see below) | 200 | 200 | 200 |
+| parallel ×3, nothing changed | **500** (see below) | 200 | 200 | 200 |
+| sequential ×3, nothing changed | 200 | 200 | 200 | 200 |
+
+Every 500 is the same `ACT_FK_EXE_PARENT` foreign-key violation and is atomic: same definition,
+same tasks, a task still completes, the engine stays up. The `/model` JSON keys read
+(`loopCharacteristics.sequential`, `.loopCardinality`) are identical on all four versions.
+
+**Predicate.** For every entry the ladder mapped (`toActivityId` set and present in the target,
+including an operator override), compare the source activity's loop settings with those of the
+activity it lands on: multi-instance in only one of the two, a different `sequential` flag, or a
+different `loopCardinality` text ⇒ `MULTI_INSTANCE_CHANGED`, `WARNING`. The finding is appended:
+status, mapping and any ladder finding (`TYPE_CHANGED_SAME_ID` first) stay, so the execution
+document is byte-identical with and without it. An unmapped entry is not compared. One finding per
+activity id, however many executions the run holds. Only the activity that is itself
+multi-instance is compared; a task inside a multi-instance subprocess is covered by the
+subprocess's own (active) scope entry.
+
+**Not compared, on purpose:** collection expression, element variable, completion condition. They
+migrated without effect on every version, so a finding there would be noise.
+
+**Severity: WARNING, never a blocker** (§14.6). On 7.x and 8.0 the engine's own atomic rejection is
+the backstop. On 6.8 a changed cardinality or a removed setup is accepted and the engine re-creates
+the instances with the new count; the wording says so. Adding multi-instance is accepted
+everywhere and turns the one token into a whole run; that wording does not cite #4360.
+
+**Known gap, not covered by this code:** on 6.8.0 an active PARALLEL cardinality multi-instance
+task fails to migrate even when its setup is unchanged (same foreign-key error, atomic). There is
+no difference to detect, so there is no finding; the engine's message at execute is the only signal.
+
+**Tests.** `MultiInstanceChangeFindingTest` (predicate, wording, ladder interplay, the recorded
+8.0 `/model` JSON under `src/test/resources/migration/`), the vocabulary pin in
+`MigrationDiffTest`, and `MigrationFindingsIT` probe G (`taxProbeG` v1 parallel ×3 → v2
+sequential ×3 on 6.8 and 7.1: warned, executable, the engine's rejection surfaces as 502
+`engine-rejected`, the instance stays workable).

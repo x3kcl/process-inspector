@@ -2112,7 +2112,7 @@ export interface components {
         ActivityAggregate: {
             activityId?: string;
             /** @enum {string} */
-            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET";
+            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET" | "MULTI_INSTANCE_CHANGED";
             /** Format: int32 */
             instances?: number;
         };
@@ -3526,7 +3526,7 @@ export interface components {
         MigrationFinding: {
             activityId?: string;
             /** @enum {string} */
-            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET";
+            code?: "UNMAPPED_ACTIVE_ACTIVITY" | "ACTIVE_SCOPE_REMOVED" | "SCOPE_COLLAPSE_TOKEN_LOSS" | "ACTIVE_IN_REMOVED_SCOPE" | "NESTING_PATH_CHANGED" | "TYPE_CHANGED_SAME_ID" | "BOUNDARY_SUBSCRIPTION_REMOVED" | "BOUNDARY_CLOCK_RESET" | "MULTI_INSTANCE_CHANGED";
             detail?: string;
             /** @enum {string} */
             severity?: "BLOCKER_ADVICE" | "WARNING" | "INFO";

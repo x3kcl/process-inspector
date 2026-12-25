@@ -93,6 +93,11 @@ public final class MigrationDiff {
             public Optional<String> multiInstanceScopeOf(String activityId) {
                 return structure.multiInstanceScopeOf(activityId);
             }
+
+            @Override
+            public Optional<BpmnStructure.LoopCharacteristics> loopCharacteristicsOf(String activityId) {
+                return structure.loopCharacteristicsOf(activityId);
+            }
         };
     }
 
@@ -123,9 +128,40 @@ public final class MigrationDiff {
         List<String> activeMultiset = List.copyOf(activeActivityIds);
         List<ActivityDiffEntry> entries = new ArrayList<>();
         for (String activeId : new TreeSet<>(activeMultiset)) {
-            entries.add(classify(source, target, activeId, overrides, activeMultiset));
+            entries.add(withMultiInstanceChange(
+                    source, target, classify(source, target, activeId, overrides, activeMultiset)));
         }
         return entries;
+    }
+
+    /**
+     * §14.13 (#970): on top of whatever the ladder decided, a MAPPED activity whose multi-instance
+     * setup differs from the activity it lands on carries {@code MULTI_INSTANCE_CHANGED}. It is
+     * appended, never substituted: status, mapping and the ladder's own findings stay as they are,
+     * so the execution document is untouched. An unmapped entry has no target to compare with.
+     */
+    private static ActivityDiffEntry withMultiInstanceChange(
+            ModelView source, ModelView target, ActivityDiffEntry entry) {
+        String to = entry.toActivityId();
+        if (to == null || !target.has(to)) {
+            return entry;
+        }
+        Optional<BpmnStructure.LoopCharacteristics> from = source.loopCharacteristicsOf(entry.fromActivityId());
+        Optional<BpmnStructure.LoopCharacteristics> into = target.loopCharacteristicsOf(to);
+        if (from.equals(into)) {
+            return entry;
+        }
+        List<MigrationFinding> findings = new ArrayList<>(entry.findings());
+        findings.add(MigrationFinding.multiInstanceChanged(entry.fromActivityId(), from, into));
+        return new ActivityDiffEntry(
+                entry.fromActivityId(),
+                entry.fromType(),
+                entry.fromName(),
+                entry.status(),
+                to,
+                entry.toType(),
+                entry.detail(),
+                List.copyOf(findings));
     }
 
     /**
