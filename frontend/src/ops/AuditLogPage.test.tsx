@@ -117,15 +117,23 @@ describe('AuditLogPage W3-1 audit-surface slivers', () => {
 
     const actorInput = screen.getByLabelText<HTMLInputElement>(/Actor/)
     expect(actorInput.value).toBe('k.meier')
-    const sinceInput = screen.getByLabelText<HTMLInputElement>(/Since/)
-    expect(sinceInput.value).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
+    // #909: the form shows the instant as a local date + time pair; the request keeps UTC ISO.
+    const sinceDate = screen.getByLabelText<HTMLInputElement>('Since date')
+    const sinceTime = screen.getByLabelText<HTMLInputElement>('Since time')
 
     await waitFor(() => {
       const lastQuery = getMock.mock.calls.at(-1)?.[1] as {
         params: { query: Record<string, string> }
       }
       expect(lastQuery.params.query['actor']).toBe('k.meier')
-      expect(lastQuery.params.query['since']).toBe(sinceInput.value)
+      const since = lastQuery.params.query['since']
+      expect(since).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
+      const local = new Date(since)
+      const pad = (n: number) => String(n).padStart(2, '0')
+      expect(sinceDate.value).toBe(
+        `${String(local.getFullYear())}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`,
+      )
+      expect(sinceTime.value).toBe(`${pad(local.getHours())}:${pad(local.getMinutes())}`)
     })
   })
 

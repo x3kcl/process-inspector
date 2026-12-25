@@ -314,7 +314,14 @@ Verified 2026-10-23 with `EngineHealth7IT` (capability flags) plus `Search7IT`,
   wraps `@axe-core/playwright`) at each settled UI state it already asserts against —
   `scripts/check-e2e-a11y-coverage.mjs` hard-fails the build if a spec never calls it, closing
   the gap an autouse fixture would leave (autouse would also risk scanning mid-transition DOM
-  and false-positive). Chromium is baked into the CI runner image
+  and false-positive). The same script counts ROUTES, not only files (#921): every `path:` in
+  `src/main.tsx` needs a `{ path, sample }` line in `src/routing/routeTable.ts`, and
+  `e2e/route-smoke.spec.ts` opens every line in the light and the dark theme against a stubbed
+  BFF (`e2e/route-smoke-stubs.json` holds a body only where `[]` breaks a page), checks that the
+  page is inside the shell with no Not Found page and no error panel, and runs the axe scan. A
+  new route without a table line fails the build with its path. A `knownViolation` on a table
+  line is a tracked axe gap: the smoke expects the scan to fail there (the line must go with the
+  fix) and the script prints every such line on each run. Chromium is baked into the CI runner image
   (`docker/ci-runner/Dockerfile`), not installed per-job — the runner is ephemeral and only
   `/opt/hostedtoolcache` survives a restart.
   - **Host netlink isolation (#698).** The slots run with `network_mode: host`, so every docker

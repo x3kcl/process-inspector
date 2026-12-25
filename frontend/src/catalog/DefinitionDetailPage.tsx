@@ -2,7 +2,7 @@
 // version diff, and the existing suspend/activate verbs with an optional schedule.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { parseActionProblem } from '../actions/problem'
 import { useProdGuard } from '../actions/guard'
 import { ActionError } from '../api/actions'
@@ -23,12 +23,26 @@ type Subs = components['schemas']['DefinitionSubscriptionsResponse']
 type Jobs = components['schemas']['DefinitionJobsResponse']
 type Diff = components['schemas']['BpmnDiffResponse']
 
+const TABS = ['diagram', 'xml', 'subscriptions', 'jobs', 'compare', 'heat'] as const
+type Tab = (typeof TABS)[number]
+
+function isTab(value: string | null): value is Tab {
+  return (TABS as readonly (string | null)[]).includes(value)
+}
+
 export function DefinitionDetailPage() {
   const { engineId = '', definitionId = '' } = useParams()
   const id = decodeURIComponent(definitionId)
-  const [tab, setTab] = useState<'diagram' | 'xml' | 'subscriptions' | 'jobs' | 'compare' | 'heat'>(
-    'diagram',
-  )
+  // The tab lives in ?tab= so a reload or a pasted link reopens it (as on the instance page).
+  const [params, setParams] = useSearchParams()
+  const rawTab = params.get('tab')
+  const tab: Tab = isTab(rawTab) ? rawTab : 'diagram'
+  const setTab = (next: Tab) => {
+    const nextParams = new URLSearchParams(params)
+    if (next === 'diagram') nextParams.delete('tab')
+    else nextParams.set('tab', next)
+    setParams(nextParams, { replace: true })
+  }
   const [against, setAgainst] = useState('')
   const [suspend, setSuspend] = useState<'suspend' | 'activate' | null>(null)
   const detail = useQuery({
@@ -152,7 +166,7 @@ export function DefinitionDetailPage() {
         )}
       </p>
       <div className="tab-bar" role="tablist">
-        {(['diagram', 'xml', 'subscriptions', 'jobs', 'compare', 'heat'] as const).map((name) => (
+        {TABS.map((name) => (
           <button
             key={name}
             type="button"
@@ -176,9 +190,9 @@ export function DefinitionDetailPage() {
       {tab === 'heat' && (
         <HeatTab engineId={engineId} currentId={id} versions={row?.versions ?? []} />
       )}
-      {tab === 'compare' && (
+      {tab === 'compare' && row != null && (
         <Compare
-          versions={row?.versions ?? []}
+          versions={row.versions ?? []}
           current={id}
           against={against}
           onAgainst={setAgainst}
@@ -254,6 +268,9 @@ function Subscriptions({
   if (error != null) return <p role="alert">{error.message}</p>
   if (data?.scope === 'CMMN')
     return <p>Start subscriptions are a BPMN view. This is a case definition.</p>
+  // An empty list that is only a lower bound is not "none": the table and its note stay.
+  if (data?.complete !== false && data?.subscriptions?.length === 0)
+    return <p>No event subscriptions.</p>
   return (
     <>
       {data?.complete === false && <p>Subscription list is a lower bound.</p>}
@@ -296,6 +313,9 @@ function JobLanes({ data, error }: { data: Jobs | undefined; error: Error | null
   if (error != null) return <p role="alert">{error.message}</p>
   if (data?.scope === 'CMMN')
     return <p>These four lanes are the BPMN job queues. Case jobs are not listed here.</p>
+  const lanes = data?.lanes
+  if (lanes?.every((lane) => (lane.total ?? 0) === 0 && lane.lowerBound !== true) === true)
+    return <p>No jobs for this definition.</p>
   return (
     <table className="catalog-table versions-table">
       <thead>
@@ -335,6 +355,8 @@ function Compare({
   xml: string | null | undefined
   error: Error | null
 }) {
+  if (versions.every((version) => version.definitionId === current))
+    return <p>Only one version deployed — nothing to compare.</p>
   return (
     <>
       <label>

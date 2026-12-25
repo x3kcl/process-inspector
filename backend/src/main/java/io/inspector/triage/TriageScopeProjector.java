@@ -3,6 +3,7 @@ package io.inspector.triage;
 import io.inspector.dto.EngineDto;
 import io.inspector.dto.ErrorGroup;
 import io.inspector.dto.TriageDashboardResponse;
+import io.inspector.dto.TriageDashboardResponse.DefinitionFailure;
 import io.inspector.dto.TriageDashboardResponse.PerEngineTriage;
 import io.inspector.security.ReadScopeGate;
 import java.util.ArrayList;
@@ -102,7 +103,19 @@ public class TriageScopeProjector {
                     group.acknowledgement()));
         }
 
+        Map<String, List<DefinitionFailure>> definitionFailures = null;
+        if (dashboard.definitionFailures() != null) {
+            definitionFailures = new LinkedHashMap<>(dashboard.definitionFailures());
+            definitionFailures.keySet().retainAll(readable);
+        }
+
         return new TriageDashboardResponse(
-                dashboard.asOf(), engines, statusCounts, statusCountsByEngine, errorGroups, perEngine);
+                dashboard.asOf(),
+                engines,
+                statusCounts,
+                statusCountsByEngine,
+                errorGroups,
+                perEngine,
+                definitionFailures);
     }
 }

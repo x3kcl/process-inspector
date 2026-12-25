@@ -122,7 +122,8 @@ public class ErrorGroupAckService {
                 response.statusCounts(),
                 response.statusCountsByEngine(),
                 decorated,
-                response.perEngine());
+                response.perEngine(),
+                response.definitionFailures());
     }
 
     /* ---------------- the mutation doors ---------------- */

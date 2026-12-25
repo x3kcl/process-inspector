@@ -199,4 +199,38 @@ class AuditRoleGrantsIT {
             assertThat(st.executeUpdate("DELETE FROM legal_hold")).isEqualTo(1);
         }
     }
+
+    @Test
+    void appMayUpdateAndDeleteEveryOperationalTable() throws Exception {
+        // audit-roles.sql names the operational tables by hand, and the default privilege for a
+        // table a later migration adds is SELECT + INSERT only. A table the file forgot is one whose
+        // updates and deletes are refused in production, so ask Postgres about every table Flyway
+        // created: all of them except the append-only audit log (and its partitions, which are
+        // written through the parent) and Flyway's own history.
+        java.util.List<String> refused = new java.util.ArrayList<>();
+        int checked = 0;
+        try (Connection owner = asOwner();
+                Statement os = owner.createStatement();
+                java.sql.ResultSet rs = os.executeQuery("SELECT c.relname,"
+                        + " has_table_privilege('" + APP_ROLE + "', c.oid, 'UPDATE'),"
+                        + " has_table_privilege('" + APP_ROLE + "', c.oid, 'DELETE')"
+                        + " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                        + " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition"
+                        + " AND c.relname NOT IN ('audit_entry', 'flyway_schema_history')"
+                        + " ORDER BY c.relname")) {
+            while (rs.next()) {
+                checked++;
+                if (!rs.getBoolean(2)) {
+                    refused.add(rs.getString(1) + ":UPDATE");
+                }
+                if (!rs.getBoolean(3)) {
+                    refused.add(rs.getString(1) + ":DELETE");
+                }
+            }
+        }
+        assertThat(checked).as("operational tables found").isGreaterThanOrEqualTo(20);
+        assertThat(refused)
+                .as("tables where audit-roles.sql leaves the runtime role without UPDATE or DELETE")
+                .isEmpty();
+    }
 }

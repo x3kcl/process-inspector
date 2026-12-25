@@ -33,6 +33,7 @@ const InspectPage = lazy(() =>
   import('./inspect/InspectPage').then((m) => ({ default: m.InspectPage })),
 )
 const CasePage = lazy(() => import('./case/CasePage').then((m) => ({ default: m.CasePage })))
+const CasesPage = lazy(() => import('./case/CasesPage').then((m) => ({ default: m.CasesPage })))
 const AuditLogPage = lazy(() =>
   import('./ops/AuditLogPage').then((m) => ({ default: m.AuditLogPage })),
 )
@@ -159,6 +160,8 @@ const pages: RouteObject[] = [
     element: lazyRoute(<CasePage />),
     errorElement: chunkErrorElement,
   },
+  // The CMMN entry point (#905): case definitions per engine; one case opens through the ID box.
+  { path: 'cases', element: lazyRoute(<CasesPage />), errorElement: chunkErrorElement },
   { path: 'audit', element: lazyRoute(<AuditLogPage />), errorElement: chunkErrorElement },
   {
     path: 'admin/housekeeping',

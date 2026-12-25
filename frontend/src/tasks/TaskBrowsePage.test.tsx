@@ -3,6 +3,7 @@
 // result names the active filters with a one-click clear.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TaskBrowsePage } from './TaskBrowsePage'
 
@@ -22,7 +23,9 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <TaskBrowsePage />
+      <MemoryRouter>
+        <TaskBrowsePage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }

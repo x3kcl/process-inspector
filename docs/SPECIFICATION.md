@@ -263,8 +263,8 @@ incident time is spent, and landed users on an empty search form (IBM's document
 Replaced by:
 
 **Main navigation (#870):** the topbar holds one `<nav aria-label="Main">` with the entries
-grouped as Operate (Ops log, Find tasks, Task browser, Incidents), Browse (Definitions,
-Deployments) and Admin (Housekeeping, Engines, Access, Demand check). The link of the current
+grouped as Operate (Ops log, Find tasks, Task browser, Jobs, Incidents), Browse (Definitions,
+Deployments, Cases) and Admin (Housekeeping, Engines, Access, Demand check). The link of the current
 page, sub-routes included, carries `aria-current="page"`. An entry the user may not open stays
 visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTRY_ADMIN",
 "needs ACCESS_ADMIN"); it is not a link and not a tab stop. An admin-only user sees only the
@@ -291,7 +291,10 @@ Answers "what is broken, how much, where" in zero keystrokes:
   shows the whole probe result to every role that may list engines (#879): the advisor's
   OK / WARN / CRIT verdict and text, the five job lanes, the two oldest-job ages, overdue
   timers, the probe duration and the last successful probe (kept while the engine is
-  unreachable). Table counts on that page still need ADMIN on the engine.
+  unreachable). Table counts on that page still need ADMIN on the engine; when the engine
+  answers 404 on `/management/tables` (Flowable 8.1+ without
+  `flowable.rest.table-management.enabled=true`) the page says the counts are switched off or
+  not offered (`tables-disabled`), any other failed read is listed as unavailable (`tables`).
   **Scope-filtered reads (R-SAFE-17, issue #740):** under `inspector.security.scope-reads-enforced`
   the engine list behind the strip carries only the engines the caller may read (a disabled engine
   in scope still lists greyed); a per-engine read of another engine (`/api/engines/{id}/system`)
@@ -423,6 +426,11 @@ Answers "what is broken, how much, where" in zero keystrokes:
   = instances with withException jobs and none dead-lettered; FAILED wins a collision).
   The FAILED tile labels itself "instances with a dead-letter job": unlike the grid's FAILED
   filter it does not include parents FAILED "in subprocess" (#630).
+  The same dead-letter scan, with no further engine call, also gives `definitionFailures`:
+  per engine and definition version, the FAILED instances and the create time of the oldest
+  dead-letter job — when that job was created, not the moment it failed (#912). A failed
+  engine has no entry; a capped scan is marked by `perEngine.dlqScan` (`truncated@N`) or
+  `perEngine.deadletterTruncated` — the latter alone is not enough, it stays false before 6.8.
   Statuses collide by doctrine: a FAILED instance is still inside the ACTIVE total — the
   chips are flag tiers, not a partition. **All Stage 0 counts carry the same
   truncation/lower-bound badges as the grid** (R-SEM-12) — the first number an operator
@@ -880,9 +888,22 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
 - **Non-goal (still unscheduled):** group-membership-aware candidate resolution beyond what the
   engine's own `candidateUser` query answers, and a saved/pinned "my team" roster — this ships as
   a plain one-person-at-a-time lookup.
+- **Jobs** (`/jobs`, `GET /api/jobs`, #515) lists jobs across engines, one page per engine (a
+  capped or unread engine is named as a lower bound). The filters live in the URL:
+  `lane` (`executable` default, `timer`, `suspended`, `deadletter`, `history`), `older`
+  (created more than N minutes ago), `engine` (one engine id), `dueWithin` (due within N
+  minutes), `definition` (a process definition id) and `sort` (`created:asc`). Columns: engine,
+  job, instance, definition, element, retries, due, exception (first line), lock owner,
+  created. Three views are links: timers due in the next hour, executable older than 15 min,
+  dead-letter. The lane chips of the engine health strip open
+  `/jobs?engine={engineId}&lane={lane}`. Read-only; VIEWER floor.
 - **Task browser** (`/task-browser`, `GET /api/tasks/browse`) is additive. It filters open tasks
   (definition, assignee, owner, candidate group, unassigned, overdue, created range) and bulk
   reassigns the selection. It does not replace this person search.
+  The page's filters and the table sort live in the URL query, so a reload or a pasted link
+  shows the same list; a typed filter reaches the request after a 400 ms pause or at once on Enter or the Apply filters button.
+  A bulk action holds only tasks that are ticked and in the current list; the task name links to
+  the Tasks tab of its process instance.
   **Scope-filtered reads (R-SAFE-17, issue #747):** under `inspector.security.scope-reads-enforced`
   the browse (and the jobs explorer, `GET /api/jobs`) covers only the engines the caller may read,
   narrowed silently like an implicit all-engines search; a task's identity links on any other
@@ -1003,9 +1024,13 @@ so history survives DLQ drains:
 
 ### Definitions and deployments (#483)
 
-`/definitions` is the cross-engine catalog: key, name, latest-only, per-version running
-counts (count-only, ≥ when a leg is capped or failed), suspended state, and a 20-second
-cache. A row opens `/definitions/{engineId}/{definitionId}` — read-only diagram and BPMN
+`/definitions` is the cross-engine catalog: one row per engine and key (latest version),
+name, running count (count-only, ≥ when a leg is capped or failed), suspended state, and a
+20-second cache. Failed and Oldest failure come from the Stage-0 dead-letter scan
+(`definitionFailures`, a lower bound when the scan is capped); the default sort is failed
+first, and the Failed cell links to the filtered search. Filters and sort live in the URL
+(#910, #912, #913). A row opens `/definitions/{engineId}/{definitionId}` (the open tab is
+`?tab=`, #911) — read-only diagram and BPMN
 XML, start and instance event subscriptions, the four job lanes filtered by definition
 (lower bound when a lane fails), and a version selector. Compare renders an element diff
 on bpmn-js (added `+`, changed `~`, removed listed). It is a BFF structural diff, not an
@@ -1015,6 +1040,11 @@ once on Enter, and every column sorts in the browser; an ADMIN deletes one throu
 tier-3 verb (cascade off unless set, live-instance count re-checked at execute, typed
 deployment id on prod). Case definitions on a 6.8+ engine appear in the catalog; their
 diagram and BPMN job lanes say so instead of pretending to be process definitions.
+`/cases` ("Cases" in the navigation, #905) is the CMMN entry point: the latest case
+definitions from the same catalog, on the engines with the `scopeType` capability, each with
+links to the definition and to its versions; an engine without CMMN is named, and with no
+such engine the page says so and asks for nothing. It lists case definitions, not case
+instances: one case opens through the ID box.
 Uploading a deployment stays out (§11, decision #505).
 
 **Definition heat (#784 API, #785 Heat tab).** `GET
@@ -1527,11 +1557,14 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
     reason. The value lives in that component's state only — not the query cache — and is gone
     on hide, unmount or navigation; a copy button sits beside it.
 - Surfaced four ways: **per-instance tab** (what did the last shift try), **global
-  operations log** page (filterable by actor/action/engine/ticketId/time, with a streaming
+  operations log** page (filterable by actor/action/engine/ticketId/time — the window is a
+  date + time pair per bound with quick ranges for the last 1 h / 24 h / 7 d, and a bound that
+  is no valid instant shows an error at its field and is never sent — with a streaming
   **CSV export** over the same filters — R-AUD-08; formula-escaped per R-OPS-08, skeleton
   columns only: payload/response bodies stay role-gated in the app per R-AUD-03), **recent
-  operations** on the triage landing, and the **shift report** (R-AUD-05): a "My shift"
-  preset (current user, since shift start = last 8 h) + one-click plain-text export
+  operations** on the triage landing, and the **shift report** (R-AUD-05): a "My shift (last 8 h)"
+  preset (current user, since shift start = last 8 h; like every filter of this page it is
+  written to the URL, so a reload or a pasted link shows the same log) + one-click plain-text export
   ("Copy shift report", UTC ISO timestamps), UNKNOWN outcomes grouped first under
   NEEDS VERIFICATION. An `ok` single-instance retry (`retry-job`) whose instance has a
   dead-letter job now is listed there too, as "re-queued, failed again (instance has a

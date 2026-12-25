@@ -158,7 +158,8 @@ public class AttentionScoreService {
                     response.statusCounts(),
                     response.statusCountsByEngine(),
                     AttentionOrdering.order(scored),
-                    response.perEngine());
+                    response.perEngine(),
+                    response.definitionFailures());
         } catch (RuntimeException e) {
             // An ordering hint never breaks the landing: serve today's ordering, undecorated.
             log.warn("attention score: dashboard decoration skipped — {}", e.toString());

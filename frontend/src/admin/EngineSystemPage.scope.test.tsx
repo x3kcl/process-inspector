@@ -57,7 +57,7 @@ describe('EngineSystemPage out of scope (#740)', () => {
     renderPage()
 
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe('engine-b is outside your access scope.')
+    expect(alert.textContent).toBe('engine-b is outside your access scope. Retry')
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByText(/Version:/)).toBeNull()
     expect(screen.queryByRole('region', { name: 'Health' })).toBeNull()

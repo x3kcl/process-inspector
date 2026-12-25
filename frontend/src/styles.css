@@ -474,8 +474,18 @@ body {
 .lane {
   padding: 1px 6px;
   border-radius: 8px;
-  background: var(--color-text-body);
+  /* The card is always the dark surface: a fixed chip colour, not the body-text token, which
+     turns light in the dark theme and left the chip text unreadable (contrast 1.49). */
+  background: #40515e;
   color: var(--color-text-on-dark);
+}
+/* A lane chip that links to the Jobs page (#904) keeps the chip look. */
+a.lane {
+  text-decoration: none;
+}
+a.lane:hover,
+a.lane:focus-visible {
+  text-decoration: underline;
 }
 .lane-alarm {
   background: #7b2d21;

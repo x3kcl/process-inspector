@@ -305,13 +305,28 @@ both). Before the job goes on, `scripts/verify-image-attestations.sh <bff|web|se
 GitHub Release is created. By hand, for any published tag or digest:
 `gh attestation verify oci://docker.io/x3kcl/process-inspector-bff:<version> --repo x3kcl/process-inspector`
 (add `--predicate-type https://cyclonedx.org/bom` for the SBOM). The runners need `gh`.
-**Install smoke:** both publish workflows end the image part with `scripts/install-smoke.sh demo`
-against the tag they just pushed: the release compose file alone in an empty directory,
-`--profile demo`, then a bounded wait (`INSTALL_SMOKE_BUDGET`, default 600 s) until `/api/me`
-answers 200 for `operator` and `/api/triage` has an error group with every engine reachable.
-Compose project (`pi-smoke-s<slot>`) and UI port come from the runner slot; the stack is removed
-on every path. In `release.yml` the step runs before the GitHub Release is created, so a release
-whose quick start does not come up is not announced (the images are already pushed by then).
+**Install smoke:** both publish workflows end the image part with `scripts/install-smoke.sh`
+against the tag they just pushed, in two modes. `demo`: the release compose file alone in an empty
+directory, `--profile demo`, then a bounded wait (`INSTALL_SMOKE_BUDGET`, default 600 s) until
+`/api/me` answers 200 for `operator` and `/api/triage` has an error group with every engine
+reachable. `prod`: `docs/INSTALL.md` with the Keycloak example, from the extracted production
+bundle and nothing else: an env file with secrets that are random per run, a server certificate
+from a throwaway CA (`PI_TLS`, `PI_TLS_DIR`, `PI_TLS_CA`), `--profile keycloak`, a smoke user
+created with `kcadm.sh` in the groups `inspector-viewers` and `inspector-access-admins`. It is
+content when `/api/me` answers 401 without a session, `/oauth2/authorization/oidc` redirects to
+the realm, the Keycloak form signs the user in and `/api/me` then answers 200, `/api/triage`
+answers 200 with a triage document, and `psql` as `inspector_app` has `DELETE` on `incident` but
+is refused `DELETE` on `audit_entry` with SQLSTATE 42501. The plan's "non-empty triage page"
+applies to `demo` only: the production stack has no engine, so its triage page is empty.
+Compose project (`pi-smoke-s<slot>`, `pi-smoke-prod-s<slot>`) and host ports come from the runner
+slot; the stack is removed on every path. The files of `prod` lie under `RUNNER_TEMP`, because
+they are bind-mounted through the host's docker daemon. In `release.yml` both steps run before the
+GitHub Release is created, so a release whose install does not come up is not announced (the
+images are already pushed by then).
+**Production bundle:** `release.yml` attaches `process-inspector-prod.tar.gz` to the GitHub Release
+next to the quick-start compose file: `scripts/prod-bundle.sh` packs the committed
+`docker/docker-compose.prod.yml`, `docker/prod/` and `deploy/sql/audit-roles.sql` under one folder
+(`git archive`, so nothing untracked gets in). `docs/INSTALL.md` section 2 starts from this asset.
 **Continuous edge builds:** every **green** merge-queue batch auto-publishes the same three
 images to both registries as `:edge` + `:sha-<short7>` (`publish-edge.yml`; `workflow_run`-triggered
 by the `ci` run on the `mq/**` batch branch, so a red batch never ships a build — the green-main

@@ -73,7 +73,8 @@ auto-excludes them as `skipped (protected)`.
 **Answers:** "what is broken, how much, where" — in zero keystrokes. The default route.
 
 - **Engine health strip** (header, every page): per engine an environment-colored badge,
-  version, reachability, and the four **job-lane counts** — exec / timer / susp / DLQ — with
+  version, reachability, and the four **job-lane counts** — exec / timer / susp / DLQ, each
+  a link to the Jobs page (§8a) for that engine and lane — with
   two derived alarms: *oldest executable job age* and *overdue timers* (both are
   executor-starvation signals: escalate to the engine owner, don't hunt in instances). The
   lane IS the diagnosis — see the table in [OPERATOR-QUICK-START.md](OPERATOR-QUICK-START.md).
@@ -284,6 +285,19 @@ existing verbs unchanged: **Reassign** (to a named user) and **Return to team** 
 assignee so the candidate group picks it up) — OPERATOR+, active tasks only. Unreachable
 engines degrade to a labeled partial envelope, same as search.
 
+## 8a. Jobs (`/jobs`, "Jobs")
+
+**Answers:** "which jobs sit in this lane, on which engine, and why" without opening an
+instance first. VIEWER floor, read-only. Pick a **lane** (executable, timer, suspended,
+deadletter, history), optionally one **engine** and a minimum age in minutes; all of it,
+and the sort, is in the URL, so a reload or a shared link shows the same list. Each row has
+the engine, job id, instance and definition (both links), element, retries left, due time,
+the first line of the exception (the full text on hover), lock owner and created time.
+Three ready views sit above the filters: **Timers due in the next hour**, **Executable
+older than 15 min** and **Dead-letter** (retries exhausted). The lane chips on every engine
+card of the health strip open this page for that engine and lane. The list is one page per
+engine: when an engine has more, or could not be read, it is named in a "Lower bound" line.
+
 ## 9. Case (CMMN) detail (`/case/{engineId}/{caseInstanceId}`)
 
 The breadcrumb is engine › case (the case segment is the current page).
@@ -372,8 +386,11 @@ one thing to internalize: **"Engine-side history attributes these actions to the
 service account — this log is the authoritative WHO."** (Full story:
 [AUDIT-ATTRIBUTION.md](AUDIT-ATTRIBUTION.md).)
 
-- **Filters**: actor, action, ticket, since. **"My shift"** presets to your own actions in
-  the last 8 h. **"Copy shift report"** exports plain text (UTC ISO), UNKNOWN outcomes
+- **Filters**: actor, action, ticket, since, until, engine. The applied filters are in the
+  address, so a reload or a pasted link shows the same log. Since and until are a date and a
+  time field each (your local time; sent as UTC), with **Last 1 h / Last 24 h / Last 7 d** as
+  one-click ranges; a window that cannot be sent shows its error at the field. **"My shift (last 8 h)"** presets
+  to your own actions in the last 8 h. **"Copy shift report"** exports plain text (UTC ISO), UNKNOWN outcomes
   grouped first under NEEDS VERIFICATION — the handover artifact. **"Export CSV"** streams
   the filtered skeleton columns (payload bodies never travel; cells formula-escaped).
 - Break-glass actions wear a `break-glass` badge and sort to the top of the shift report.
@@ -426,10 +443,18 @@ credential. If the page 404s, the deployment has no break-glass configured.
 
 ## 14a. Definitions and deployments
 
-**Definitions** (`/definitions`) answers "what is deployed where": key, version, engine,
-running instances, suspended or not. Latest-only is on by default. A count shown with `≥`
-is a floor. Open a row for the diagram, the XML, what the version is waiting for
-(subscriptions), and how many jobs sit on each lane. **Compare** diffs two versions on the
+**Definitions** (`/definitions`) answers "what is deployed where, and what is failing": one
+row per definition key with a link per engine and version, running instances, suspended or
+not. **Failed** counts the instances with a dead-letter job for the versions shown, and
+links to the search for FAILED instances of that key; **Oldest failure** is the creation
+time of the oldest such job, not the moment it failed. Both come from the landing page's
+triage data. The most-failing key is listed first. Latest-only is on by default, so failures
+on older versions are counted only after you turn it off. A count shown with `≥` is a floor
+(an engine's failure scan hit its cap, or one engine gave no answer);
+`unknown` means the engine gave no answer, not zero. Key, name, latest-only and sort are in
+the address, so a reload or a shared link shows the same list. Open an engine link for the
+diagram, the XML, what the version is waiting for
+(subscriptions), and how many jobs sit on each lane; the open tab is in the address too. **Compare** diffs two versions on the
 diagram (`+` added, `~` changed) and lists what was removed. That diff is the inspector's
 reading of the XML, not Flowable validating a migration. **Migrate** jumps to the existing
 version on-ramp.

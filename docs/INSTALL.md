@@ -35,8 +35,18 @@ register yours after the first sign-in (step 6).
 ## 2. Get the files
 
 You need three paths of the repository, in the same layout: `docker/docker-compose.prod.yml`,
-`docker/prod/` and `deploy/sql/audit-roles.sql`. Take them from the tag of the release you
-install. They exist from the release after v0.12.0 on.
+`docker/prod/` and `deploy/sql/audit-roles.sql`. Take them from the release you install. They
+exist from the release after v0.12.0 on.
+
+**Download the bundle.** Every release carries them as one asset, `process-inspector-prod.tar.gz`:
+
+```bash
+curl -fsSLO https://github.com/x3kcl/process-inspector/releases/download/<release tag>/process-inspector-prod.tar.gz
+tar -xzf process-inspector-prod.tar.gz
+cd process-inspector-prod
+```
+
+**Or clone only these paths**, if you prefer git or the release has no bundle yet:
 
 ```bash
 git clone --depth 1 --branch <release tag> --filter=blob:none --sparse \
@@ -224,8 +234,11 @@ Role passwords and grants are not in a dump; after a restore, the `up -d` of ste
 again. What to back up and how to rehearse a restore:
 [OPERATIONS.md §4](OPERATIONS.md), [deploy/README.md](../deploy/README.md).
 
-**Upgrade.** Take a dump. Fetch the files of the new tag (`git fetch --depth 1 origin tag <tag>`,
-`git checkout <tag>`), compare `docker/prod/env.example` with your `.env`, set `PI_VERSION`,
+**Upgrade.** Take a dump. Fetch the files of the new tag: with the bundle, untar the new
+`process-inspector-prod.tar.gz` in the parent directory, over this one (it replaces the shipped
+files, so first copy a `docker/prod/scope-mapping.yml` you edited; your `.env`, `backend.env` and
+`tls/` are not in it); with a clone, `git fetch --depth 1 origin tag <tag>` and
+`git checkout <tag>`. Compare `docker/prod/env.example` with your `.env`, set `PI_VERSION`,
 run the `up -d` command of step 5. Flyway migrates forward only: going back to an older version
 means restoring the dump.
 

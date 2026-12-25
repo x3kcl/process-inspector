@@ -137,6 +137,9 @@ tells you what is wrong before you read a single stacktrace:
 | **Suspended** | The owning instance (or definition) is suspended; jobs are parked with it. | Resolve the suspension question, then Activate the instance — jobs resume with it. |
 | **Dead-letter (DLQ)** | Retries **exhausted**. The engine has given up; nothing will ever happen without a human. This is what the FAILED status chip and the whole triage landing are built on. | Diagnose (stacktrace, variables, siblings), fix the cause if it's data, then **Retry** (moves the job back to executable with retries reset). |
 
+To see the jobs behind a count, click the lane chip on the engine card: it opens the Jobs
+page (`/jobs`, "Jobs" in the navigation) for that engine and lane.
+
 Status chips are **flags, not a partition**: a SUSPENDED instance can hold dead-letter jobs
 ("SUSPENDED · has dead-letter jobs"), and a FAILED instance still counts as ACTIVE in the
 totals. "FAILED — in subprocess *chargePayment*" deep-links to the failing **child** — the

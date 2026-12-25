@@ -53,7 +53,21 @@ it('seeds and applies the window and engine filters from the URL', async () => {
       },
     })
   })
-  expect(screen.getByDisplayValue('2026-08-09T10:00:00Z')).toBeTruthy()
-  expect(screen.getByDisplayValue('2026-08-09T10:05:00Z')).toBeTruthy()
+  // #909: shown as the local date + time of each instant (computed here, no fixed zone).
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const localTime = (iso: string) => {
+    const local = new Date(iso)
+    return `${pad(local.getHours())}:${pad(local.getMinutes())}`
+  }
+  const since = new Date('2026-08-09T10:00:00Z')
+  expect(screen.getByLabelText<HTMLInputElement>('Since date').value).toBe(
+    `${String(since.getFullYear())}-${pad(since.getMonth() + 1)}-${pad(since.getDate())}`,
+  )
+  expect(screen.getByLabelText<HTMLInputElement>('Since time').value).toBe(
+    localTime('2026-08-09T10:00:00Z'),
+  )
+  expect(screen.getByLabelText<HTMLInputElement>('Until time').value).toBe(
+    localTime('2026-08-09T10:05:00Z'),
+  )
   expect(screen.getByDisplayValue('engine-a')).toBeTruthy()
 })

@@ -7,7 +7,7 @@ import { AgGridReact } from 'ag-grid-react'
 import type { CustomCellRendererProps } from 'ag-grid-react'
 import type { ColDef } from 'ag-grid-community'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
 import { useMe } from '../api/me'
 import { useTicketUrlTemplate } from '../api/meta'
@@ -16,9 +16,12 @@ import '../lib/agGrid'
 import { AttributionCaveat } from '../components/AttributionCaveat'
 import { CopyButton } from '../components/CopyButton'
 import { Ts } from '../lib/Ts'
+import { useUrlFilters } from '../lib/useUrlFilters'
 import { ticketHref } from '../lib/ticket'
 import { downloadOperationsCsv } from './exportCsv'
 import type { LogFilters } from './exportCsv'
+import { isoToParts, partsToIso, quickRangeIso, validateWindow } from './logWindow'
+import type { WindowParts } from './logWindow'
 import { auditOutcomeView } from './outcome'
 import { useRefailedRetries } from './refailedRetries'
 import { buildShiftReport, shiftStartIso } from './shiftReport'
@@ -28,6 +31,60 @@ import 'ag-grid-community/styles/ag-theme-quartz.css'
 type Filters = LogFilters
 
 const EMPTY: Filters = { actor: '', action: '', ticketId: '', since: '', until: '', engineId: '' }
+
+// #909: the three quick ranges of the window, in hours back from now.
+const QUICK_RANGES = [
+  { label: 'Last 1 h', hours: 1 },
+  { label: 'Last 24 h', hours: 24 },
+  { label: 'Last 7 d', hours: 168 },
+]
+
+/**
+ * One bound of the window as a date + time pair (house ruling #118: datetime-local traps the
+ * keyboard). `value` stays the UTC ISO the filter sends; only an edit rewrites it, so a link's
+ * value keeps its seconds. The error, when there is one, is announced with both inputs.
+ */
+function WindowBound({
+  name,
+  value,
+  error,
+  onChange,
+}: {
+  name: 'Since' | 'Until'
+  value: string
+  error: string | undefined
+  onChange: (value: string) => void
+}) {
+  const parts = isoToParts(value)
+  const errorId = `ops-log-${name.toLowerCase()}-error`
+  const input = (part: keyof WindowParts) => (
+    <label>
+      {name} {part}
+      <input
+        type={part}
+        value={parts[part]}
+        aria-invalid={error !== undefined}
+        aria-describedby={error !== undefined ? errorId : undefined}
+        onChange={(e) => {
+          onChange(partsToIso({ ...parts, [part]: e.target.value }))
+        }}
+      />
+    </label>
+  )
+  return (
+    <div>
+      <span className="datetime-filter-field">
+        {input('date')}
+        {input('time')}
+      </span>
+      {error !== undefined && (
+        <div id={errorId} className="error-banner">
+          {error}
+        </div>
+      )}
+    </div>
+  )
+}
 
 async function fetchOperationsLog(filters: Filters): Promise<AuditEntryDto[]> {
   const query: Record<string, string | number> = { limit: 500 }
@@ -40,22 +97,28 @@ async function fetchOperationsLog(filters: Filters): Promise<AuditEntryDto[]> {
 }
 
 export function AuditLogPage() {
-  // #662: `?since=&until=&engineId=` deep link (the incident episode row's "open in Ops log").
-  const [searchParams] = useSearchParams()
-  const initial: Filters = {
-    ...EMPTY,
-    since: searchParams.get('since') ?? '',
-    until: searchParams.get('until') ?? '',
-    engineId: searchParams.get('engineId') ?? '',
+  // #662, #908: all six filters live in the URL (the incident episode row's "open in Ops log",
+  // a reload, a pasted link). `applied` is what the grid shows; `draft` is what the form holds.
+  const [applied, setApplied] = useUrlFilters(EMPTY)
+  const [draft, setDraft] = useState<Filters>(applied)
+  // The URL changed (Apply, a preset, or a link to this page): the form follows it.
+  const appliedKey = JSON.stringify(applied)
+  const [seen, setSeen] = useState(appliedKey)
+  if (appliedKey !== seen) {
+    setSeen(appliedKey)
+    setDraft(applied)
   }
-  const [draft, setDraft] = useState<Filters>(initial)
-  const [applied, setApplied] = useState<Filters>(initial)
   const [exportError, setExportError] = useState<string | null>(null)
   const ticketTemplate = useTicketUrlTemplate()
   const me = useMe()
+  // #909: a window the backend would refuse (HTTP 400) is never sent; the error shows at its
+  // field. The draft equals the applied filters right after a link or a reload.
+  const windowErrors = validateWindow(draft.since, draft.until)
+  const appliedWindowOk = Object.keys(validateWindow(applied.since, applied.until)).length === 0
   const log = useQuery({
     queryKey: ['operations-log', applied],
     queryFn: () => fetchOperationsLog(applied),
+    enabled: appliedWindowOk,
   })
   // #853: retries whose instance is in dead-letter again — report-only, the grid rows stay as audited.
   const retryCheck = useRefailedRetries(log.data)
@@ -151,7 +214,12 @@ export function AuditLogPage() {
   // React 19 types deprecate FormEvent in favor of SubmitEvent for a form's onSubmit.
   const apply = (event: SubmitEvent) => {
     event.preventDefault()
-    setApplied(draft)
+    if (Object.keys(windowErrors).length === 0) setApplied(draft)
+  }
+
+  // #909: a quick range replaces the window (open end) and applies the form as it stands.
+  const applyQuickRange = (hours: number) => {
+    setApplied({ ...draft, since: quickRangeIso(hours, Date.now()), until: '' })
   }
 
   // R-UXQ-06 (#274): "Copy shift report" copies whatever the grid CURRENTLY shows — if that's
@@ -225,28 +293,22 @@ export function AuditLogPage() {
               }}
             />
           </label>
-          <label>
-            Since (ISO)
-            <input
-              type="text"
-              value={draft.since}
-              placeholder="2026-07-06T00:00:00Z"
-              onChange={(e) => {
-                setDraft({ ...draft, since: e.target.value })
-              }}
-            />
-          </label>
-          <label>
-            Until (ISO)
-            <input
-              type="text"
-              value={draft.until}
-              placeholder="open"
-              onChange={(e) => {
-                setDraft({ ...draft, until: e.target.value })
-              }}
-            />
-          </label>
+          <WindowBound
+            name="Since"
+            value={draft.since}
+            error={windowErrors.since}
+            onChange={(since) => {
+              setDraft({ ...draft, since })
+            }}
+          />
+          <WindowBound
+            name="Until"
+            value={draft.until}
+            error={windowErrors.until}
+            onChange={(until) => {
+              setDraft({ ...draft, until })
+            }}
+          />
           <label>
             Engine
             <input
@@ -261,19 +323,32 @@ export function AuditLogPage() {
           <button type="submit" className="primary ops-log-apply">
             Apply
           </button>
+          {QUICK_RANGES.map((range) => (
+            <button
+              key={range.label}
+              type="button"
+              className="copy-btn"
+              onClick={() => {
+                applyQuickRange(range.hours)
+              }}
+            >
+              {range.label}
+            </button>
+          ))}
           <button
             type="button"
             className="copy-btn"
             title="filter to your own actions since shift start (last 8 hours)"
             onClick={applyMyShift}
           >
-            My shift
+            My shift (last 8 h)
           </button>
           <button
             type="button"
             className="copy-btn"
             title="download the applied filters as CSV — newest 10,000 rows, formula-escaped"
             onClick={exportCsv}
+            disabled={!appliedWindowOk}
           >
             Export CSV
           </button>
@@ -300,7 +375,9 @@ export function AuditLogPage() {
           CSV export failed: {exportError}
         </div>
       )}
-      {log.isPending && <div className="zero-state">Loading the operations log…</div>}
+      {appliedWindowOk && log.isPending && (
+        <div className="zero-state">Loading the operations log…</div>
+      )}
       {log.isError && (
         <div className="error-banner" role="alert">
           Operations log unavailable: {log.error.message}
