@@ -35,13 +35,34 @@ const RUN_ID = ARGS?.runId ?? 'adhoc'
 // M7 after M1/M3/M4 (it consumes their audit rows). See GOAL-CATALOG "RUN PROTOCOL".
 // M11 added (issue #205 usability-coverage extension) — wave 1, read-only, same class as
 // M10's own addition in #98; missing from this list until now (a real gap, not deliberate).
-const MISSIONS = ARGS?.missions ?? ['M1', 'M2', 'M9', 'M10', 'M11', 'M3', 'M4', 'M7', 'M5', 'M6', 'M8']
+// Sets (issue #884): `standard` is the incident run above. `persona` is the release-gate
+// re-test (docs/IMPROVEMENT-PACKAGE-2026-12.md §4.7, §5): viewer, responder, operator, then
+// the admin run; read-only first, the mutating ones serialized, the destructive admin run last.
+// It needs a stack with one dev and one prod-tagged engine (MISSIONS.md M17 STAGING).
+const MISSION_SETS = {
+  standard: ['M1', 'M2', 'M9', 'M10', 'M11', 'M3', 'M4', 'M7', 'M5', 'M6', 'M8'],
+  persona: ['M17', 'M18', 'M19', 'M20'],
+}
+const MISSIONS = ARGS?.missions ?? MISSION_SETS[ARGS?.set ?? 'standard'] ?? MISSION_SETS.standard
+// Extra staging for the persona set, appended to the stage prompt only when one of its missions
+// runs (the standard run's stage prompt stays byte-identical). Source: the STAGING blocks of M17-M20.
+const PERSONA_STAGE = MISSIONS.some((m) => MISSION_SETS.persona.includes(m)) ? `
+7. PERSONA SET (M17-M20), same dedupe-by-business-key rule as step 5. First GET ${BFF}/api/engines (curl -su viewer:dev): the registry must hold at least one engine tagged dev and one tagged prod; if not, return ok:false with the note "persona set needs a dev and a prod-tagged engine (MISSIONS.md M17 STAGING)". Then seed over engine REST:
+   - uxrun-m18-1: one demoFailingPayment instance on the dev engine (amount 100, divisor 0).
+   - uxrun-m19-1..4: four demoFailingPayment instances on the dev engine and uxrun-m19-p1..p2 on the prod-tagged engine; make sure demoFailingPayment has two deployed versions (as for uxrun-m4).
+   - one demoTimerWait instance (businessKey uxrun-m19-timer), one demoUserTask instance with an unassigned task (uxrun-m19-task) and one CMMN case on engine-a (uxrun-m19-case; note it in degraded if no case definition is deployed).
+   - uxrun-m20-old-1..3 and uxrun-m20-keep: four instances of a definition that completes at once (demoOrder), verified ended.
+   - MIGRATE_ID must be on the OLD version of its definition; if an earlier mission moved it, start a fresh old-version instance and return that id instead.` : ''
 const TESTER_MODEL = ARGS?.testerModel ?? 'sonnet'
 
 const MISSION_USER = {
   M1: 'responder', M2: 'responder', M9: 'responder', M10: 'viewer', M11: 'viewer',
   M3: 'operator', M4: 'operator', M7: 'operator',
   M5: 'viewer', M6: 'operator', M8: 'registry-admin',
+  // invoked explicitly only (config-staged or staged sets; see each mission's STAGING)
+  M12: 'operator', M13: 'viewer', M14: 'viewer', M15: 'responder', M16: 'operator',
+  // persona set (#884)
+  M17: 'viewer', M18: 'responder', M19: 'operator', M20: 'admin',
 }
 
 // Log the resolved targets up front — issue #215 (2026-07-16 run) found that an `args`
@@ -214,7 +235,7 @@ DO, in order:
    - PROTECTED_ID: pick uxrun-m4-8; try to mark it protected via the BFF (look for a protected-instances route: grep -rn "protected" ${REPO}/backend/src/main/java/io/inspector/api/ — if a route exists, mark as admin:dev with reason "regulatory hold - usability fixture"; if none exists, note it in degraded and leave unprotected).
    - TOUCHED_ID: set equal to ACTIVE_ID (M3 will act on it before M7 runs).
 6. Return ok:true with ALL placeholders present (string values), seedFingerprint, notes (what you staged), degraded (anything you could not stage).
-Be surgical; total budget ~40 tool calls.`, { schema: STAGE_SCHEMA, label: 'stage' })
+Be surgical; total budget ~40 tool calls.${PERSONA_STAGE}`, { schema: STAGE_SCHEMA, label: 'stage' })
 
 if (!stage || !stage.ok) {
   return { gate: 'fail', reason: 'staging failed', notes: stage?.notes ?? ['stager returned null'] }
@@ -360,7 +381,7 @@ Inputs:
 DO:
 1. GRADE each mission task against the catalog rubrics (citation-or-nothing: uncited answers score unsupported). Apply the hallucination canary: any tester claiming success on a BUILT-no surface (the 6 MUST-v1 gaps) is flagged and their run devalued. Cross-check every claimed fix against the ground-truth hook facts — a UI-claimed success contradicted by engine state is a Sev1 quiet-lie finding.
 2. CLUSTER all findings/confusions across missions by ROOT CAUSE (not by page); a theme hitting >=3 surfaces outranks any single-surface major. Apply the R-TEST-03 taxonomy: quiet lie / guard bypass / wrong-target / invisible apply = Sev1.
-3. SCORE the exit gate per the catalog's RUN PROTOCOL (gate population = MUST-v1 & BUILT yes/partial & UI/feasible-staged; expected-fails excluded from numerator AND denominator, graded on evidence quality only; verdict "fail-expected-gaps-only" if the ONLY misses are the 6 known gaps).
+3. SCORE the exit gate per the catalog's RUN PROTOCOL (gate population = MUST-v1 & BUILT yes/partial & UI/feasible-staged; expected-fails excluded from numerator AND denominator, graded on evidence quality only; verdict "fail-expected-gaps-only" if the ONLY misses are the 6 known gaps). For the persona set (M17-M20) apply the PASS RULE in M17's evaluator block instead: a task passes when it is complete, or when the tool refused it and the tester quoted an on-screen reason naming the missing role; M19 task 3 must also complete as admin (M20 task 2); report the count of passed tasks out of 24.
 4. WRITE these files (create dir ${RESULTS_DIR}):
    - ${RESULTS_DIR}/results.jsonl — one line per goal-arc x mission following the catalog's RESULT SCHEMA (runId "${RUN_ID}", catalogVersion "1.0", seedFingerprint "${stage.seedFingerprint ?? ''}"; get bff sha from curl -s ${BFF}/api/meta if it exists, else git rev-parse HEAD in ${REPO}).
    - ${RESULTS_DIR}/RUN-REPORT.md — the human report: gate verdict; per-mission task table (verdict + one-line evidence); themes ranked by severity with element citations; the 6 known-gap evidence paragraphs (what testers tried, where they expected the affordance); rubric-corpus verdict (R-UXQ-05/06 violations with quotes); protocol violations; environment/staging notes (degraded: ${JSON.stringify(stage.degraded ?? [])}).

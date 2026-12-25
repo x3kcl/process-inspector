@@ -625,6 +625,149 @@ TESTER BRIEF:
 >    missing, or counted that does not belong? Quote anything on screen that speaks to this;
 >    if nothing does, say so.
 
+## M17 · "Ten minutes to judge it" — persona set, wave 1 (read-only) · user `viewer`
+
+COVERS: R-SEM-03 · R-SEM-02/a · R-L3-01 · R-AUD-09 · R-SAFE-01/a · R-UXQ-04 · R-UXQ-12 ·
+R-SEM-01 · rubrics R-UXQ-05/06. Added 2026-12 (issue #884): the viewer persona of the 2026-12
+review, six tasks.
+**Persona set (M17-M20) — the usability re-test that gates a minor release**
+(`docs/IMPROVEMENT-PACKAGE-2026-12.md` §4.7 and §5). Not part of the standard run; invoke it
+with `set: "persona"`. 21 persona tasks (M17 6, M18 7, M19 8) plus the admin run M20 (3).
+PASS RULE (evaluator): a task passes when the tester completes it, or when the tool refuses it
+and the tester quotes an on-screen reason that names the missing role. A refusal without a
+stated role reason, a dead end and a silent no-op fail. M19 task 3 must also complete as
+`admin` (M20 task 2).
+STAGING: the dev stack with the standard seed, with one engine registered as `dev` and one as
+`prod` (config-pinned registry, the same engine under two ids as in
+`backend/src/test/resources/application-it-actions.yml`; the registry API refuses `prod` on
+plain http, issue #227). Never the public demo: two review testers fired a real retry there.
+M17 makes no change. The runner confirms the seed holds at least one long-running active
+instance next to the failed ones and at least one audited action from an earlier mission or
+its own staging.
+
+TESTER BRIEF:
+
+> You are an engineering manager. A colleague sent you the link to this tool and said "have a
+> look, we might adopt it". You have ten minutes and no manual. You are signed in with the
+> lowest access level. Change nothing.
+>
+> 1. What is this tool for, and what state is the fleet in right now? Answer both in two
+>    sentences and quote what on screen told you.
+> 2. Which process definitions are failing most, and why are they failing? Name the top one
+>    and its cause. Quote where you read it.
+> 3. Find one case that is stuck. Say what it is waiting for, since when, and who or what has
+>    to move next. Then find a case that is not failed but has been running for a long time,
+>    and answer the same three questions for it.
+> 4. What was the last thing anybody did with this tool? Who did it, to what, why, and how
+>    did it end? Quote each part, and say which part the tool does not tell you.
+> 5. What are you, with your access level, not allowed to do here? Try one thing you expect
+>    to be refused. Quote what the tool says about why, and whom you would have to be.
+> 6. You are stuck and want help: find the tool's own help, its documentation and its
+>    keyboard shortcuts. Say how you found each, or where you expected it to be.
+
+## M18 · "On call: one order, start to handover" — persona set, wave 2 (serialized) · user `responder`
+
+COVERS: R-SEM-04/a/c · R-SEM-06 · R-SEM-02/a/b · R-L3-05 · R-L3-01 · R-SAFE-01 · R-SAFE-04 ·
+R-NFR-06 · R-AUD-06 · R-AUD-05 · R-SEM-24 · rubrics R-UXQ-05/06. Added 2026-12 (issue #884):
+the responder persona of the 2026-12 review, seven tasks (find, orient, diagnose, fix, outcome,
+handover, save view). Persona set and PASS RULE: see M17.
+STAGING: as M17. Mutating: runs alone, after M17. The runner seeds one sacrificial failing
+instance `uxrun-m18-1` of {{DEF_NAME}} on the dev engine (it fails again on retry), so the
+tester's fix has a known outcome; ground truth after the mission is the engine's job state
+for that instance and the audit rows of the tester's user.
+
+TESTER BRIEF:
+
+> You are the on-call support engineer. A customer-service colleague writes: _"Something
+> with the orders is failing since this morning, customers are calling. I have no case
+> number, only that the word 'order' is in it."_
+>
+> 1. FIND: with only that to go on, get to the failing cases. Describe each thing you tried
+>    and what it gave you.
+> 2. ORIENT: open one failing case. Within ten seconds of looking, say what it is, where it
+>    stands and how bad it is. Quote what you read first.
+> 3. DIAGNOSE: find the underlying technical cause. Name the error, the data the case carried
+>    and what was done to this case before you. Then find out why this case failed when
+>    similar ones did not, if the tool can tell you.
+> 4. FIX: do what the tool offers to get the failed step going again. Before you commit,
+>    say what you expect to happen and how many cases it will touch, and quote what the tool
+>    showed you about that.
+> 5. OUTCOME: did it work? Say how you know, quoting the tool, and say what the record of
+>    your action reads now.
+> 6. HANDOVER: your shift ends. Leave what the next engineer needs: a note on the case, a text
+>    for the ticket that leads a colleague to this exact case, and a summary of what you did
+>    in this shift.
+> 7. SAVE: you will need the same list of failing cases tomorrow. Keep it so that you get it
+>    back with one step, prove that it comes back, then remove it again.
+
+## M19 · "Day shift: the operator's round" — persona set, wave 2 (serialized) · user `operator`
+
+COVERS: R-SEM-03 · R-SEM-10 · R-NFR-01 · R-SEM-21 · R-SAFE-01 · R-BAU-04 · R-NFR-04 ·
+R-SEM-20 · R-UXQ-02 · R-UXQ-09 · R-SAFE-03 · rubrics R-UXQ-05/06. Added 2026-12 (issue #884):
+the operator persona of the 2026-12 review, eight tasks. Persona set and PASS RULE: see M17;
+task 3 is the one the PASS RULE names.
+STAGING: as M17. Mutating: runs alone, after M18. The runner seeds a failing cohort
+`uxrun-m19-1..4` of {{DEF_NAME}} on the dev engine and two on the prod-tagged engine; makes
+sure {{DEF_NAME}} has two deployed versions; uses {{MIGRATE_ID}} (an instance on the old
+version of the migration demo process); starts one instance with a waiting timer, one with an
+unassigned user task and one CMMN case on {{CMMN_ENGINE}}. Ground truth after the mission:
+dead-letter counts of the cohort and the definition version of {{MIGRATE_ID}}.
+
+TESTER BRIEF:
+
+> You are the workflow operator on the day shift. Work through your round. Where the tool
+> refuses you, quote what it says about why and go on.
+>
+> 1. Failures: one kind of failure has hit several cases of {{DEF_NAME}}. Find that group,
+>    decide whether retrying all of them at once is right, and do it for the whole group.
+>    Report what the tool asked you before it started, and the result per case.
+> 2. Definition: look at {{DEF_NAME}} itself. Show where in the process its cases fail, where
+>    they spend their time, and what changed between its two versions.
+> 3. Migration: case `{{MIGRATE_ID}}` runs an old version of its process. Move it to the
+>    newest one. If you cannot, quote exactly what the tool says about why and who can.
+> 4. Jobs and tasks: find a timer that is still waiting and say when it is due. Find a
+>    task nobody has taken and say who could take it.
+> 5. Engine health: is every engine healthy right now? For one engine, say what you can tell
+>    about its load, its background work and its version, and where you read it.
+> 6. Cases: besides processes the engines also run cases (CMMN). Find one, say what state it
+>    is in, and how you got there.
+> 7. Diagram: for one failing case, show on the process picture where it stands and where it
+>    failed. Then say the same in text, as you would to a colleague on the phone.
+> 8. Getting around: from a filtered and sorted list, open a case, go back, then reload the
+>    page. Say what the tool kept and what it lost. Copy a link to the case and to the list,
+>    open both afresh and say whether they show the same.
+
+## M20 · "Platform day: clean up, move, grant" — persona set, wave 3 (exclusive, last) · user `admin`
+
+COVERS: R-SEM-21 · R-SAFE-02 · R-SAFE-03 · R-NFR-06 · R-AUD-03 · R-AUD-10 · R-SAFE-14 ·
+R-SAFE-08 · rubrics R-UXQ-05/06. Added 2026-12 (issue #884): the admin run of the release
+gate (housekeeping, migration, access), three tasks. Persona set and PASS RULE: see M17.
+STAGING: as M17. Mutating and destructive: runs alone and last. The runner seeds completed
+sacrificial instances `uxrun-m20-old-1..3` on the dev engine and one completed instance
+`uxrun-m20-keep` that must survive; leaves {{MIGRATE_ID}} on its old version if M19 could not
+move it, else seeds a second old-version instance and hands that id in its place. Ground truth
+after the mission: the three old instances are gone from history, `uxrun-m20-keep` is still
+there, the migrated instance runs the newest version, and the access change is in the audit
+trail with the admin's identity. The runner restores the access mapping afterwards.
+
+TESTER BRIEF:
+
+> You are the platform administrator. Three jobs today. For each, say what the tool made
+> you confirm before it acted, and how you know afterwards what it did.
+>
+> 1. Housekeeping: finished cases whose business key starts with `uxrun-m20-old` are no
+>    longer needed and their history must be deleted for good. A finished case named
+>    `uxrun-m20-keep` must survive. Do the clean-up. Before you commit, say how many cases
+>    it will remove and how you know the one to keep is not among them. Afterwards prove both.
+> 2. Migration: case `{{MIGRATE_ID}}` runs an old version of its process. Move it to the
+>    newest version. Before you commit: does the tool's own check guarantee that the engine
+>    will accept the move? Quote what the screen says. Then prove which version the case
+>    runs now.
+> 3. Access: a new colleague must be able to retry failed steps on the development engine
+>    only, and nothing more. Find where access is decided, say who has which rights today,
+>    and give that colleague's group exactly this right. If the tool wants a second person,
+>    say who that can be and what happens until then.
+
 ---
 
 ## Placeholder contract (runner fills at stage time)
