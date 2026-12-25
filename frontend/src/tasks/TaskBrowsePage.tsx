@@ -3,6 +3,7 @@
 // once on Enter, the states come from QueryState and the rows from DataTable.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
 import { submitBulk } from '../api/bulk'
 import type { components } from '../api/schema'
@@ -109,7 +110,9 @@ export function TaskBrowsePage() {
     setDraft(NO_TEXT)
     setFilters({ ...NO_TEXT, unassigned: '', overdue: '' })
   }
-  const selected = Object.values(picked)
+  // Only ticked tasks that are in the current rows count and are sent (#907): a task a
+  // filter or a refetch took off the list is never part of a bulk action.
+  const selected = (query.data?.rows ?? []).filter((row) => rowKey(row) in picked)
   const reasonOk = reason.trim().length >= 10
   const canReassign =
     selected.length > 0 && selected.length <= 200 && reasonOk && newAssignee.trim() !== ''
@@ -162,12 +165,23 @@ export function TaskBrowsePage() {
     {
       id: 'task',
       header: 'Task',
-      cell: (row) => (
-        <>
-          {row.name} <code>{row.taskId}</code>
-        </>
-      ),
+      cell: (row) =>
+        row.processInstanceId ? (
+          <Link
+            to={`/inspect/${row.engineId ?? ''}/${encodeURIComponent(row.processInstanceId)}?tab=tasks`}
+          >
+            {row.name}
+          </Link>
+        ) : (
+          row.name
+        ),
       sortValue: (row) => row.name,
+    },
+    {
+      id: 'taskId',
+      header: 'Task id',
+      cell: (row) => <code>{row.taskId}</code>,
+      sortValue: (row) => row.taskId,
     },
     {
       id: 'assignee',
