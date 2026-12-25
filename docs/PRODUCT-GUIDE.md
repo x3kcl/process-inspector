@@ -90,6 +90,9 @@ auto-excludes them as `skipped (protected)`.
   hidden — and **auto-resurface** badged "GREW SINCE ACK: +45" / "NEW VERSION SINCE ACK" /
   "ACK EXPIRED". Ack is noise control for the landing; for "we fixed this", use the incident
   ledger's Resolve (§5 — the distinction matters).
+- **copy summary** (on each card and on the incident detail page): the error class as a
+  Markdown block for a ticket or a chat — class, normalized message, counts per engine,
+  signature hash and a link back. It quotes the normalized message only, never the raw sample.
 - **Attention ordering** (flag-gated, `inspector.triage.attention-ordering`, off by
   default): when live, cards here AND on the Incident Ledger reorder by a cost-aware score
   instead of raw count. See [OPERATOR-QUICK-START.md](OPERATOR-QUICK-START.md#reading-the-attention-ranking)

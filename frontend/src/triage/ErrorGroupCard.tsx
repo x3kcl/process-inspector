@@ -5,9 +5,11 @@ import type { EngineDto, ErrorGroup } from '../api/model'
 import { actionGate, VERBS } from '../actions/catalog'
 import { ActionHint } from '../components/ActionHint'
 import { AttentionBadge } from '../components/AttentionBadge'
+import { CopyButton } from '../components/CopyButton'
 import { EnvBadge } from '../components/EnvBadge'
 import { formatCount } from '../lib/format'
 import { Ts } from '../lib/Ts'
+import { groupSummaryMarkdown } from '../incidents/summaryMarkdown'
 import { AcknowledgeGroupModal } from './AcknowledgeGroupModal'
 import { ackGate, resurfaceBadge, worstEnvironment } from './ackState'
 import {
@@ -132,6 +134,14 @@ export function ErrorGroupCard({ group, enginesById, lowerBound, asOf }: Props) 
               tone="gate"
             />
           )}
+          <CopyButton
+            text={groupSummaryMarkdown(
+              group,
+              `${window.location.origin}/search?${groupDrillParams(group)}`,
+              lowerBound,
+            )}
+            label="copy summary"
+          />
         </span>
       </header>
       {ack !== undefined && (
