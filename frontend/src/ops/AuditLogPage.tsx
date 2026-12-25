@@ -20,6 +20,7 @@ import { ticketHref } from '../lib/ticket'
 import { downloadOperationsCsv } from './exportCsv'
 import type { LogFilters } from './exportCsv'
 import { auditOutcomeView } from './outcome'
+import { useRefailedRetries } from './refailedRetries'
 import { buildShiftReport, shiftStartIso } from './shiftReport'
 import 'ag-grid-community/styles/ag-grid.css'
 import 'ag-grid-community/styles/ag-theme-quartz.css'
@@ -56,6 +57,8 @@ export function AuditLogPage() {
     queryKey: ['operations-log', applied],
     queryFn: () => fetchOperationsLog(applied),
   })
+  // #853: retries whose instance is in dead-letter again — report-only, the grid rows stay as audited.
+  const retryCheck = useRefailedRetries(log.data)
 
   const columns = useMemo<ColDef<AuditEntryDto>[]>(
     () => [
@@ -278,11 +281,16 @@ export function AuditLogPage() {
             <CopyButton
               label="Copy shift report"
               confirmLabel={shiftReportConfirmLabel}
-              text={buildShiftReport(log.data, {
-                actor: applied.actor !== '' ? applied.actor : (me.data?.username ?? ''),
-                sinceIso: applied.since,
-                nowMs: Date.now(),
-              })}
+              text={buildShiftReport(
+                log.data,
+                {
+                  actor: applied.actor !== '' ? applied.actor : (me.data?.username ?? ''),
+                  sinceIso: applied.since,
+                  nowMs: Date.now(),
+                  uncheckedRetries: retryCheck.unchecked,
+                },
+                retryCheck.refailed,
+              )}
             />
           )}
         </form>
