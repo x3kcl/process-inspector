@@ -1,5 +1,7 @@
 package io.inspector.action;
 
+import static io.inspector.action.CaseActionTargets.notOnProcess;
+import static io.inspector.action.CaseActionTargets.planAction;
 import static io.inspector.action.TaskActionTargets.linkType;
 import static io.inspector.action.TaskActionTargets.taskWriteBody;
 
@@ -12,11 +14,9 @@ import io.inspector.audit.BreakGlassActor;
 import io.inspector.audit.ProtectionGuard;
 import io.inspector.audit.SecretNames;
 import io.inspector.audit.VariableValueToken;
-import io.inspector.client.CaseInstanceRecord;
 import io.inspector.client.CaseMigrationDocument;
 import io.inspector.client.CaseMigrationRoute;
 import io.inspector.client.CmmnApiClient;
-import io.inspector.client.CmmnJobRecord;
 import io.inspector.client.ExecutionActionRequest;
 import io.inspector.client.ExecutionRecord;
 import io.inspector.client.ForwardedActor;
@@ -29,8 +29,6 @@ import io.inspector.client.ProcessInstanceRecord;
 import io.inspector.client.TaskActionRequest;
 import io.inspector.client.VariableRecord;
 import io.inspector.client.VariableWriteRequest;
-import io.inspector.cmmn.CaseMigrationPrecheck;
-import io.inspector.cmmn.CasePlanDefinitionIds;
 import io.inspector.cmmn.CmmnCapabilities;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.config.InspectorProperties.EngineEnvironment;
@@ -48,7 +46,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -84,8 +81,8 @@ public class CorrectiveActionService {
     private final ProtectionGuard protectionGuard;
     private final TicketPolicy ticketPolicy;
     private final DangerousActionReauthGate reauth;
-    private final CaseMigrationPrecheck casePrecheck;
     private final TaskActionTargets tasks;
+    private final CaseActionTargets cases;
 
     public CorrectiveActionService(
             EngineRegistry registry,
@@ -104,8 +101,8 @@ public class CorrectiveActionService {
         this.protectionGuard = protectionGuard;
         this.ticketPolicy = ticketPolicy;
         this.reauth = reauth;
-        this.casePrecheck = new CaseMigrationPrecheck(cmmnClient);
         this.tasks = new TaskActionTargets(registry, client);
+        this.cases = new CaseActionTargets(client, cmmnClient, tasks);
     }
 
     /**
@@ -517,7 +514,7 @@ public class CorrectiveActionService {
             // dead-letter verbs (retry / delete), which share this by-id restatement.
             if (scope == ActionScope.CMMN) {
                 if (verb == ActionVerb.ADD_PARTICIPANT || verb == ActionVerb.REMOVE_PARTICIPANT) {
-                    return participantTarget(engine, targetId, request, verb, true);
+                    return cases.participantTarget(engine, targetId, request, verb, true);
                 }
                 if (verb == ActionVerb.PLAN_ITEM_ACTION
                         || verb == ActionVerb.CHANGE_PLAN_ITEM
@@ -525,9 +522,9 @@ public class CorrectiveActionService {
                         || verb == ActionVerb.DELETE_CASE
                         || verb == ActionVerb.MIGRATE_CASE
                         || verb == ActionVerb.EDIT_CASE_VARIABLE) {
-                    return caseOpsTarget(engine, verb, targetId, request);
+                    return cases.caseOpsTarget(engine, verb, targetId, request);
                 }
-                return cmmnJobTarget(engine, targetId, required(request.jobId(), "jobId"), verb);
+                return cases.cmmnJobTarget(engine, targetId, required(request.jobId(), "jobId"), verb);
             }
             return switch (verb) {
                 case RETRY_JOB, DELETE_DEADLETTER, MOVE_TO_HISTORY_JOB ->
@@ -556,9 +553,10 @@ public class CorrectiveActionService {
                         REMOVE_IDENTITY_LINK,
                         DELETE_TASK ->
                     tasks.taskAdminTarget(engine, verb, targetId, required(request.taskId(), "taskId"), request);
-                case ADD_PARTICIPANT, REMOVE_PARTICIPANT -> participantTarget(engine, targetId, request, verb, false);
-                case DELETE_HISTORY -> historyTarget(engine, targetId, false);
-                case DELETE_CASE_HISTORY -> historyTarget(engine, targetId, true);
+                case ADD_PARTICIPANT, REMOVE_PARTICIPANT ->
+                    cases.participantTarget(engine, targetId, request, verb, false);
+                case DELETE_HISTORY -> cases.historyTarget(engine, targetId, false);
+                case DELETE_CASE_HISTORY -> cases.historyTarget(engine, targetId, true);
                 case PLAN_ITEM_ACTION,
                         CHANGE_PLAN_ITEM,
                         TERMINATE_CASE,
@@ -608,41 +606,6 @@ public class CorrectiveActionService {
         }
         // #184: free — the job response already carries processDefinitionId.
         return new ActionTarget(payload, jobId, "job id", null, definitionKeyOf(job.processDefinitionId()));
-    }
-
-    /**
-     * CMMN sibling of {@link #jobTarget}: the server-fresh restatement of a CMMN dead-letter job,
-     * read by-id from the {@code /cmmn-management} DLQ (cap-free hydration, spike 2026-07-08). A
-     * null is the honest "already gone" refusal; ownership is checked on {@code caseInstanceId}
-     * (the CMMN projection's owner key, where BPMN uses {@code processInstanceId}). The audit
-     * payload records {@code scope:cmmn} and the case context so the delta is reconstructable.
-     */
-    private ActionTarget cmmnJobTarget(EngineConfig engine, String caseInstanceId, String jobId, ActionVerb verb) {
-        CmmnJobRecord job = cmmnClient.getCmmnDeadLetterJob(engine, CallPriority.INTERACTIVE, jobId);
-        if (job == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.NOT_FOUND,
-                    "job-gone",
-                    "CMMN dead-letter job " + jobId + " is no longer in the dead-letter lane"
-                            + " (already retried, fired or deleted?). Nothing happened.");
-        }
-        String owner = job.caseInstanceId();
-        if (owner != null && !caseInstanceId.equals(owner)) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST,
-                    "job-case-mismatch",
-                    "Job " + jobId + " belongs to case " + owner + ", not " + caseInstanceId + ".");
-        }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("schema", verb.path() + "/v1");
-        payload.put("scope", "cmmn");
-        payload.put("jobId", jobId);
-        payload.put("caseInstanceId", caseInstanceId);
-        payload.put("caseDefinitionId", job.caseDefinitionId());
-        payload.put("planItemInstanceId", job.planItemInstanceId());
-        payload.put("elementId", job.elementId());
-        payload.put("exceptionMessage", job.exceptionMessage());
-        return new ActionTarget(payload, jobId, "job id", null);
     }
 
     private ActionTarget instanceTarget(EngineConfig engine, String instanceId) {
@@ -731,159 +694,6 @@ public class CorrectiveActionService {
         payload.put("expectedOldValue", secret ? AuditService.REDACTED : edit.expectedOldValue());
         payload.put("newValue", secret ? AuditService.REDACTED : edit.value());
         return new ActionTarget(payload, null, null, current);
-    }
-
-    private ActionTarget historyTarget(EngineConfig engine, String id, boolean cmmn) {
-        CaseInstanceRecord caseRow =
-                cmmn ? cmmnClient.getHistoricCmmnCaseInstance(engine, CallPriority.HOUSEKEEPING, id) : null;
-        ProcessInstanceRecord instance =
-                cmmn ? null : client.getHistoricProcessInstance(engine, CallPriority.HOUSEKEEPING, id);
-        if (caseRow == null && instance == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.NOT_FOUND,
-                    "history-gone",
-                    (cmmn ? "Case " : "Instance ") + id + " has no historic row. Nothing happened.");
-        }
-        if ((cmmn ? caseRow.endTime() : instance.endTime()) == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.CONFLICT,
-                    "still-running",
-                    (cmmn ? "Case " : "Instance ") + id + " is still running. Nothing happened.");
-        }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("schema", cmmn ? "delete-case-history/v1" : "delete-history/v1");
-        payload.put("id", id);
-        Object definitionId = cmmn ? caseRow.caseDefinitionId() : instance.processDefinitionId();
-        return new ActionTarget(payload, id, "instance id", null, definitionKeyOf(definitionId));
-    }
-
-    private static GuardRefusedException notOnProcess(ActionVerb verb) {
-        return new GuardRefusedException(
-                HttpStatus.BAD_REQUEST,
-                "verb-not-bpmn",
-                "'" + verb.path() + "' is a CMMN case verb. Nothing happened.");
-    }
-
-    private ActionTarget caseOpsTarget(EngineConfig engine, ActionVerb verb, String caseId, ActionRequest request) {
-        CaseInstanceRecord row = cmmnClient.getCmmnCaseInstance(engine, CallPriority.INTERACTIVE, caseId);
-        if (row == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.NOT_FOUND, "case-not-running", "Case " + caseId + " is not running. Nothing happened.");
-        }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("schema", verb.path() + "/v1");
-        payload.put("caseId", caseId);
-        Object current = null;
-        if (verb == ActionVerb.PLAN_ITEM_ACTION || verb == ActionVerb.CHANGE_PLAN_ITEM) {
-            if (request.plan() == null) {
-                throw missingField("plan");
-            }
-            payload.put("action", request.plan().action());
-            payload.put("planItemInstanceId", request.plan().planItemInstanceId());
-            payload.put("definitionId", request.plan().definitionId());
-        }
-        if (verb == ActionVerb.MIGRATE_CASE) {
-            String toId = required(request.toCaseDefinitionId(), "toCaseDefinitionId");
-            String fromId = row.caseDefinitionId();
-            if (toId.equals(fromId)) {
-                throw new GuardRefusedException(
-                        HttpStatus.CONFLICT,
-                        "same-definition-target",
-                        "Case " + caseId + " already runs definition " + fromId + ". Nothing happened.");
-            }
-            List<String> active = casePrecheck.activePlanItemDefinitionIds(engine, caseId);
-            Set<String> model = casePrecheck.planDefinitionIds(engine, toId);
-            List<String> absent = CasePlanDefinitionIds.missing(active, model);
-            if (!absent.isEmpty()) {
-                throw new GuardRefusedException(
-                        HttpStatus.UNPROCESSABLE_ENTITY,
-                        "plan-item-not-in-target",
-                        "Cannot migrate case " + caseId + ": active plan-item definition id(s) " + absent
-                                + " are not in the target case model. Nothing happened.");
-            }
-            payload.put("fromCaseDefinitionId", fromId);
-            payload.put("toCaseDefinitionId", toId);
-            payload.put("activePlanItemDefinitionIds", active);
-            return new ActionTarget(payload, caseId, "case id", null);
-        }
-        if (verb == ActionVerb.EDIT_CASE_VARIABLE) {
-            ActionRequest.VariableEdit edit = requiredEdit(request);
-            VariableRecord variable = cmmnClient.getCaseVariable(engine, CallPriority.INTERACTIVE, caseId, edit.name());
-            if (variable == null) {
-                throw new GuardRefusedException(
-                        HttpStatus.NOT_FOUND,
-                        "variable-not-found",
-                        "Case variable '" + edit.name() + "' does not exist. Nothing happened.");
-            }
-            current = variable.value();
-            boolean secret = SecretNames.isSecret(edit.name());
-            payload.put("name", edit.name());
-            payload.put("oldValue", secret ? AuditService.REDACTED : current);
-            payload.put("newValue", secret ? AuditService.REDACTED : edit.value());
-        }
-        String businessKey = row.businessKey() == null ? caseId : row.businessKey();
-        return new ActionTarget(payload, businessKey, "business key", current);
-    }
-
-    private static String planAction(ActionRequest request, String... allowed) {
-        String action =
-                request.plan() == null ? null : blankToNull(request.plan().action());
-        if (action == null) {
-            throw missingField("plan.action");
-        }
-        for (String candidate : allowed) {
-            if (candidate.equals(action)) {
-                return action;
-            }
-        }
-        throw new GuardRefusedException(
-                HttpStatus.BAD_REQUEST,
-                "plan-action-invalid",
-                "plan.action must be one of " + String.join(", ", allowed) + ".");
-    }
-
-    private ActionTarget participantTarget(
-            EngineConfig engine, String instanceId, ActionRequest request, ActionVerb verb, boolean cmmn) {
-        ActionRequest.IdentityLink link = request.link();
-        if (link == null) {
-            throw missingField("link");
-        }
-        if (link.family() != null && !"users".equals(link.family())) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST,
-                    "link-family-invalid",
-                    "Participants are users. This API has no group link. Nothing happened.");
-        }
-        String user = required(link.identityId(), "link.identityId").strip();
-        String type = linkType(request);
-        if (verb == ActionVerb.REMOVE_PARTICIPANT && "starter".equals(type)) {
-            throw new GuardRefusedException(
-                    HttpStatus.BAD_REQUEST,
-                    "starter-link",
-                    "The starter link is history, not a permission. Nothing happened.");
-        }
-        if (verb == ActionVerb.ADD_PARTICIPANT) {
-            tasks.requireIdentity(engine, "users", user);
-        }
-        if (cmmn) {
-            if (cmmnClient.getCmmnCaseInstance(engine, CallPriority.INTERACTIVE, instanceId) == null) {
-                throw new GuardRefusedException(
-                        HttpStatus.NOT_FOUND,
-                        "case-not-running",
-                        "Case " + instanceId + " is not running. Nothing happened.");
-            }
-        } else if (client.getRuntimeProcessInstance(engine, CallPriority.INTERACTIVE, instanceId) == null) {
-            throw new GuardRefusedException(
-                    HttpStatus.NOT_FOUND,
-                    "instance-not-running",
-                    "Instance " + instanceId + " is not running. Nothing happened.");
-        }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("schema", verb.path() + "/v1");
-        payload.put("user", user);
-        payload.put("type", type);
-        payload.put("scope", cmmn ? "cmmn" : "bpmn");
-        return new ActionTarget(payload, null, null, null);
     }
 
     /**
@@ -1357,7 +1167,7 @@ public class CorrectiveActionService {
         return n instanceof Integer || n instanceof Long || n instanceof Short || n instanceof Byte;
     }
 
-    private static ActionRequest.VariableEdit requiredEdit(ActionRequest request) {
+    static ActionRequest.VariableEdit requiredEdit(ActionRequest request) {
         ActionRequest.VariableEdit edit = request.variable();
         if (edit == null || blankToNull(edit.name()) == null) {
             throw missingField("variable.name");
