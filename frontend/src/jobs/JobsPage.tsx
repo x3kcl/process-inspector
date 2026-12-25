@@ -4,14 +4,18 @@
 // states come from QueryState and the rows from DataTable.
 // P-32b (#903): engine, due window and definition narrow the list through the URL keys
 // engine, dueWithin and definition; the three system views are links that set them.
+// #922: the Actions column reads a job's stack trace on a click (never per row up front)
+// and shows it in a region under the table.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
+import { fetchJobStacktrace } from '../api/queries'
 import { useEngines } from '../api/useEngines'
 import type { components } from '../api/schema'
 import { DataTable, formatSort, parseSort, type Column } from '../components/DataTable'
 import { QueryState } from '../components/QueryState'
+import './JobStacktrace.css'
 import { Ts } from '../lib/Ts'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { useUrlFilters } from '../lib/useUrlFilters'
@@ -44,6 +48,10 @@ const VIEWS = [
   { label: 'Executable older than 15 min', to: '/jobs?lane=executable&older=15' },
   { label: 'Dead-letter', to: '/jobs?lane=deadletter' },
 ]
+
+function rowKey(row: Row): string {
+  return `${row.engineId ?? ''}-${row.jobId ?? ''}`
+}
 
 const COLUMNS: Column<Row>[] = [
   { id: 'engine', header: 'Engine', cell: (row) => row.engineId, sortValue: (row) => row.engineId },
@@ -153,6 +161,47 @@ export function JobsPage() {
     },
     placeholderData: keepPreviousData,
   })
+  // The job whose stack trace is open, by row key. A row that left the list closes it.
+  const [openJob, setOpenJob] = useState('')
+  const traced = (query.data?.rows ?? []).find((row) => openJob !== '' && rowKey(row) === openJob)
+  const trace = useQuery({
+    queryKey: ['job-stacktrace', lane, openJob],
+    queryFn: () =>
+      fetchJobStacktrace(
+        { engineId: traced?.engineId ?? '', instanceId: traced?.processInstanceId ?? '' },
+        traced?.jobId ?? '',
+        lane,
+      ),
+    enabled: traced !== undefined,
+  })
+  const columns = useMemo<Column<Row>[]>(
+    () => [
+      ...COLUMNS,
+      {
+        id: 'actions',
+        header: 'Actions',
+        cell: (row) => {
+          // The read is per process instance, and without an exception there is no trace.
+          if (row.exceptionMessage == null || row.exceptionMessage === '') return '—'
+          if (row.processInstanceId == null || row.engineId == null) return '—'
+          const key = rowKey(row)
+          return (
+            <button
+              type="button"
+              className="copy-btn"
+              aria-expanded={key === openJob}
+              onClick={() => {
+                setOpenJob(key === openJob ? '' : key)
+              }}
+            >
+              Stack trace
+            </button>
+          )
+        },
+      },
+    ],
+    [openJob],
+  )
   const capped = query.data?.cappedEngines ?? []
   const invalid = draft.trim() !== '' && minutes(draft) === undefined
   const engineIds = (engines.data ?? []).flatMap((dto) => (dto.id == null ? [] : [dto.id]))
@@ -259,9 +308,9 @@ export function JobsPage() {
           <DataTable
             caption="Jobs"
             className="versions-table"
-            columns={COLUMNS}
+            columns={columns}
             rows={data.rows ?? []}
-            rowKey={(row) => `${row.engineId ?? ''}-${row.jobId ?? ''}`}
+            rowKey={rowKey}
             empty="No jobs in this lane match."
             sort={parseSort(filters.sort)}
             onSortChange={(sort) => {
@@ -270,6 +319,34 @@ export function JobsPage() {
           />
         )}
       </QueryState>
+      {traced !== undefined && (
+        <section aria-label={`Stack trace of job ${traced.jobId ?? ''}`}>
+          <h2>
+            Stack trace of job {traced.jobId}{' '}
+            <button
+              type="button"
+              className="copy-btn"
+              onClick={() => {
+                setOpenJob('')
+              }}
+            >
+              Close
+            </button>
+          </h2>
+          {trace.isError ? (
+            <div className="error-banner" role="alert">
+              No stack trace: {trace.error.message}
+            </div>
+          ) : trace.data === undefined ? (
+            <p role="status">Fetching stack trace…</p>
+          ) : (
+            // Focusable: the text scrolls inside the box.
+            <pre className="job-stacktrace" tabIndex={0}>
+              {trace.data}
+            </pre>
+          )}
+        </section>
+      )}
     </section>
   )
 }

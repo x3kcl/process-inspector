@@ -293,6 +293,8 @@ deadletter, history), optionally one **engine** and a minimum age in minutes; al
 and the sort, is in the URL, so a reload or a shared link shows the same list. Each row has
 the engine, job id, instance and definition (both links), element, retries left, due time,
 the first line of the exception (the full text on hover), lock owner and created time.
+**Stack trace** in the Actions column reads the full trace of a failed job of a process
+instance when you click it, and shows it under the table.
 Three ready views sit above the filters: **Timers due in the next hour**, **Executable
 older than 15 min** and **Dead-letter** (retries exhausted). The lane chips on every engine
 card of the health strip open this page for that engine and lane. The list is one page per

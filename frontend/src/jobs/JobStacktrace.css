@@ -1,0 +1,12 @@
+/* The stack trace panel under the Jobs table (#922). Not .value-body: its background is a
+   fixed light colour, unreadable with the dark theme's text. */
+.job-stacktrace {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 4px 0;
+}
