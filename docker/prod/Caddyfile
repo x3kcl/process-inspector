@@ -21,6 +21,11 @@
 		}
 	}
 
+	# The example identity provider (compose profile `keycloak`).
+	handle /auth/* {
+		reverse_proxy keycloak:8080
+	}
+
 	# The SPA. A page load without a session goes to the IdP: the BFF answers 401 on /api/me.
 	@page {
 		method GET

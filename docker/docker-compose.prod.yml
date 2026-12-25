@@ -90,8 +90,12 @@ services:
     env_file:
       - path: ./prod/backend.env
         required: false
+    # Adds the certificate authority in PI_TLS_CA to the JVM truststore, then starts the BFF.
+    entrypoint: ["sh", "/backend-entrypoint.sh"]
     volumes:
       - ./prod/scope-mapping.yml:/config/scope-mapping.yml:ro
+      - ./prod/backend-entrypoint.sh:/backend-entrypoint.sh:ro
+      - ${PI_TLS_CA:-/dev/null}:/certificates/pi-ca.crt:ro
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
       interval: 15s
@@ -101,6 +105,13 @@ services:
     depends_on:
       db-roles:
         condition: service_completed_successfully
+      # The backend reads the issuer's discovery document at start. With the Keycloak example
+      # that goes through the proxy, so both must be up first.
+      proxy:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+        required: false
     networks: [internal]
     restart: unless-stopped
 
@@ -137,6 +148,45 @@ services:
       - ${PI_TLS_DIR:-./prod/tls}:/etc/caddy/tls:ro
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      internal:
+        # Inside the stack the public name is the proxy: the backend reaches an identity
+        # provider behind this proxy (the Keycloak example) under the URL the browser uses.
+        aliases:
+          - ${PI_HOSTNAME:?set PI_HOSTNAME, the DNS name users open}
+    restart: unless-stopped
+
+  # Example identity provider, only with `--profile keycloak` (docs/INSTALL.md). It is served
+  # under /auth on the same origin, so the issuer is https://<PI_HOSTNAME>/auth/realms/inspector.
+  # Its data is a file database in a volume: fine to try the stack, not a managed IdP.
+  keycloak:
+    profiles: [keycloak]
+    image: quay.io/keycloak/keycloak:26.8.4
+    # The admin password has no default: an empty one stops the container before Keycloak starts.
+    entrypoint:
+      - sh
+      - -c
+      - '[ -n "$$KC_BOOTSTRAP_ADMIN_PASSWORD" ] || { echo "set KEYCLOAK_ADMIN_PASSWORD" >&2; exit 1; }; exec /opt/keycloak/bin/kc.sh start --import-realm'
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=${KEYCLOAK_ADMIN_USER:-admin}
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-}
+      # TLS ends at the proxy; Keycloak takes scheme, host and port from its X-Forwarded-* headers.
+      - KC_HTTP_ENABLED=true
+      - KC_HTTP_RELATIVE_PATH=/auth
+      - KC_PROXY_HEADERS=xforwarded
+      - KC_HOSTNAME_STRICT=false
+      # The realm file reads the client secret from here; the backend gets the same value.
+      - INSPECTOR_OIDC_CLIENT_SECRET=${INSPECTOR_OIDC_CLIENT_SECRET:?set INSPECTOR_OIDC_CLIENT_SECRET}
+    volumes:
+      - ./prod/keycloak-realm.json:/opt/keycloak/data/import/inspector-realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      # The image has no curl or wget; the port opens once the realm is imported.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
     networks: [internal]
     restart: unless-stopped
 
@@ -147,3 +197,4 @@ volumes:
   inspector-pgdata:
   caddy-data:
   caddy-config:
+  keycloak-data:
