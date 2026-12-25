@@ -362,6 +362,13 @@ a {
 :where(button, select, input:not([type='checkbox'], [type='radio'])) {
   min-height: 24px;
 }
+/* Disabled buttons (#956): a gated action is shown disabled next to its reason, so its label
+   must stay readable. The muted text colour reaches 4.5:1 on the page, card and subtle
+   backgrounds of both themes; the browser's grey and an opacity do not. :where() adds no
+   specificity, so a class rule can still set its own disabled colour. */
+:where(button:disabled) {
+  color: var(--color-text-muted);
+}
 /* Secondary text (loading lines, hints, empty states): the muted text colour of the theme (#928). */
 .muted {
   color: var(--color-text-muted);
@@ -744,7 +751,9 @@ button.primary {
   cursor: pointer;
 }
 button.primary:disabled {
-  background: var(--color-text-placeholder);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
 /* criteria echo + cURL (server-computed, rendered verbatim) */
@@ -983,7 +992,6 @@ button.primary:disabled {
   cursor: pointer;
 }
 .load-more button:disabled {
-  opacity: 0.6;
   cursor: default;
 }
 .linklike {
@@ -2473,7 +2481,9 @@ button.skip-link {
   color: var(--color-white);
 }
 .modal-footer button.primary:disabled {
-  background: var(--color-text-placeholder);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
   cursor: not-allowed;
 }
 .modal-footer button.danger {
@@ -2482,7 +2492,9 @@ button.skip-link {
   color: var(--color-white);
 }
 .modal-footer button.danger:disabled {
-  background: #d9a49e;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
   cursor: not-allowed;
 }
 .modal-target-list {
@@ -3154,7 +3166,7 @@ button.skip-link {
   cursor: pointer;
 }
 .identity-signout:disabled {
-  opacity: 0.6;
+  color: #96a1ad;
   cursor: default;
 }
 .ops-log-page {
@@ -3418,7 +3430,6 @@ button.skip-link {
   border-color: var(--accent, var(--color-group-btn-accent));
 }
 .retry-group-btn:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
 }
 .job-card.job-focused {
@@ -4340,7 +4351,6 @@ button.skip-link {
   border-color: var(--accent, var(--color-group-btn-accent));
 }
 .ack-group-btn:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
 }
 .ack-meta {
