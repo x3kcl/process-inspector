@@ -135,3 +135,62 @@ tests:
       - eval_time: 35m
         alertname: SseDisconnectChurn
         exp_alerts: []
+
+  # P-70: a regressed incident for 5 minutes fires; open and resolved ones do not fire this rule.
+  - interval: 1m
+    input_series:
+      - series: 'inspector_incidents{state="REGRESSED"}'
+        values: '1x10'
+      - series: 'inspector_incidents{state="OPEN"}'
+        values: '4x10'
+      - series: 'inspector_incidents{state="RESOLVED"}'
+        values: '9x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: IncidentRegressed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              state: REGRESSED
+            exp_annotations:
+              summary: "An error class that was resolved is failing again"
+              runbook: "RUNBOOK.md §7"
+
+  - interval: 1m
+    input_series:
+      - series: 'inspector_incidents{state="REGRESSED"}'
+        values: '0x10'
+      - series: 'inspector_incidents{state="RESOLVED"}'
+        values: '9x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: IncidentRegressed
+        exp_alerts: []
+
+  # P-70: the oldest open episode is past 24 h for 15 minutes — fires. One hour old does not.
+  - interval: 1m
+    input_series:
+      - series: 'inspector_incident_oldest_open_age_seconds'
+        values: '86401+60x30'
+      - series: 'inspector_incidents{state="OPEN"}'
+        values: '2x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: IncidentOpenTooLong
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "An incident has been open for more than 24 hours"
+              runbook: "RUNBOOK.md §7"
+
+  - interval: 1m
+    input_series:
+      - series: 'inspector_incident_oldest_open_age_seconds'
+        values: '3600+60x30'
+      - series: 'inspector_incidents{state="OPEN"}'
+        values: '2x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: IncidentOpenTooLong
+        exp_alerts: []

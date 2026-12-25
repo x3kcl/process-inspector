@@ -46,7 +46,12 @@ R-SAFE-06/07 (REQUIREMENTS-REGISTER.md).
   `bulk_item_outcomes_total`, `oidc_login_failures_total`, `snapshot_last_success_seconds`,
   `audit_retention_purge_failures_total`, `health_probe_cycle_seconds` (one health cycle over all engines; at most
   `inspector.health.probe-parallelism` engines, default 8, are probed at once, and each probe reads the snapshot
-  store with one aggregate query), Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
+  store with one aggregate query), the fleet gauges `inspector_engine_reachable` (tag `engineId`) +
+  `inspector_engine_job_lane` (tags `engineId`,`lane`) + `inspector_incidents` (tag `state`) +
+  `inspector_incident_oldest_open_age_seconds` (refreshed every 30 s from the cached health map and the incident
+  ledger, no engine call; an engine that is unreachable or whose last probe is older than 2 minutes keeps
+  `inspector_engine_reachable` at 0 and loses its lane series, and the age series is absent while no incident is open),
+  Hikari pool, JVM/virtual-thread pinning. Triage-cache **hit rate**
   (as opposed to age, which `GET /api/diag` reports) remains TARGET, not wired.
 - Structured JSON logs (the `oidc` profile only — see status note above); every request gets a
   `correlationId` (accept `X-Request-Id` or generate), MDC-propagated across the virtual-thread
