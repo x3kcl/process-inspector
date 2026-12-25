@@ -356,6 +356,12 @@ a {
 :where(.ag-theme-quartz) a {
   color: #2569ad;
 }
+/* WCAG 2.2 SC 2.5.8, target size (#955): a button, select or text field is never under 24 px
+   tall. :where() adds no specificity, so a class rule can still ask for more. Checkboxes and
+   radio buttons keep the browser's own size, which the criterion exempts. */
+:where(button, select, input:not([type='checkbox'], [type='radio'])) {
+  min-height: 24px;
+}
 /* Secondary text (loading lines, hints, empty states): the muted text colour of the theme (#928). */
 .muted {
   color: var(--color-text-muted);
@@ -1791,6 +1797,13 @@ button.primary:disabled {
 .diagram-canvas {
   height: clamp(220px, 38vh, 480px);
 }
+/* #955: on a short viewport the diagram gives back the height the 24 px controls above it
+   took, so the tab bar stays in the first view above the Operations bar (#690). */
+@media (max-height: 760px) {
+  .diagram-canvas {
+    height: clamp(220px, 32vh, 480px);
+  }
+}
 /* token + dead-letter markers the viewer applies (never touches the bpmn.io attribution) */
 .diagram-canvas .marker-active .djs-visual > :first-child {
   stroke: var(--color-success-alt) !important;
@@ -2951,7 +2964,7 @@ button.skip-link {
   font-weight: 700;
 }
 .diff-kind-label {
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-right: 4px;
@@ -3517,7 +3530,7 @@ button.skip-link {
   color: inherit;
 }
 .team-tag {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   border: 1px solid currentColor;
@@ -3898,7 +3911,7 @@ button.skip-link {
   position: absolute;
   left: 4px;
   top: -4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--color-danger-mid);
 }
@@ -4899,7 +4912,7 @@ button.skip-link {
   color: var(--color-ink);
   border: 1px solid var(--color-ink);
   border-radius: 2px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
   padding: 0 3px;
   /* The overlay anchors its top-left at (right 4, bottom 4); the translate pulls the badge's
@@ -4915,7 +4928,7 @@ button.skip-link {
   white-space: normal;
   width: max-content;
   max-width: 120px;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.15;
   text-align: center;
 }
