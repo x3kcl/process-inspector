@@ -14,8 +14,9 @@ not on the pull request, so the batch is the real gate.
    a red batch or a rebase conflict; read the failing job log before assuming it is yours) or refused the head (label kept; code, what and remedy printed; push a new head). A refusal for an older head is ignored; exit 3 timeout.
 4. `scripts/pr-queue.sh --status <PR>` prints label, head run, merged flag, and `refused: <code or marker>` when the queue refused the current head.
 
-Where the verdict comes from (#792): the pinned ci-lib's `.ci-lib/mq/pr_status.py` (fetched by a gate run such as
-`bash ci/contract.sh ci-light`; `PQ_PR_STATUS` overrides the path, empty turns it off). It reads the newest `mq-verdict`
+Where the verdict comes from (#792): the pinned ci-lib's `.ci-lib/mq/pr_status.py` (cloned into `.ci-lib` only by the
+CI action `.github/actions/ci-lib`; a local checkout has none, so the comment scan runs there unless `PQ_PR_STATUS`
+points at a copy of ci-lib at the pinned tag, e.g. a checkout of tag `CI_LIB_TAG`; empty turns it off). It reads the newest `mq-verdict`
 record for the current head. Refused codes: `lane-red`, `red-first`, `red-frozen`, `conflict`, `culprit`, `no-lane-run`
 (a lane skipped; rebase), `withdrawn`, `policy`, `same-tree-red`. Waiting codes (the watch goes on): `infra`, `timeout`,
 `not-eligible`, `policy-unanswered`. Without that file the script scans the comments itself: an `mq-verdict` with

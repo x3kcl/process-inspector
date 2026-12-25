@@ -9,7 +9,7 @@
 # The verdict comes from the pinned ci-lib: .ci-lib/mq/pr_status.py (PQ_PR_STATUS; #792), which reads the newest
 # mq-verdict record for the current head. Its codes (ci-lib v0.26 mq/verdict.py), refused: lane-red, red-first, red-frozen,
 # conflict, culprit, no-lane-run, withdrawn, policy, same-tree-red; waiting: infra, timeout, not-eligible,
-# policy-unanswered. Where that file is absent (no gate run fetched the library) the script scans the comments
+# policy-unanswered. Where that file is absent (only the CI action clones it; a local checkout has none) the script scans the comments
 # itself: an mq-verdict with state=refused, or the markers mq-red, mq-red-first, mq-red-frozen, mq-skip for the head.
 #
 # Exit: 0 ok/merged, 1 head not green / queue dropped or refused the PR, 2 usage or API error, 3 watch timeout.
