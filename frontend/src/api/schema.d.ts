@@ -3410,7 +3410,10 @@ export interface components {
             exceptionMessage?: string;
             jobId?: string;
             lockOwner?: string;
+            processDefinitionId?: string;
             processInstanceId?: string;
+            /** Format: int32 */
+            retries?: number;
         };
         JobsPage: {
             cappedEngines?: string[];
@@ -6846,6 +6849,9 @@ export interface operations {
     list_4: {
         parameters: {
             query?: {
+                definitionId?: string;
+                dueWithinMinutes?: number;
+                engineId?: string;
                 lane?: string;
                 olderThanMinutes?: number;
                 size?: number;
