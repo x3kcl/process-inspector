@@ -30,8 +30,8 @@ function target(entry: AuditEntryDto): string {
 function line(entry: AuditEntryDto): string {
   const verdict = auditOutcomeView(entry.action, entry.outcome, entry.httpStatus).label
   const parts = [`- ${toUtcIso(entry.ts)}  ${entry.action ?? '?'}  ${target(entry)} — ${verdict}`]
-  if (entry.reason !== undefined && entry.reason !== '') parts.push(`reason: ${entry.reason}`)
-  if (entry.ticketId !== undefined && entry.ticketId !== '') parts.push(`ticket: ${entry.ticketId}`)
+  if (entry.reason != null && entry.reason !== '') parts.push(`reason: ${entry.reason}`)
+  if (entry.ticketId != null && entry.ticketId !== '') parts.push(`ticket: ${entry.ticketId}`)
   return parts.join(' · ')
 }
 
