@@ -270,7 +270,9 @@ visible as greyed text with the reason next to it ("needs ADMIN", "needs REGISTR
 "needs ACCESS_ADMIN"); it is not a link and not a tab stop. An admin-only user sees only the
 Admin entries they hold a grant for.
 Below 900 px the groups fold behind a Menu button (`aria-expanded`, closes on Escape and on
-navigation); reflow only, no phone layout (#932). A Help button in the topbar opens the shortcut
+navigation); reflow only, no phone layout (#932). Below 900 px the search rail stacks above the
+results, the Operations bar spans the viewport and a list table scrolls inside its own box; no
+page scrolls sideways at 720 px (#957). A Help button in the topbar opens the shortcut
 list (also the `?` key), which links the eight tutorials in `docs/tutorials` (#933). The role
 label in the identity strip opens a "Your access" panel under the topbar (highest role, role per
 engine, the two fleet grants, one line per ladder role) from `GET /api/me`; the landing page
@@ -290,8 +292,11 @@ page back; a later `401` asks again. Unsaved state of the routed page is lost.
 
 ### Stage 0 — Triage landing (the default route)
 Answers "what is broken, how much, where" in zero keystrokes:
-- **Engine health strip** — per engine: badge (environment-colored), version, reachability,
-  and job-lane counts (executable / timer / suspended / dead-letter) with two derived alarms:
+- **Engine health strip** — on every route except home the strip is one line: engine name,
+  alarm lanes, unreachable and advice notes; the other lanes, version, throughput and the
+  health link are on home only (#953). On home, per engine: badge (environment-colored),
+  version, reachability, and job-lane counts (executable / timer / suspended / dead-letter)
+  with two derived alarms:
   *oldest executable job age* and *overdue timers* (executor-starvation signals). Throughput
   reads `<current> (typical <reference>)`; typical is the median of the previous seven windows
   of the same length. The card's **health** link opens `/admin/engines/{id}/system`, which
@@ -487,9 +492,10 @@ Answers "what is broken, how much, where" in zero keystrokes:
 - Below the form: the **compiled-criteria echo** + **"copy as cURL"** against `/api/search`
   (makes the AND-between-categories / OR-within rule visible; teaches the API; replaces a
   query language, which Flowable's query REST cannot honestly execute — rejected, §11).
-- Grid: AG Grid; columns Engine (env-colored badge), Process ID, Business Key, Status
-  (chip + badges), Definition + **version**, Start Time, **Failure Time**, Current Activity /
-  Error snippet, notes marker. Snapshot header: "as of 14:32:05 · Refresh"; auto-refresh is
+- Grid: AG Grid; default column order (#954): Open, Status (chip + badges), Definition +
+  **version**, Current Activity / Error snippet, **Failure Time**, Engine (env-colored badge),
+  Protected, Process ID, Business Key, Start Time; plus the notes marker. Snapshot header:
+  "as of 14:32:05 · Refresh"; auto-refresh is
   opt-in and **suspends while rows are selected**.
 - Partial results: slim amber banner ("2 of 3 engines · billing-prod: timeout [Retry]");
   per-engine fetched/total chips; any count produced under an engine error or truncation is

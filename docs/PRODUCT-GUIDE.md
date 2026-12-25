@@ -72,7 +72,8 @@ auto-excludes them as `skipped (protected)`.
 
 **Answers:** "what is broken, how much, where" — in zero keystrokes. The default route.
 
-- **Engine health strip** (header, every page): per engine an environment-colored badge,
+- **Engine health strip** (header; the full cards with version and lane counts are on the
+  home page, every other page shows one line with the engine name and the alarms): per engine an environment-colored badge,
   version, reachability, and the four **job-lane counts** — executable / timer / suspended /
   dead-letter, each a link to the Jobs page (§8a) for that engine and lane — with
   two derived alarms: *oldest executable job age* and *overdue timers* (both are

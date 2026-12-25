@@ -117,7 +117,7 @@ Source seats in brackets. Conflicts resolved per DESIGN-REVIEW round-3 addendum.
 ## UXQ — UX quality (→ SPEC "UX quality standards" section)
 | ID | Requirement | Prio | Source |
 |---|---|---|---|
-| R-UXQ-01 | WCAG 2.1 AA: color never sole channel (env token text `PROD/TEST/DEV` + border styles; chips keep labels; diagram markers = shape+glyph; sibling diff = stroke style + endpoint glyphs); contrast 4.5:1/3:1; axe in Playwright as CI hard failure | MUST-v1 | UX expert |
+| R-UXQ-01 | WCAG 2.2 AA: color never sole channel (env token text `PROD/TEST/DEV` + border styles; chips keep labels; diagram markers = shape+glyph; sibling diff = stroke style + endpoint glyphs); contrast 4.5:1/3:1; axe in Playwright as CI hard failure | MUST-v1 | UX expert |
 | R-UXQ-02 | Keyboard/SR: every diagram fact has a textual twin (focusable activity summary list, synced selection); canvas `role="img"` + generated summary; AG Grid full keyboard nav, actions never hover-only; modal focus rules (trap, cancel-focused, Esc, return-to-invoker or surviving container) | MUST-v1 | UX expert |
 | R-UXQ-03 | Time display: absolute + explicit offset + relative age everywhere; user display-TZ (default browser, one-click UTC); machine-facing text (ticket, cURL, audit, exports) always UTC ISO-8601; "next retry" adds countdown | MUST-v1 | UX expert |
 | R-UXQ-04 | Zero-state catalog: no-engines (setup guide), all-down (full error state), true-zero (positive + echo), zero-under-partial (amber "NOT a confirmed zero"), zero-failures (explicit positive); first-run = states 1+5 + dismissible omnibox hint | MUST-v1 | UX expert |
