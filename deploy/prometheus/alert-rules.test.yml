@@ -194,3 +194,27 @@ tests:
       - eval_time: 20m
         alertname: IncidentOpenTooLong
         exp_alerts: []
+
+  # P-75: one row swept to unknown fires; a flat counter does not.
+  - interval: 1m
+    input_series:
+      - series: audit_pending_swept_total
+        values: 0 0 0 1+0x12
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AuditPendingSwept
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "An action's outcome is unknown: its audit row was swept from PENDING"
+              runbook: "RUNBOOK.md §7"
+
+  - interval: 1m
+    input_series:
+      - series: audit_pending_swept_total
+        values: 3+0x15
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuditPendingSwept
+        exp_alerts: []

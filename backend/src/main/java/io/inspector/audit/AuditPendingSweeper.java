@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.inspector.bulk.BulkJob;
 import io.inspector.bulk.BulkJobRepository;
 import io.inspector.config.InspectorProperties;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,17 +54,7 @@ public class AuditPendingSweeper {
     private final InspectorProperties properties;
     private final Clock clock;
     private final ObjectMapper mapper;
-
-    /** Stub (P-75): the registry is not used yet. */
-    public AuditPendingSweeper(
-            AuditEntryRepository repository,
-            BulkJobRepository bulkJobs,
-            InspectorProperties properties,
-            Clock clock,
-            ObjectMapper mapper,
-            MeterRegistry metrics) {
-        this(repository, bulkJobs, properties, clock, mapper);
-    }
+    private final Counter swept;
 
     @org.springframework.beans.factory.annotation.Autowired
     public AuditPendingSweeper(
@@ -70,12 +62,27 @@ public class AuditPendingSweeper {
             BulkJobRepository bulkJobs,
             InspectorProperties properties,
             Clock clock,
-            ObjectMapper mapper) {
+            ObjectMapper mapper,
+            MeterRegistry metrics) {
         this.repository = repository;
         this.bulkJobs = bulkJobs;
         this.properties = properties;
         this.clock = clock;
         this.mapper = mapper;
+        // Registered at boot, at 0: an increase() rule needs the series before the first sweep.
+        this.swept = Counter.builder("audit_pending_swept_total")
+                .description("PENDING audit rows the reconciler closed as unknown")
+                .register(metrics);
+    }
+
+    /** Call sites without a registry (tests): the counter goes to a private one. */
+    public AuditPendingSweeper(
+            AuditEntryRepository repository,
+            BulkJobRepository bulkJobs,
+            InspectorProperties properties,
+            Clock clock,
+            ObjectMapper mapper) {
+        this(repository, bulkJobs, properties, clock, mapper, new SimpleMeterRegistry());
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -115,6 +122,7 @@ public class AuditPendingSweeper {
                         "swept to unknown by the reconciler: PENDING past the write budget — verify engine state",
                         false);
                 repository.saveAndFlush(entry);
+                swept.increment();
                 log.warn(
                         "audit row {} ({} on {}:{}) swept PENDING → unknown — the action may or may not have applied",
                         entry.getId(),

@@ -44,7 +44,10 @@ R-SAFE-06/07 (REQUIREMENTS-REGISTER.md).
   `engine_fanout_duration_seconds` (tags `engineId`,`leg`), `resilience4j_circuitbreaker_state`,
   `sse_emitters_active` + `sse_emitter_errors_total` + `sse_emitter_disconnects_total`, `bulk_jobs_running` +
   `bulk_item_outcomes_total`, `oidc_login_failures_total`, `snapshot_last_success_seconds`,
-  `audit_retention_purge_failures_total`, `health_probe_cycle_seconds` (one health cycle over all engines; at most
+  `audit_retention_purge_failures_total`, `action_outcomes_total` (tags `action`,`outcome`; one per audit row
+  closed by a single action or a bulk envelope, counted after the row is saved; config events are not counted) +
+  `audit_pending_swept_total` (PENDING rows the reconciler closed as `unknown`; these are not in
+  `action_outcomes_total`), `health_probe_cycle_seconds` (one health cycle over all engines; at most
   `inspector.health.probe-parallelism` engines, default 8, are probed at once, and each probe reads the snapshot
   store with one aggregate query), the fleet gauges `inspector_engine_reachable` (tag `engineId`) +
   `inspector_engine_job_lane` (tags `engineId`,`lane`) + `inspector_incidents` (tag `state`) +

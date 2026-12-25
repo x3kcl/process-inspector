@@ -398,7 +398,12 @@ public class AuditService {
                     entry.getId(),
                     outcome,
                     e.toString());
+            return;
         }
+        // P-75: counted only once the outcome is durable, and outside the try so a metrics fault
+        // can never be reported as a failed close. Config events never pass here.
+        metrics.counter("action_outcomes_total", "action", entry.getAction(), "outcome", outcome.name())
+                .increment();
     }
 
     /* ---------- payload hygiene ---------- */

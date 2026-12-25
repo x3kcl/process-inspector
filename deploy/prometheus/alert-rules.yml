@@ -177,6 +177,16 @@ groups:
           summary: "An incident has been open for more than 24 hours"
           runbook: "RUNBOOK.md §7"
 
+      # P-75: the reconciler closed a PENDING audit row as unknown — an action was dispatched and
+      # the BFF never learned how it ended (crash, lost connection). Each one needs a human look.
+      - alert: AuditPendingSwept
+        expr: increase(audit_pending_swept_total[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "An action's outcome is unknown: its audit row was swept from PENDING"
+          runbook: "RUNBOOK.md §7"
+
       # An empty purge (nothing aged out) does not increment the counter.
       - alert: AuditRetentionPurgeFailing
         expr: increase(audit_retention_purge_failures_total[1h]) > 0
