@@ -120,6 +120,8 @@ export function ResultsGrid({
         headerName: 'Current Activity / Error',
         field: 'currentActivityOrError',
         hide: hiddenColumns.has('currentActivityOrError'),
+        headerTooltip:
+          'The error, or the open user task of an active row when the search filters by definition. An empty cell means no task was read, not that none is open.',
         flex: 1,
         minWidth: 220,
         tooltip: true,
