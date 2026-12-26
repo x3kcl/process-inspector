@@ -138,7 +138,7 @@ entry are not listed: the metadata holds the whole list as one key.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.security.http.csp` | `String` | `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` | Content-Security-Policy value. Blank uses the built-in policy, which fits the bundled UI. |
+| `inspector.security.http.csp` | `String` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` | Content-Security-Policy value. Blank uses the built-in policy, which fits the bundled UI. |
 | `inspector.security.http.csp-report-only` | `Boolean` | `false` | true sends the policy as Content-Security-Policy-Report-Only instead of enforcing it. |
 | `inspector.security.http.hsts-enabled` | `Boolean` | `false` | true makes the application send Strict-Transport-Security. Leave it off when the reverse proxy sends the header. |
 | `inspector.security.http.hsts-max-age-s` | `Long` | `31536000` | max-age of Strict-Transport-Security in seconds. Used only when hsts-enabled is true. |

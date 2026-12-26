@@ -188,12 +188,10 @@ inspector:
   # connect-ms, read-ms, write-ms >= 1; overdue-timer-grace-s >= 0.
   # auth.type is required when an auth block is present.
   # Transport/header/session posture (IDP-SECURITY.md §8, R-OPS-16). All defaults are safe; shown
-  # here for legibility. CSP now ENFORCES (S5): the report-only observation window is over and the
-  # permissive-but-real policy held against the bpmn-js/AG-Grid/CodeMirror bundle. A deploy mid
-  # bundle-change can set csp-report-only:true to re-observe. This default applies to the BFF's
-  # own responses (/api/*) and still carries 'unsafe-inline'/'unsafe-eval' in script-src. The SPA
-  # document is served by nginx with its own, stricter policy (frontend/nginx.conf, #941:
-  # script-src 'self' only). HSTS stays OFF here (the reverse proxy owns
+  # here for legibility. CSP now ENFORCES (S5): the report-only observation window is over. A deploy
+  # mid bundle-change can set csp-report-only:true to re-observe. This default applies to the BFF's
+  # own responses (/api/*, the sign-in pages); nginx sends the same policy with the SPA document
+  # (frontend/nginx.conf, #941, #974: script-src 'self' only). HSTS stays OFF here (the reverse proxy owns
   # Strict-Transport-Security — never double-emit).
   security:
     http:
