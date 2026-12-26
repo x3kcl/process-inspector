@@ -3826,6 +3826,7 @@ export interface components {
         PublishRequest: {
             description?: string;
             name: string;
+            page?: string;
             runbookUrl?: string;
             scopeEngineId?: string;
             scopeTenantId?: string;
@@ -3957,6 +3958,7 @@ export interface components {
         };
         SaveViewRequest: {
             name: string;
+            page?: string;
             search: string;
         };
         SavedViewDto: {
@@ -3965,6 +3967,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             name?: string;
+            page?: string;
             search?: string;
         };
         SearchRequest: {
@@ -4143,6 +4146,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             name?: string;
+            page?: string;
             runbookUrl?: string;
             scopeEngineId?: string;
             scopeTenantId?: string;
