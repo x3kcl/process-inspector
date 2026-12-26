@@ -4,6 +4,7 @@ import type { TeamViewDto } from '../api/model'
 import { useMe } from '../api/me'
 import { ActionHint } from '../components/ActionHint'
 import { ModalShell } from '../components/ModalShell'
+import { VIEW_PATHS, type ViewPage } from './model'
 import { useTeamViews } from './useTeamViews'
 import { isDangling, teamViewTitle } from './teamViewModel'
 
@@ -21,8 +22,8 @@ import { isDangling, teamViewTitle } from './teamViewModel'
  * canon is a separate affordance (follow-up), not a silent no-op here. A real failure (audit down /
  * network) is surfaced, never swallowed.
  */
-export function TeamViewsGroup() {
-  const { views, unpublish } = useTeamViews()
+export function TeamViewsGroup({ page = 'search' }: { page?: ViewPage }) {
+  const { views, unpublish } = useTeamViews(page)
   const { data: me } = useMe()
   const [confirming, setConfirming] = useState<TeamViewDto | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -47,7 +48,7 @@ export function TeamViewsGroup() {
                 {view.name} <span className="team-view-note">(scope unavailable)</span>
               </span>
             ) : (
-              <Link to={`/search?${view.search ?? ''}`}>{view.name}</Link>
+              <Link to={`${VIEW_PATHS[page]}?${view.search ?? ''}`}>{view.name}</Link>
             )}
             {isAuthor && (
               <button

@@ -1,15 +1,22 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
+import type { ViewPage } from './model'
 import { useSavedViews } from './useViewStores'
 
 /**
- * "Save current view" (Stage 1 rail): names the CURRENT URL search state, nothing else —
+ * "Save current view" (Stage 1 rail and the Jobs page): names the CURRENT URL search state, nothing else —
  * saving is a pure localStorage write, the search itself is untouched. Hidden while the
  * URL carries no search. Saving under an existing name replaces that view (the button
  * says so before it happens).
  */
-export function SaveViewControl({ search }: { search: string | null }) {
-  const { views, save } = useSavedViews()
+export function SaveViewControl({
+  search,
+  page = 'search',
+}: {
+  search: string | null
+  page?: ViewPage
+}) {
+  const { views, save } = useSavedViews(page)
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
   if (search === null || search === '') return null

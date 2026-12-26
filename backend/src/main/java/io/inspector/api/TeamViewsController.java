@@ -3,8 +3,10 @@ package io.inspector.api;
 import io.inspector.views.SharedView;
 import io.inspector.views.SharedViewService;
 import io.inspector.views.SharedViewService.VisibleSharedView;
+import io.inspector.views.ViewPage;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
@@ -54,6 +56,7 @@ public class TeamViewsController {
     public TeamViewDto publish(@Valid @RequestBody PublishRequest body, Authentication authentication) {
         SharedView v = service.publish(
                 authentication,
+                ViewPage.orSearch(body.page()),
                 body.name(),
                 body.search(),
                 body.description(),
@@ -88,6 +91,7 @@ public class TeamViewsController {
      */
     public record TeamViewDto(
             Long id,
+            String page,
             String name,
             String search,
             String scopeEngineId,
@@ -102,6 +106,7 @@ public class TeamViewsController {
             SharedView s = v.view();
             return new TeamViewDto(
                     s.getId(),
+                    s.getPage(),
                     s.getName(),
                     s.getSearch(),
                     s.getScopeEngineId(),
@@ -122,6 +127,7 @@ public class TeamViewsController {
      * narrow past the content. The bulk of validation (caps, blank, http(s) runbook) is in the service.
      */
     public record PublishRequest(
+            @Pattern(regexp = ViewPage.PATTERN) String page,
             @NotBlank @Size(max = 200) String name,
             @NotBlank @Size(max = 4000) String search,
             @Size(max = 500) String description,

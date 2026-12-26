@@ -29,10 +29,11 @@ class ViewStoreServiceTest {
 
     @Test
     void savingAnExistingNameReplacesInPlaceRatherThanInserting() {
-        SavedView existing = new SavedView("viewer", "My view", "status=ACTIVE", Instant.EPOCH);
-        when(savedViews.findByOwnerAndName("viewer", "My view")).thenReturn(Optional.of(existing));
+        SavedView existing = new SavedView("viewer", "search", "My view", "status=ACTIVE", Instant.EPOCH);
+        when(savedViews.findByOwnerAndPageAndName("viewer", "search", "My view"))
+                .thenReturn(Optional.of(existing));
 
-        SavedView result = service.saveView("viewer", "My view", "status=FAILED");
+        SavedView result = service.saveView("viewer", "search", "My view", "status=FAILED");
 
         assertThat(result.getSearch()).isEqualTo("status=FAILED");
         assertThat(result.getCreatedAt()).isEqualTo(NOW);
@@ -41,10 +42,10 @@ class ViewStoreServiceTest {
 
     @Test
     void savingANewNameInsertsUnderTheCaller() {
-        when(savedViews.findByOwnerAndName("viewer", "New")).thenReturn(Optional.empty());
+        when(savedViews.findByOwnerAndPageAndName("viewer", "search", "New")).thenReturn(Optional.empty());
         when(savedViews.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        service.saveView("viewer", "  New  ", "status=SUSPENDED");
+        service.saveView("viewer", "search", "  New  ", "status=SUSPENDED");
 
         ArgumentCaptor<SavedView> saved = ArgumentCaptor.forClass(SavedView.class);
         verify(savedViews).save(saved.capture());

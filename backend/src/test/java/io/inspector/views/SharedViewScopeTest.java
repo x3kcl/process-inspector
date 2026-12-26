@@ -22,12 +22,12 @@ class SharedViewScopeTest {
 
     @Test
     void referencedEnginesParsesTheCanonicalEnginesKey() {
-        assertThat(SharedViewScope.referencedEngines("engines=orders-prod,billing-prod&status=FAILED"))
+        assertThat(SharedViewScope.referencedEngines("search", "engines=orders-prod,billing-prod&status=FAILED"))
                 .containsExactly("orders-prod", "billing-prod");
-        assertThat(SharedViewScope.referencedEngines("status=FAILED")).isEmpty();
-        assertThat(SharedViewScope.referencedEngines("")).isEmpty();
+        assertThat(SharedViewScope.referencedEngines("search", "status=FAILED")).isEmpty();
+        assertThat(SharedViewScope.referencedEngines("search", "")).isEmpty();
         // URL-encoded key/value survive decoding; blanks in the list are dropped.
-        assertThat(SharedViewScope.referencedEngines("engines=orders-prod%2C,%20hr-prod"))
+        assertThat(SharedViewScope.referencedEngines("search", "engines=orders-prod%2C,%20hr-prod"))
                 .containsExactly("orders-prod", "hr-prod");
     }
 

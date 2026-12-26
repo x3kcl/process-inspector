@@ -926,6 +926,9 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
   one `retry-job` bulk job through `POST /api/bulk` with one item per job id, reason ≥10
   characters, at most 200 jobs, per-job report in the operations drawer (§7). Only ticked jobs in
   the list are sent, and a changed filter clears the ticks. There is no bulk delete.
+  The filters of the address can be saved as a named view and published to the team (#982): the
+  stores and rules of §8, `page` = `jobs`. This page lists only its own views, and no other page
+  lists them; a name is taken per page.
 - **Task browser** (`/task-browser`, `GET /api/tasks/browse`) is additive. It filters open tasks
   (definition, assignee, owner, candidate group, unassigned, overdue, created range) and bulk
   reassigns the selection. It does not replace this person search.

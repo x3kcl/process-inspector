@@ -145,6 +145,7 @@ public class SharedViewService {
      */
     public SharedView publish(
             Authentication auth,
+            String page,
             String rawName,
             String rawSearch,
             String rawDescription,
@@ -157,7 +158,7 @@ public class SharedViewService {
         String description = optionalText(rawDescription, MAX_DESCRIPTION, "description");
         String runbookUrl = optionalUrl(rawRunbookUrl);
 
-        Set<String> engines = SharedViewScope.referencedEngines(search);
+        Set<String> engines = SharedViewScope.referencedEngines(page, search);
         Scope scope = requestedScopeEngineId == null
                 ? SharedViewScope.derive(engines, this::tenantOf)
                 : new Scope(
@@ -176,7 +177,7 @@ public class SharedViewService {
                     HttpStatus.FORBIDDEN, publishRefusal(grants, scope.engineId(), scope.tenantId()));
         }
         if (repository
-                .findByNameAndScopeEngineIdAndScopeTenantId(name, scope.engineId(), scope.tenantId())
+                .findByPageAndNameAndScopeEngineIdAndScopeTenantId(page, name, scope.engineId(), scope.tenantId())
                 .isPresent()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "team canon named \"" + name + "\" already exists in this scope");
@@ -185,7 +186,15 @@ public class SharedViewService {
         SharedView saved;
         try {
             saved = repository.saveAndFlush(new SharedView(
-                    actor, name, search, scope.engineId(), scope.tenantId(), description, runbookUrl, clockNow()));
+                    actor,
+                    page,
+                    name,
+                    search,
+                    scope.engineId(),
+                    scope.tenantId(),
+                    description,
+                    runbookUrl,
+                    clockNow()));
         } catch (DataIntegrityViolationException race) {
             // A concurrent publish won the unique (name, scope) — a clean 409, never a bare 500.
             throw new ResponseStatusException(
@@ -217,7 +226,7 @@ public class SharedViewService {
         String search = requireSearch(rawSearch);
         String description = optionalText(rawDescription, MAX_DESCRIPTION, "description");
         String runbookUrl = optionalUrl(rawRunbookUrl);
-        Set<String> engines = SharedViewScope.referencedEngines(search);
+        Set<String> engines = SharedViewScope.referencedEngines(view.getPage(), search);
         if (!SharedViewScope.contains(view.getScopeEngineId(), view.getScopeTenantId(), engines, this::tenantOf)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "the edited search reaches engines outside this canon's scope");
@@ -402,6 +411,7 @@ public class SharedViewService {
     private static SharedView detach(SharedView v) {
         return new SharedView(
                 v.getAuthor(),
+                v.getPage(),
                 v.getName(),
                 v.getSearch(),
                 v.getScopeEngineId(),
@@ -413,6 +423,7 @@ public class SharedViewService {
 
     private Map<String, Object> lifecyclePayload(SharedView v, String before, String after, String reason) {
         Map<String, Object> p = new LinkedHashMap<>();
+        p.put("page", v.getPage());
         p.put("name", v.getName());
         p.put("scopeEngineId", v.getScopeEngineId());
         p.put("scopeTenantId", v.getScopeTenantId());

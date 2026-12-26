@@ -11,6 +11,7 @@
 // engine that ignored a filter is named and its jobs are left out.
 // #980: the list is read page by page across the engines, earliest due date first (the BFF's
 // order; a header click sorts the jobs shown). Capped engines come from the last page read.
+// #982: saved and team views of this page (stores of the search views, page "jobs").
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -31,6 +32,9 @@ import { JobsBulkRetry } from './JobsBulkRetry'
 import { JobRowActions } from './JobRowActions'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { useUrlFilters } from '../lib/useUrlFilters'
+import { SaveViewControl } from '../views/SaveViewControl'
+import { TeamViewsGroup } from '../views/TeamViewsGroup'
+import { UserViewChips } from '../views/UserViewChips'
 
 type JobsPageDto = components['schemas']['JobsPage']
 type Row = components['schemas']['JobRow']
@@ -59,6 +63,15 @@ function epoch(iso: string | undefined): number | null {
 /** The value, or a dash when the engine sent none. */
 function orDash(value: string | number | undefined) {
   return value == null || value === '' ? '—' : value
+}
+
+/** The filters as a query string, without the empty ones and the default lane. */
+function searchOf(filters: Record<string, string>): string {
+  return new URLSearchParams(
+    Object.entries(filters).filter(
+      ([key, value]) => value !== '' && !(key === 'lane' && value === 'executable'),
+    ),
+  ).toString()
 }
 
 /** The pages as one: every job once, the rest as the last page says. */
@@ -318,13 +331,8 @@ export function JobsPage() {
     ),
     dueWithin !== undefined && `due within ${String(dueWithin)} min`,
   ].filter((part) => part !== false)
-  const rest = new URLSearchParams()
-  for (const key of ['lane', 'older', 'engine', 'exception', 'element', 'sort'] as const) {
-    if (filters[key] !== '' && (key !== 'lane' || lane !== 'executable')) {
-      rest.set(key, filters[key])
-    }
-  }
-  const showAll = rest.size === 0 ? '/jobs' : `/jobs?${rest.toString()}`
+  const rest = searchOf({ ...filters, definition: '', dueWithin: '' })
+  const showAll = rest === '' ? '/jobs' : `/jobs?${rest}`
   return (
     <section>
       <h1>Jobs</h1>
@@ -336,6 +344,9 @@ export function JobsPage() {
           </span>
         ))}
       </nav>
+      <TeamViewsGroup page="jobs" />
+      <UserViewChips page="jobs" />
+      <SaveViewControl search={searchOf(filters)} page="jobs" />
       <form
         onSubmit={(event) => {
           event.preventDefault()

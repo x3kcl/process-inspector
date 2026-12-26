@@ -1,9 +1,8 @@
 import { Link } from 'react-router'
-import { PublishToTeamButton } from './PublishToTeamButton'
 import { RecentSearchList } from './RecentSearchList'
 import { SYSTEM_VIEWS } from './systemViews'
 import { TeamViewsGroup } from './TeamViewsGroup'
-import { useSavedViews } from './useViewStores'
+import { UserViewChips } from './UserViewChips'
 
 /**
  * Stage 0 "Saved views" (SPEC §4, SHARED-VIEWS.md): the curated system views, then the team-published
@@ -13,7 +12,6 @@ import { useSavedViews } from './useViewStores'
  * (greyed-never-hidden for non-OPERATORs).
  */
 export function SavedViewsSection() {
-  const { views, remove } = useSavedViews()
   const now = new Date()
   return (
     <section className="saved-views" aria-label="Saved views">
@@ -31,26 +29,7 @@ export function SavedViewsSection() {
         ))}
       </div>
       <TeamViewsGroup />
-      <div className="view-chips">
-        {views.map((view) => (
-          <span key={view.id} className="view-chip user-view">
-            <Link to={`/search?${view.search ?? ''}`}>{view.name}</Link>
-            {view.search !== undefined && view.name !== undefined && (
-              <PublishToTeamButton name={view.name} search={view.search} />
-            )}
-            <button
-              type="button"
-              aria-label={`delete view ${view.name ?? ''}`}
-              title="delete this view"
-              onClick={() => {
-                if (view.id !== undefined) remove(view.id)
-              }}
-            >
-              ✕
-            </button>
-          </span>
-        ))}
-      </div>
+      <UserViewChips page="search" />
       <RecentSearchList />
     </section>
   )

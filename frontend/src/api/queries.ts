@@ -144,8 +144,12 @@ export async function fetchSavedViews(): Promise<SavedViewDto[]> {
 }
 
 /** Upsert by name (re-saving a name replaces it) — mirrors the v1 store's semantics. */
-export async function putSavedView(name: string, search: string): Promise<SavedViewDto> {
-  const { data, error, response } = await api.PUT('/api/views', { body: { name, search } })
+export async function putSavedView(
+  name: string,
+  search: string,
+  page = 'search',
+): Promise<SavedViewDto> {
+  const { data, error, response } = await api.PUT('/api/views', { body: { name, page, search } })
   if (data === undefined) throw new ApiError(response.status, error)
   return data
 }
@@ -171,6 +175,7 @@ export async function fetchTeamViews(): Promise<TeamViewDto[]> {
  */
 export async function publishTeamView(body: {
   name: string
+  page?: string
   search: string
   description?: string
   runbookUrl?: string

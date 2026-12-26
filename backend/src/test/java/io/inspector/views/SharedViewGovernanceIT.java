@@ -78,6 +78,7 @@ class SharedViewGovernanceIT {
     void publishWritesAViewPublishRowWithHashedSearchNotRawText() {
         SharedView v = service.publish(
                 admin("alice"),
+                "search",
                 "Stuck payments",
                 "engines=orders-prod&businessKey=SECRET-ORDER-42",
                 "the payments runbook",
@@ -99,7 +100,14 @@ class SharedViewGovernanceIT {
     @Test
     void editWritesViewUpdateAndUnpublishRemovesRowAndWritesViewUnpublish() {
         SharedView v = service.publish(
-                admin("alice"), "Failing onboarding", "engines=hr-prod&status=FAILED", null, null, null, null);
+                admin("alice"),
+                "search",
+                "Failing onboarding",
+                "engines=hr-prod&status=FAILED",
+                null,
+                null,
+                null,
+                null);
 
         service.edit(admin("alice"), v.getId(), "engines=hr-prod&status=RETRYING", "now retrying", null, null);
         assertThat(repository.findById(v.getId()).orElseThrow().getSearch())
@@ -125,9 +133,17 @@ class SharedViewGovernanceIT {
 
     @Test
     void publishIsCreateOnlyAndConflictsWith409() {
-        service.publish(admin("alice"), "Peak load", "engines=orders-prod&status=FAILED", null, null, null, null);
+        service.publish(
+                admin("alice"), "search", "Peak load", "engines=orders-prod&status=FAILED", null, null, null, null);
         assertThatThrownBy(() -> service.publish(
-                        admin("bob"), "Peak load", "engines=orders-prod&status=SUSPENDED", null, null, null, null))
+                        admin("bob"),
+                        "search",
+                        "Peak load",
+                        "engines=orders-prod&status=SUSPENDED",
+                        null,
+                        null,
+                        null,
+                        null))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("409");
     }
@@ -137,6 +153,7 @@ class SharedViewGovernanceIT {
         // Declared scope engine-A, but the search ALSO targets engine-B → content leaks the label.
         assertThatThrownBy(() -> service.publish(
                         admin("alice"),
+                        "search",
                         "Cross-engine",
                         "engines=orders-prod,billing-prod&status=FAILED",
                         null,
@@ -150,7 +167,7 @@ class SharedViewGovernanceIT {
     @Test
     void privateViewWritesNoAuditRow_theGovernanceBoundary() {
         long before = audit.count();
-        privateViews.saveView("alice", "My private bookmark", "status=FAILED");
+        privateViews.saveView("alice", "search", "My private bookmark", "status=FAILED");
         List<SavedView> mine = privateViews.listViews("alice");
         privateViews.deleteView("alice", mine.get(0).getId());
         // Not one audit row for the whole private CRUD cycle — the preference→governance line holds.
