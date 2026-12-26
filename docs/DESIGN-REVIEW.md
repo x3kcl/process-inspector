@@ -434,6 +434,8 @@ Closes #335, closes #310.
 
 **Pin:** Java 21 / Spring Boot 4.1.x / springdoc 3.1.x. JSON stays on Jackson 2 (`spring-boot-jackson2`, `spring.http.converters.preferred-json-mapper=jackson2`) until Boot 4.3 removes that module. SPECIFICATION §10 and CLAUDE.md carry the same sentence. The ARCHITECTURE §6 error-shape note is unchanged: it describes Flowable 7's Boot 3 error JSON, not this BFF.
 
+**Pin update 2026-12-26 (#925):** Java 25 / Spring Boot 4.2.x / springdoc 3.3.x. The Jackson 2 bridge is unchanged. Details: `docs/BOOT4-MIGRATION.md`, "Boot 4.2".
+
 ---
 
 # Addendum 2026-10-21 — Competitive review: Flowable Control deprecation → Flowable Hub 2026.1

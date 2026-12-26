@@ -11,7 +11,7 @@ sections in the same change — see the `spec-sync` skill. Read the relevant ski
 `corrective-actions` for any mutating endpoint, `engine-harness` before integration tests).
 
 ## Stack pins (ADR-001, SPECIFICATION §10)
-- Java **25** (LTS) / Spring Boot **4.1.x** / Maven. Blocking + **virtual threads**; no WebFlux,
+- Java **25** (LTS) / Spring Boot **4.2.x** / Maven. Blocking + **virtual threads**; no WebFlux,
   no preview APIs. `RestClient` per engine, wrapped in **Resilience4j** circuit breaker +
   bulkhead (do-no-harm, SPEC §2). JSON stays on Jackson 2 via `spring-boot-jackson2` and
   `spring.http.converters.preferred-json-mapper=jackson2` until Boot 4.3 removes that bridge
