@@ -114,7 +114,7 @@ Open work: the 2026-12 improvement package
 ## Repo layout
 
 ```
-backend/    Spring Boot 4.1 BFF (Java 25): engine registry, fan-out reads, corrective actions, audit
+backend/    Spring Boot 4.2 BFF (Java 25): engine registry, fan-out reads, corrective actions, audit
 frontend/   Vite + React + TypeScript SPA: triage, search, instance and case detail, admin
 docker/     Dev harness (compose profiles per Flowable version, seed.sh), release and demo compose files
 ```

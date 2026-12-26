@@ -34,21 +34,21 @@ runs:
         echo "TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2" >> "$GITHUB_ENV"
         echo "TRIVY_JAVA_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1" >> "$GITHUB_ENV"
         mkdir -p supply-chain-reports
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version: "24"
         cache: npm
         cache-dependency-path: frontend/package-lock.json
     - name: Docker Hub login (rate-limit mitigation)
       continue-on-error: true
-      uses: docker/login-action@v3
+      uses: docker/login-action@v4
       with:
         username: ${{ inputs.dockerhub-username }}
         password: ${{ inputs.dockerhub-token }}
-    - uses: docker/setup-buildx-action@v3
+    - uses: docker/setup-buildx-action@v4
     - name: Build BFF image (loaded locally for scanning, not pushed)
       id: build_bff
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: .
         push: false
@@ -74,12 +74,12 @@ runs:
     - name: SBOM (CycloneDX) for the built image
       id: sbom_bff
       if: steps.build_bff.outcome == 'success'
-      uses: anchore/sbom-action@v0.22.0
+      uses: anchore/sbom-action@v0.24.4
       with:
         image: process-inspector:${{ inputs.image-tag }}
         format: cyclonedx-json
         output-file: sbom-image.cdx.json
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: steps.build_bff.outcome == 'success'
       with:
         name: sbom-image
@@ -88,7 +88,7 @@ runs:
     - name: Build web image (loaded locally for scanning, not pushed)
       id: build_web
       if: ${{ !cancelled() }}
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: frontend
         push: false
@@ -111,12 +111,12 @@ runs:
     - name: SBOM (CycloneDX) for the built web image
       id: sbom_web
       if: steps.build_web.outcome == 'success'
-      uses: anchore/sbom-action@v0.22.0
+      uses: anchore/sbom-action@v0.24.4
       with:
         image: process-inspector-web:${{ inputs.image-tag }}
         format: cyclonedx-json
         output-file: sbom-web-image.cdx.json
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: steps.build_web.outcome == 'success'
       with:
         name: sbom-web-image

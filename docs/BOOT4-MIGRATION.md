@@ -90,3 +90,9 @@ Measured while compiling #440. The table above is the plan; these are the breaks
 - Flyway auto-config is `spring-boot-flyway`. `spring-boot-starter-data-jpa` does not depend on it, and without it `ddl-auto=validate` runs against an empty database. The module is a direct dependency next to `flyway-core`.
 - Spring 7's `HttpStatus.resolve(422)` is `UNPROCESSABLE_CONTENT`. HTTP round-trip assertions use that constant. Code that still throws `UNPROCESSABLE_ENTITY` is the same 422 on the wire.
 - `RestClient.builder()` detects Jackson 3. `EngineSeed` registers `MappingJackson2HttpMessageConverter` because those calls read Jackson 2 `JsonNode`. The BFF's own `RestClient`s stayed on the Boot `preferred-json-mapper=jackson2` path.
+
+## Boot 4.2 (2026-12-26, #925)
+
+The BFF moved from 4.1.4 to **4.2.1**, with springdoc 3.3.0, WireMock 3.13.3 and Spotless 3.12.0. No source change was needed. `spring-boot-jackson2` and `preferred-json-mapper=jackson2` still work on 4.2, so the Jackson 2 bridge stays until 4.3 removes it (#733).
+
+New in the log: Hibernate Validator reports `HV000271`, "Using `@Valid` on a container is deprecated", for `InspectorProperties#engines`. The annotation has to move to the type argument (`List<@Valid Engine>`) before a later Hibernate Validator drops the old form.
