@@ -207,7 +207,8 @@ tab-aware (`?tab=timeline`) — paste the link into a ticket.
   entry point **"Compare with a sibling — why did this one fail? →"**. An ended-but-terminated
   instance displays a `TERMINATED` chip (reason in the tooltip) instead of a lying
   `COMPLETED`. Header buttons: **copy ID · copy link · copy for ticket** (composite ID,
-  definition+version, status, exception, failure time, deep link — one click), plus **"open
+  definition+version, status, exception, failure time, latest note, last three actions, deep
+  link — one click, and the copied text is shown), plus **"open
   logs ↗"** and **"open traces ↗"** when the engine has a URL template for logs or for traces.
 - **Diagram** (read-only bpmn-js, collapsible): token markers on active activities, ⚠ badge
   on dead-lettered ones, selection synchronized with the tabs.

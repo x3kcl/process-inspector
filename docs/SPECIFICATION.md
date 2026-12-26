@@ -629,7 +629,12 @@ gap here: [link]" is the ticket-handover primitive.
     fix ETA 9am"). The handover surface.
 - **"Copy for ticket"** button: composite ID, definition+version, status, error class,
   exception first line, deepest cause (when it says more than that line), failing activity,
-  failure time, deep link — one click, plain text.
+  failure time, latest note, last actions, deep link — one click, plain text. The note (first
+  300 characters, author, time) and one line with the last three actions (name, outcome, actor,
+  time) are read on the click, and a failed read is said in the text (R-AUD-06, #999). Payloads,
+  engine answers and typed reasons stay out, and so does the reveal of a masked value. The text
+  is then shown under the buttons; when the browser refuses the clipboard, it can be selected
+  there.
 - **External telemetry links**: workflow state is half the incident picture; APM/logs are
   the other half. Each engine's registry entry may configure a **telemetry URL template** for
   logs (Kibana/Datadog/Splunk/Grafana) and a second **trace URL template** (Tempo/Jaeger/APM),
