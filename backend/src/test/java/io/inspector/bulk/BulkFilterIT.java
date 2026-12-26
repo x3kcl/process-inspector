@@ -174,8 +174,8 @@ class BulkFilterIT {
 
         // ---- the stream carried id-only bulk-job events for THIS job ----
         await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
-            assertThat(sseLines).anySatisfy(line -> assertThat(line).isEqualTo("event:bulk-job"));
-            assertThat(sseLines).anySatisfy(line -> assertThat(line).isEqualTo("data:" + jobId));
+            assertThat(sseLines).anySatisfy(line -> assertThat(line).isIn("event:bulk-job", "event: bulk-job"));
+            assertThat(sseLines).anySatisfy(line -> assertThat(line).isIn("data:" + jobId, "data: " + jobId));
         });
 
         // ---- envelope audit row: criteria + resolved member list recorded BEFORE dispatch ----
