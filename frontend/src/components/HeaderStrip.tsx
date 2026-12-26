@@ -208,8 +208,14 @@ function startTile(engine: EngineDto, window: '10m' | '1h' | '24h'): ThroughputT
 
 /** "typical" is the reference the BFF computes: the median of up to seven earlier windows. */
 function Tile({ tile }: { tile: ThroughputTile | undefined }) {
-  if (tile?.current == null) return 'no history yet'
-  if (tile.reference == null) return `${formatCount(tile.current)} — no history yet`
+  if (tile?.current == null) return 'not counted yet'
+  if (tile.reference == null) {
+    return (
+      <span title="Nothing to compare with yet: Process Inspector needs one full earlier window of this length. The typical value then appears by itself, first for the 10-minute window.">
+        {formatCount(tile.current)} (no typical value yet)
+      </span>
+    )
+  }
   return (
     <span title="median of the previous 7 windows of the same length">
       {formatCount(tile.current)} (typical {formatCount(tile.reference)})

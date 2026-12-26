@@ -2252,6 +2252,7 @@ export interface components {
             reason?: string;
             responseSnippet?: string;
             responseTruncated?: boolean;
+            target?: components["schemas"]["AuditTarget"];
             tenantId?: string;
             ticketId?: string;
             /** Format: date-time */
@@ -2272,6 +2273,11 @@ export interface components {
             rowCapHit?: boolean;
             /** Format: int64 */
             rowsChecked?: number;
+        };
+        AuditTarget: {
+            engineId?: string;
+            instanceId?: string;
+            label?: string;
         };
         BlockedCase: {
             caseInstanceId?: string;

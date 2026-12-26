@@ -158,17 +158,18 @@ export function AuditLogPage() {
         colId: 'target',
         width: 260,
         cellRenderer: (p: CustomCellRendererProps<AuditEntryDto>) => {
-          const entry = p.data
-          if (entry === undefined) return null
-          // Bulk envelope rows carry no instanceId (wire null, typed undefined).
-          if (typeof entry.instanceId !== 'string' || entry.instanceId === '') {
-            return <code>{entry.engineId}</code>
+          // #995: the backend names the target, for a configuration action from its payload.
+          const target = p.data?.target
+          if (target === undefined) return null
+          // A target that is not one case (bulk, settings) has no coordinates to link (wire null).
+          if (typeof target.instanceId !== 'string' || target.instanceId === '') {
+            return <span>{target.label}</span>
           }
           return (
             <Link
-              to={`/inspect/${entry.engineId ?? ''}/${encodeURIComponent(entry.instanceId)}?tab=audit`}
+              to={`/inspect/${target.engineId ?? ''}/${encodeURIComponent(target.instanceId)}?tab=audit`}
             >
-              <code>{`${entry.engineId ?? '?'}:${entry.instanceId}`}</code>
+              <code>{target.label}</code>
             </Link>
           )
         },
