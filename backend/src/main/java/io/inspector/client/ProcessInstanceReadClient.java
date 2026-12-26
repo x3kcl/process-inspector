@@ -78,8 +78,9 @@ final class ProcessInstanceReadClient {
                             var b = uri.path(lane.path)
                                     .queryParam("start", start)
                                     .queryParam("size", size);
-                            filters.forEach(b::queryParam);
-                            return b.build();
+                            // As URI variables: a typed value with '&', '+' or '{' stays one param.
+                            filters.keySet().forEach(name -> b.queryParam(name, "{" + name + "}"));
+                            return b.build(filters);
                         })
                         .retrieve()
                         .body(JobPage.class));

@@ -908,7 +908,11 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
   capped or unread engine is named as a lower bound). The filters live in the URL:
   `lane` (`executable` default, `timer`, `suspended`, `deadletter`, `history`), `older`
   (created more than N minutes ago), `engine` (one engine id), `dueWithin` (due within N
-  minutes), `definition` (a process definition id) and `sort` (`created:asc`). Columns: engine,
+  minutes), `definition` (a process definition id), `exception` (`true`: only jobs with an
+  exception), `element` (a BPMN element id, exact) and `sort` (`created:asc`). Due window,
+  definition, exception and element are applied by the engine. An engine that cannot apply one of
+  them (Flowable 6.3 has no element filter, the history lane has no element, definition or due
+  filter) is named on the page and its jobs are left out (#979). Columns: engine,
   job, instance, definition, element, retries, due, exception (first line), lock owner,
   created. Three views are links: timers due in the next hour, executable older than 15 min,
   dead-letter. The lane chips of the engine health strip open

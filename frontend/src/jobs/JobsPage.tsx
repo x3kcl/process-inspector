@@ -7,6 +7,8 @@
 // #922: the Actions column reads a job's stack trace on a click (never per row up front)
 // and shows it in a region under the table; JobRowActions adds Retry job (dead-letter lane)
 // and Fire timer now (timer lane) per row, through the instance action door.
+// #979: "With exception" and "Element id" go to the engine (URL keys exception, element). An
+// engine that ignored a filter is named and its jobs are left out.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
@@ -26,12 +28,18 @@ type JobsPageDto = components['schemas']['JobsPage']
 type Row = components['schemas']['JobRow']
 
 const LANES = ['executable', 'timer', 'suspended', 'deadletter', 'history']
+const TEXT_KEYS = ['older', 'element'] as const
+type TextFilters = Record<(typeof TEXT_KEYS)[number], string>
 const AGE_HINT = 'Enter whole minutes, for example 15.'
 
 /** Whole minutes, or undefined for '' and for anything that is not a plain number. */
 function minutes(text: string): number | undefined {
   const trimmed = text.trim()
   return /^\d{1,6}$/.test(trimmed) ? Number(trimmed) : undefined
+}
+
+function trimmed(text: TextFilters): TextFilters {
+  return { older: text.older.trim(), element: text.element.trim() }
 }
 
 /** Epoch milliseconds, so stamps with different offsets still sort by instant. */
@@ -124,28 +132,37 @@ export function JobsPage() {
     engine: '',
     dueWithin: '',
     definition: '',
+    exception: '',
+    element: '',
     sort: '',
   })
   const engines = useEngines()
-  const [draft, setDraft] = useState(filters.older)
+  const [draft, setDraft] = useState<TextFilters>(filters)
   const debounced = useDebouncedValue(draft)
   // The URL changed. The page's own writes equal the trimmed draft or its debounced value;
-  // anything else came from outside (a link, an edited address) and resets the field.
-  const [seen, setSeen] = useState(filters.older)
-  if (filters.older !== seen) {
-    setSeen(filters.older)
-    if (filters.older !== debounced.trim() && filters.older !== draft.trim()) {
-      setDraft(filters.older)
+  // anything else came from outside (a link, an edited address) and resets that field.
+  const [seen, setSeen] = useState(filters)
+  if (filters !== seen) {
+    setSeen(filters)
+    const outside = TEXT_KEYS.filter(
+      (key) =>
+        filters[key] !== seen[key] &&
+        filters[key] !== debounced[key].trim() &&
+        filters[key] !== draft[key].trim(),
+    )
+    if (outside.length > 0) {
+      setDraft({ ...draft, ...Object.fromEntries(outside.map((key) => [key, filters[key]])) })
     }
   }
   useEffect(() => {
-    setFilters({ older: debounced.trim() })
+    setFilters(trimmed(debounced))
   }, [debounced, setFilters])
   const older = minutes(filters.older)
   const dueWithin = minutes(filters.dueWithin)
-  const { lane, engine, definition } = filters
+  const { lane, engine, definition, element } = filters
+  const exception = filters.exception === 'true'
   const query = useQuery({
-    queryKey: ['jobs', lane, older, engine, dueWithin, definition],
+    queryKey: ['jobs', lane, older, engine, dueWithin, definition, exception, element],
     queryFn: async (): Promise<JobsPageDto> => {
       const { data, error, response } = await api.GET('/api/jobs', {
         params: {
@@ -155,6 +172,8 @@ export function JobsPage() {
             ...(engine === '' ? {} : { engineId: engine }),
             ...(dueWithin === undefined ? {} : { dueWithinMinutes: dueWithin }),
             ...(definition === '' ? {} : { definitionId: definition }),
+            ...(exception ? { withException: true } : {}),
+            ...(element === '' ? {} : { elementId: element }),
           },
         },
       })
@@ -215,7 +234,8 @@ export function JobsPage() {
     [openJob, lane],
   )
   const capped = query.data?.cappedEngines ?? []
-  const invalid = draft.trim() !== '' && minutes(draft) === undefined
+  const filterIgnored = query.data?.filterIgnoredEngines ?? []
+  const invalid = draft.older.trim() !== '' && minutes(draft.older) === undefined
   const engineIds = (engines.data ?? []).flatMap((dto) => (dto.id == null ? [] : [dto.id]))
   // Due window and definition have no field: they come from a view or a link. Name them.
   const narrowed = [
@@ -227,7 +247,7 @@ export function JobsPage() {
     dueWithin !== undefined && `due within ${String(dueWithin)} min`,
   ].filter((part) => part !== false)
   const rest = new URLSearchParams()
-  for (const key of ['lane', 'older', 'engine', 'sort'] as const) {
+  for (const key of ['lane', 'older', 'engine', 'exception', 'element', 'sort'] as const) {
     if (filters[key] !== '' && (key !== 'lane' || lane !== 'executable')) {
       rest.set(key, filters[key])
     }
@@ -247,7 +267,7 @@ export function JobsPage() {
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          setFilters({ older: draft.trim() })
+          setFilters(trimmed(draft))
         }}
       >
         <label>
@@ -293,9 +313,9 @@ export function JobsPage() {
             aria-invalid={invalid}
             aria-describedby={invalid ? 'jobs-age-hint' : undefined}
             inputMode="numeric"
-            value={draft}
+            value={draft.older}
             onChange={(event) => {
-              setDraft(event.target.value)
+              setDraft({ ...draft, older: event.target.value })
             }}
           />
         </label>
@@ -304,7 +324,28 @@ export function JobsPage() {
             {' '}
             {AGE_HINT}
           </span>
-        )}
+        )}{' '}
+        <label>
+          Element id{' '}
+          <input
+            value={draft.element}
+            onChange={(event) => {
+              setDraft({ ...draft, element: event.target.value })
+            }}
+          />
+        </label>{' '}
+        <label>
+          <input
+            type="checkbox"
+            checked={exception}
+            onChange={(event) => {
+              setFilters({ exception: event.target.checked ? 'true' : '' })
+            }}
+          />{' '}
+          With exception
+        </label>{' '}
+        {/* Two text fields: browsers submit on Enter only when the form has a submit button. */}
+        <button type="submit">Apply filters</button>
       </form>
       {narrowed.length > 0 && (
         <p>
@@ -314,6 +355,12 @@ export function JobsPage() {
       )}
       {capped.length > 0 && (
         <p role="status">Lower bound. Capped or unread engines: {capped.join(', ')}</p>
+      )}
+      {filterIgnored.length > 0 && (
+        <p role="status">
+          Not in this list: {filterIgnored.join(', ')}. These engines cannot apply a filter you set,
+          so their jobs are left out.
+        </p>
       )}
       <QueryState query={query} loading="Loading jobs…">
         {(data) => (

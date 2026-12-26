@@ -25,7 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Cross-engine job browse (#515). One page per engine, then a local age filter. The total is a
  * lower bound when an engine's page is shorter than its reported total. Optional narrowing (#901):
- * one engine, a due window and a definition id, the last two pushed down to the engine.
+ * one engine, a due window and a definition id, the last two pushed down to the engine. #979 adds
+ * {@code withException} and {@code elementId}, pushed down too.
+ *
+ * <p>An engine can ignore a filter without an error: 6.3.1 drops {@code elementId}, and the history
+ * lane drops element, definition and due window on every version. The rows tell: one that
+ * contradicts the filter proves it was ignored. Such an engine's rows are left out and it is named
+ * in {@code filterIgnoredEngines}, never a truncated page filtered here.
  *
  * <p>#747 (R-SAFE-17): under read-scope enforcement the fan-out covers only the engines the caller
  * may read — narrowed silently, like an implicit all-engines search. Off: every enabled engine.
@@ -53,6 +59,8 @@ public class JobsExplorerController {
             @RequestParam(required = false) String engineId,
             @RequestParam(required = false) Integer dueWithinMinutes,
             @RequestParam(required = false) String definitionId,
+            @RequestParam(defaultValue = "false") boolean withException,
+            @RequestParam(required = false) String elementId,
             Authentication auth) {
         Set<String> readable = readScope.readableEngineIds(auth); // null = enforcement off
         JobLaneKind kind = laneOf(lane);
@@ -71,8 +79,15 @@ public class JobsExplorerController {
         if (definitionId != null && !definitionId.isBlank()) {
             filters.put("processDefinitionId", definitionId);
         }
+        if (withException) {
+            filters.put("withException", "true");
+        }
+        if (elementId != null && !elementId.isBlank()) {
+            filters.put("elementId", elementId.trim());
+        }
         List<JobRow> rows = new ArrayList<>();
         List<String> capped = new ArrayList<>();
+        List<String> filterIgnored = new ArrayList<>();
         for (EngineConfig engine : registry.all()) {
             if (readable != null && !readable.contains(engine.id())) {
                 continue;
@@ -83,6 +98,10 @@ public class JobsExplorerController {
             try {
                 JobPage page = flowable.listJobs(engine, CallPriority.INTERACTIVE, kind, filters, 0, pageSize);
                 List<JobRecord> data = page == null ? List.of() : page.dataOrEmpty();
+                if (data.stream().anyMatch(job -> contradicts(job, filters))) {
+                    filterIgnored.add(engine.id());
+                    continue;
+                }
                 if (page != null && page.total() > data.size()) {
                     capped.add(engine.id());
                 }
@@ -106,7 +125,7 @@ public class JobsExplorerController {
                 capped.add(engine.id());
             }
         }
-        return new JobsPage(kind.name(), rows, capped);
+        return new JobsPage(kind.name(), rows, capped, filterIgnored);
     }
 
     private static JobLaneKind laneOf(String lane) {
@@ -117,6 +136,15 @@ public class JobsExplorerController {
             case "history" -> JobLaneKind.HISTORY;
             default -> JobLaneKind.EXECUTABLE;
         };
+    }
+
+    /** True when the engine cannot have applied a pushed-down filter to this row. */
+    private static boolean contradicts(JobRecord job, Map<String, String> filters) {
+        String element = filters.get("elementId");
+        String definition = filters.get("processDefinitionId");
+        return (element != null && !element.equals(job.elementId()))
+                || (definition != null && !definition.equals(job.processDefinitionId()))
+                || (filters.containsKey("dueBefore") && job.dueDate() == null);
     }
 
     private static boolean olderThan(JobRecord job, Instant cutoff) {
@@ -131,7 +159,8 @@ public class JobsExplorerController {
         }
     }
 
-    public record JobsPage(String lane, List<JobRow> rows, List<String> cappedEngines) {}
+    public record JobsPage(
+            String lane, List<JobRow> rows, List<String> cappedEngines, List<String> filterIgnoredEngines) {}
 
     public record JobRow(
             String engineId,
