@@ -203,7 +203,8 @@ public class IncidentWebhookDispatcher {
             counts.merge(Transition.RESOLVED, 1L, Long::sum);
             incidentIds.add(episode.getIncidentId());
         }
-        IncidentWebhookDigest digest = IncidentWebhookDigest.of(counts, incidentIds, config.linkBaseUrl(), now);
+        IncidentWebhookDigest digest =
+                IncidentWebhookDigest.of(counts, incidentIds, List.of(), config.linkBaseUrl(), now);
         if (counted(sender.sendDigest(digest)) == Outcome.FAILED) {
             return;
         }

@@ -29,6 +29,8 @@ public record IncidentWebhookDigest(
         Map<Transition, Long> counts,
         long incidentCount,
         List<Long> incidentIds,
+        List<String> episodeKeys,
+        long episodeKeysOmitted,
         String link,
         String occurredAt) {
 
@@ -36,6 +38,7 @@ public record IncidentWebhookDigest(
     static final String KIND = "DIGEST";
 
     static final int MAX_INCIDENT_IDS = 10;
+    static final int MAX_EPISODE_KEYS = 100;
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -44,7 +47,11 @@ public record IncidentWebhookDigest(
      * @param incidentIds the incident of every transition, in send order (repeats allowed)
      */
     public static IncidentWebhookDigest of(
-            Map<Transition, Long> counts, List<Long> incidentIds, String linkBaseUrl, Instant now) {
+            Map<Transition, Long> counts,
+            List<Long> incidentIds,
+            List<String> episodeKeys,
+            String linkBaseUrl,
+            Instant now) {
         Map<Transition, Long> all = new EnumMap<>(Transition.class);
         for (Transition transition : Transition.values()) {
             all.put(transition, counts.getOrDefault(transition, 0L));
@@ -60,6 +67,8 @@ public record IncidentWebhookDigest(
                 all,
                 distinct.size(),
                 distinct.stream().limit(MAX_INCIDENT_IDS).toList(),
+                List.of(), // RED stub (#978)
+                0,
                 link,
                 now.toString());
     }

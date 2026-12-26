@@ -9,12 +9,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.only;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -50,8 +51,8 @@ import org.mockito.InOrder;
 
 /**
  * Rung 1 (unit-test-patterns), P-71b: what an operator can see and what a storm costs the
- * receiver. The sent/failed counter, the storm cap per minute and the digest that replaces the
- * single events above it. Repositories and the sender are mocks, the clock is set by hand. The
+ * receiver. The sent/failed counter, the storm cap per minute, the digest that replaces the
+ * single opening events above it and the resolves that never go into it (P-71d). Repositories and the sender are mocks, the clock is set by hand. The
  * last test is rung 2: the digest on the wire.
  */
 class IncidentWebhookOperabilityTest {
@@ -190,26 +191,25 @@ class IncidentWebhookOperabilityTest {
     }
 
     @Test
-    void oneMoreThanTheCapIsSentAsOneDigestAndEveryMarkerIsSetAfterItWasSent() {
+    void oneMoreOpeningThanTheCapIsSentAsOneDigestAndTheResolveFollowsAsASingleEvent() {
         unsentStarts(episode(1, IncidentState.OPEN, 7), episode(2, IncidentState.REGRESSED, 8));
-        reopened(episode(3, IncidentState.OPEN, 7));
+        reopened(episode(3, IncidentState.OPEN, 7), episode(5, IncidentState.OPEN, 10));
         unsentEnds(episode(4, IncidentState.OPEN, 9));
 
         dispatcher(3).dispatch();
 
-        verify(sender, never()).send(any());
         IncidentWebhookDigest digest = theOneDigest();
         assertThat(digest.transition()).isEqualTo("DIGEST");
         assertThat(digest.dedupKey()).isEqualTo("digest:2026-12-01T12:00:00Z");
         assertThat(digest.total()).isEqualTo(4);
-        assertThat(digest.counts())
-                .containsExactlyInAnyOrderEntriesOf(Map.of(
-                        Transition.OPEN, 1L,
-                        Transition.REGRESSED, 1L,
-                        Transition.REOPENED, 1L,
-                        Transition.RESOLVED, 1L));
-        assertThat(digest.incidentIds()).containsExactly(7L, 8L, 9L);
+        assertThat(digest.counts().get(Transition.OPEN)).isEqualTo(1L);
+        assertThat(digest.counts().get(Transition.REGRESSED)).isEqualTo(1L);
+        assertThat(digest.counts().get(Transition.REOPENED)).isEqualTo(2L);
+        assertThat(digest.counts().get(Transition.RESOLVED)).isEqualTo(0L);
+        assertThat(digest.incidentIds()).containsExactly(7L, 8L, 10L);
         assertThat(digest.incidentCount()).isEqualTo(3);
+        assertThat(digest.episodeKeys()).containsExactly("7:1", "8:2", "7:3", "10:5");
+        assertThat(digest.episodeKeysOmitted()).isEqualTo(0);
         assertThat(digest.link()).isEqualTo("https://inspector.example.com/incidents");
         assertThat(digest.occurredAt()).isEqualTo("2026-12-01T12:00:00Z");
         InOrder order = inOrder(sender, episodes);
@@ -217,16 +217,89 @@ class IncidentWebhookOperabilityTest {
         order.verify(episodes).markWebhookStartSent(1L, T);
         order.verify(episodes).markWebhookStartSent(2L, T);
         order.verify(episodes).clearWebhookEndSent(3L);
+        order.verify(episodes).clearWebhookEndSent(5L);
+        order.verify(sender).send(argThat(event -> event.dedupKey().equals("9:4:RESOLVED")));
         order.verify(episodes).markWebhookEndSent(4L, T);
-        verifyNoInteractions(incidents); // a digest reads no incident row, so no message either
-        assertThat(count("sent")).isEqualTo(1.0);
+        verify(sender, times(1)).send(any());
+        verify(incidents, only()).findById(9L); // the digest itself reads no incident row, so no message
+        assertThat(count("sent")).isEqualTo(2.0);
+    }
+
+    @Test
+    void aReceiverThatSawTheOpeningOnlyInTheDigestCanMatchTheLaterResolveByItsEpisodeKey() {
+        IncidentEpisode stormed = episode(2, IncidentState.OPEN, 8);
+        unsentStarts(episode(1, IncidentState.OPEN, 7), stormed);
+        IncidentWebhookDispatcher dispatcher = dispatcher(1);
+        dispatcher.dispatch();
+        unsentStarts();
+        unsentEnds(stormed);
+
+        now.set(T.plusSeconds(30)); // the same minute: a resolve does not wait for the next one
+        dispatcher.dispatch();
+
+        ArgumentCaptor<IncidentWebhookEvent> resolved = ArgumentCaptor.forClass(IncidentWebhookEvent.class);
+        verify(sender, times(1)).send(resolved.capture());
+        String key = resolved.getValue().dedupKey();
+        assertThat(key).isEqualTo("8:2:RESOLVED");
+        assertThat(theOneDigest().episodeKeys()).contains(key.substring(0, key.lastIndexOf(':')));
+    }
+
+    @Test
+    void aMassResolveIsNeverDigestedAndSendsAtMostTheCapPerCycle() {
+        List<IncidentEpisode> pending = new ArrayList<>(List.of(opens(1, 5)));
+        when(episodes.findWebhookEndUnsent(any(), anyInt()))
+                .thenAnswer(call ->
+                        pending.stream().limit(call.<Integer>getArgument(1)).toList());
+        when(episodes.markWebhookEndSent(anyLong(), any())).thenAnswer(call -> {
+            pending.removeIf(episode -> episode.getId().equals(call.<Long>getArgument(0)));
+            return 1;
+        });
+        IncidentWebhookDispatcher dispatcher = dispatcher(3);
+
+        dispatcher.dispatch();
+        verify(sender, times(3)).send(any());
+        verify(episodes).markWebhookEndSent(3L, T);
+        verify(episodes, never()).markWebhookEndSent(4L, T);
+
+        dispatcher.dispatch(); // the next cycle takes the rest
+        verify(sender, times(5)).send(any());
+        verify(episodes).markWebhookEndSent(5L, T);
+        verify(sender, never()).sendDigest(any());
+    }
+
+    @Test
+    void resolvesDoNotUseUpTheCapOfTheOpenings() {
+        IncidentWebhookDispatcher dispatcher = dispatcher(2);
+        unsentEnds(opens(1, 2));
+        dispatcher.dispatch();
+        unsentEnds();
+        unsentStarts(opens(3, 2));
+
+        dispatcher.dispatch(); // the same minute
+
+        verify(sender, times(4)).send(any());
+        verify(sender, never()).sendDigest(any());
+        verify(episodes).markWebhookStartSent(4L, T);
+    }
+
+    @Test
+    void resolvesWaitWhileMoreOpeningsArePendingThanOneDigestCovers() {
+        // the episode's own opening may be among the openings that were not read
+        unsentStarts(opens(1, IncidentWebhookDispatcher.DIGEST_ROWS));
+        unsentEnds(episode(9999, IncidentState.OPEN, 9999));
+
+        dispatcher(3).dispatch();
+
+        assertThat(theOneDigest().total()).isEqualTo(IncidentWebhookDispatcher.DIGEST_ROWS);
+        verify(sender, never()).send(any());
+        verify(episodes, never()).markWebhookEndSent(anyLong(), any());
     }
 
     @Test
     void aFailedDigestLeavesEveryMarkerAsItWas() {
-        unsentStarts(opens(1, 2));
-        reopened(episode(3, IncidentState.OPEN, 103));
-        unsentEnds(episode(4, IncidentState.OPEN, 104));
+        unsentStarts(opens(1, 3));
+        reopened(episode(4, IncidentState.OPEN, 104));
+        unsentEnds(episode(5, IncidentState.OPEN, 105));
         when(sender.sendDigest(any())).thenReturn(Outcome.FAILED);
 
         dispatcher(3).dispatch();
@@ -238,6 +311,24 @@ class IncidentWebhookOperabilityTest {
         verify(episodes, never()).clearWebhookEndSent(anyLong());
         assertThat(count("failed")).isEqualTo(1.0);
         assertThat(count("sent")).isEqualTo(0.0);
+    }
+
+    @Test
+    void theDigestCarriesAHundredEpisodeKeysAndSaysHowManyItLeftOut() {
+        unsentStarts(opens(1, 100));
+        dispatcher(3).dispatch();
+        unsentStarts(opens(1, 101));
+        dispatcher(3).dispatch();
+
+        ArgumentCaptor<IncidentWebhookDigest> digests = ArgumentCaptor.forClass(IncidentWebhookDigest.class);
+        verify(sender, times(2)).sendDigest(digests.capture());
+        IncidentWebhookDigest atTheBound = digests.getAllValues().get(0);
+        assertThat(atTheBound.episodeKeys()).hasSize(100).endsWith("200:100");
+        assertThat(atTheBound.episodeKeysOmitted()).isEqualTo(0);
+        IncidentWebhookDigest above = digests.getAllValues().get(1);
+        assertThat(above.episodeKeys()).hasSize(100).endsWith("200:100");
+        assertThat(above.episodeKeysOmitted()).isEqualTo(1);
+        assertThat(above.total()).isEqualTo(101);
     }
 
     @Test
@@ -304,7 +395,11 @@ class IncidentWebhookOperabilityTest {
     @Test
     void theDigestPayloadIsAWhitelist() throws Exception {
         IncidentWebhookDigest digest = IncidentWebhookDigest.of(
-                Map.of(Transition.OPEN, 2L, Transition.RESOLVED, 1L), List.of(7L, 7L, 8L), null, T);
+                Map.of(Transition.OPEN, 2L, Transition.REOPENED, 1L),
+                List.of(7L, 7L, 8L),
+                List.of("7:1", "7:3", "8:2"),
+                null,
+                T);
 
         JsonNode json = new ObjectMapper().readTree(digest.toJson());
 
@@ -318,12 +413,18 @@ class IncidentWebhookOperabilityTest {
                         "counts",
                         "incidentCount",
                         "incidentIds",
+                        "episodeKeys",
+                        "episodeKeysOmitted",
                         "link",
                         "occurredAt");
         assertThat(json.get("transition").asText()).isEqualTo("DIGEST");
         assertThat(json.get("total").asLong()).isEqualTo(3);
-        assertThat(json.get("counts").toString())
-                .isEqualTo("{\"OPEN\":2,\"REGRESSED\":0,\"RESOLVED\":1,\"REOPENED\":0}");
+        assertThat(json.get("counts").get("OPEN").asLong()).isEqualTo(2);
+        assertThat(json.get("counts").get("REGRESSED").asLong()).isEqualTo(0);
+        assertThat(json.get("counts").get("RESOLVED").asLong()).isEqualTo(0);
+        assertThat(json.get("counts").get("REOPENED").asLong()).isEqualTo(1);
+        assertThat(json.get("episodeKeys").toString()).isEqualTo("[\"7:1\",\"7:3\",\"8:2\"]");
+        assertThat(json.get("episodeKeysOmitted").asLong()).isEqualTo(0);
         assertThat(json.get("incidentIds").toString()).isEqualTo("[7,8]");
         assertThat(json.get("incidentCount").asLong()).isEqualTo(2);
         assertThat(json.get("link").isNull()).isTrue();
@@ -344,8 +445,8 @@ class IncidentWebhookOperabilityTest {
                     signer,
                     Clock.fixed(T, ZoneOffset.UTC),
                     Duration.ofSeconds(3));
-            IncidentWebhookDigest digest =
-                    IncidentWebhookDigest.of(Map.of(Transition.OPEN, 2L), List.of(7L, 8L), "https://pi.example.com", T);
+            IncidentWebhookDigest digest = IncidentWebhookDigest.of(
+                    Map.of(Transition.OPEN, 2L), List.of(7L, 8L), List.of("7:1", "8:2"), "https://pi.example.com", T);
 
             Outcome outcome = real.sendDigest(digest);
 
