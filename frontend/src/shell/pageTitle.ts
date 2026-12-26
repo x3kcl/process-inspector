@@ -9,6 +9,7 @@ const PRODUCT = 'Process Inspector'
 const STATIC: ReadonlyMap<string, string> = new Map([
   ['/', 'Triage'],
   ['/search', 'Search'],
+  ['/cases/instances', 'Case instances'],
   // Every nav entry: the labels of a user who holds every grant.
   ...navEntries({
     role: 'ADMIN',

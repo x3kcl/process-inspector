@@ -322,8 +322,7 @@ search of that engine, and the case segment is the current page.
 A co-deployed CMMN case gets its own read-mostly Stage-2 route (SPEC §4 "CMMN case detail",
 [CMMN-CASE-DETAIL-PHASE-2.md](CMMN-CASE-DETAIL-PHASE-2.md)) — reached from the Stage-0
 out-of-scope drawer, the omnibox ("open the read-only case detail"), or a "Called from" link.
-The Cases page (`/cases`, §9a) lists the case definitions and sends you to the same omnibox
-for one case.
+The Cases page (`/cases`, §9a) leads there too, through the list of case instances.
 Gated to **Flowable 6.8+** (older engines are dead-letter-blind on the CMMN context —
 refused, never faked). What differs from BPMN:
 
@@ -341,12 +340,18 @@ refused, never faked). What differs from BPMN:
 
 ## 9a. Cases (`/cases`)
 
-The door to CMMN. The page lists **case definitions**, not case instances: the latest version
-of every case definition on the engines that offer CMMN (key, version, engine, name, running
-count), with links to the definition and to its versions page. There is no list of case
-instances: to open one case, paste its id into the ID box in the header (the omnibox). An engine without CMMN is named on the page ("CMMN cases are not available on this
-engine"), and when none of your engines offers CMMN the page says so instead of showing an
-empty table.
+The door to CMMN. The page lists **case definitions**: the latest version of every case definition
+on the engines that offer CMMN (key, version, engine, name, running count), with links to the
+definition and to its versions page. An engine without CMMN is named on the page ("CMMN cases are
+not available on this engine"), and when none of your engines offers CMMN the page says so instead
+of showing an empty table.
+
+**To find a case**, click the running count of its definition, or "All case instances". The list
+(`/cases/instances`) shows the newest cases first; filter by state (running or ended), engine, case
+definition key and business key (both exact), and click a case id to open its page. The running count
+counts one version, so its list holds that version only: "Show all versions" widens it. If the list
+is empty it says what was searched, and an engine that could not be read is named. If you already
+have the id of a case, paste it into the ID box in the header (the omnibox).
 
 ## 10. Bulk operations & the operations drawer
 
