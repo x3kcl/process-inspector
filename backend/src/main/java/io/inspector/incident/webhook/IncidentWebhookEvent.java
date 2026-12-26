@@ -44,7 +44,9 @@ public record IncidentWebhookEvent(
         REGRESSED,
         RESOLVED,
         /** A human reopened an episode whose RESOLVED event was already sent. */
-        REOPENED
+        REOPENED,
+        /** An acknowledged error group grew past its acknowledged count; once per acknowledgement. */
+        GREW
     }
 
     /** {@code <incidentId>:<episodeId>}: every {@code dedupKey} of one episode starts with it. */
@@ -70,6 +72,8 @@ public record IncidentWebhookEvent(
                     case OPEN, REGRESSED -> episode.getStartedAt();
                     case RESOLVED -> episode.getEndedAt();
                     case REOPENED -> now;
+                    case GREW ->
+                        throw new IllegalArgumentException("GREW belongs to an acknowledgement, not to an episode");
                 };
         String link = linkBaseUrl == null || linkBaseUrl.isBlank()
                 ? null

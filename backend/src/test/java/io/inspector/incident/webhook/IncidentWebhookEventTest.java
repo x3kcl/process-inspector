@@ -69,7 +69,7 @@ class IncidentWebhookEventTest {
     }
 
     @ParameterizedTest
-    @EnumSource(Transition.class)
+    @EnumSource(value = Transition.class, mode = EnumSource.Mode.EXCLUDE, names = "GREW") // keyed by the ack
     void dedupKeyIsIncidentEpisodeAndTransition(Transition transition) {
         assertThat(event(transition).dedupKey()).isEqualTo("7:3:" + transition.name());
     }

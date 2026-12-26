@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.Instant;
 
 /**
@@ -61,6 +62,9 @@ public class ErrorGroupAck {
     /** Highest FAILING definition version in the slice at ack time; null when unparsable. */
     @Column(name = "acknowledged_max_version", updatable = false)
     private Integer acknowledgedMaxVersion;
+
+    @Transient // RED stub (#977)
+    private Instant webhookGrewSentAt;
 
     protected ErrorGroupAck() {
         // JPA
@@ -137,6 +141,10 @@ public class ErrorGroupAck {
 
     public Integer getAcknowledgedMaxVersion() {
         return acknowledgedMaxVersion;
+    }
+
+    public Instant getWebhookGrewSentAt() {
+        return webhookGrewSentAt;
     }
 
     /** A fresh detached copy (new row on re-insert) for audit-failure compensation. */

@@ -8,6 +8,7 @@ import io.inspector.incident.IncidentState;
 import io.inspector.incident.webhook.IncidentWebhookEvent.Transition;
 import io.inspector.incident.webhook.IncidentWebhookSender.Outcome;
 import io.inspector.snapshot.AggregationSampledEvent;
+import io.inspector.triage.ErrorGroupGrowth;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -96,6 +97,18 @@ public class IncidentWebhookDispatcher {
                 new IncidentWebhookProperties(null, null, null, null, null, 0));
     }
 
+    /** Without the growth of acknowledged groups: ledger transitions only. */
+    IncidentWebhookDispatcher(
+            IncidentWebhookConfig config,
+            IncidentWebhookSender sender,
+            IncidentEpisodeRepository episodes,
+            IncidentRepository incidents,
+            Clock clock,
+            MeterRegistry metrics,
+            IncidentWebhookProperties properties) {
+        this(config, sender, episodes, incidents, clock, metrics, properties, null);
+    }
+
     @Autowired
     public IncidentWebhookDispatcher(
             IncidentWebhookConfig config,
@@ -104,7 +117,8 @@ public class IncidentWebhookDispatcher {
             IncidentRepository incidents,
             Clock clock,
             MeterRegistry metrics,
-            IncidentWebhookProperties properties) {
+            IncidentWebhookProperties properties,
+            ErrorGroupGrowth growth) {
         this.config = config;
         this.sender = sender;
         this.episodes = episodes;
