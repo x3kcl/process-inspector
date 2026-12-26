@@ -267,6 +267,10 @@ jobs:
           - profile: migration-findings
             composeProfiles: "flowable-6,flowable-7,postgres"
             itClass: JobsExplorerPagingIT
+          # Case list (#991): filters, order and paging of case instances on 6.8 and 7.1.
+          - profile: migration-findings
+            composeProfiles: "flowable-6,flowable-7,postgres"
+            itClass: CaseInstanceListIT
           # The same on 6.3.1 (no route history: timing inference), its own leg so the legacy job
           # name above stays as the ruleset has it.
           - profile: legacy
