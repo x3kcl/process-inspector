@@ -273,7 +273,7 @@ Mitigations:
 - **Sanitize and cap:** strip control characters and CR/LF (the existing ingest rule,
   OPERATIONS §7), collapse whitespace, cap per field (business key 200 chars, exception first
   line 500, variable value per §5.3), mark `clipped`. Full stack traces are not offered in v1.
-- **No links to follow:** the `telemetryUrl` and any engine base URL are omitted; explain-status
+- **No links to follow:** the `telemetryUrl`, the `traceUrl` and any engine base URL are omitted; explain-status
   legs carry the whitelisted resource **path** only, not the engine's internal host.
 - **Fixed tool set, fixed input shapes:** every argument is schema-validated; an injected
   "instance id" still has to pass `SAFE_ID`, the engine-slug regex and the caller's grants.

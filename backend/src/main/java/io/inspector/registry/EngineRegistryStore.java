@@ -232,7 +232,7 @@ public class EngineRegistryStore {
         }
         validateUrl(w.baseUrl(), w.environment());
         validateAuth(w);
-        validateTemplate(w);
+        validateTemplates(w);
 
         AuditEntry entry =
                 audit.beginPending(actorName, id, w.tenantId(), id, ACTION_ADD, reason, null, writePayload(null, w));
@@ -256,7 +256,7 @@ public class EngineRegistryStore {
         EngineRegistryRow row = requireRow(id);
         validateUrl(w.baseUrl(), w.environment());
         validateAuth(w);
-        validateTemplate(w);
+        validateTemplates(w);
 
         Map<String, Object> before = rowPayload(row);
         AuditEntry entry =
@@ -640,10 +640,12 @@ public class EngineRegistryStore {
         }
     }
 
-    /** The telemetry link ends in an href: refuse an unsafe template BEFORE any audit/write (P-73a). */
-    private void validateTemplate(RegistryWrite w) {
+    /** Both links end in an href: refuse an unsafe template BEFORE any audit/write (P-73a, P-73b). */
+    private void validateTemplates(RegistryWrite w) {
         try {
-            UrlTemplateValidator.validateTelemetry("telemetry-url-template", w.telemetryUrlTemplate(), w.environment());
+            UrlTemplateValidator.validateTelemetry(
+                    UrlTemplateValidator.LOGS, w.telemetryUrlTemplate(), w.environment());
+            UrlTemplateValidator.validateTelemetry(UrlTemplateValidator.TRACES, w.traceUrlTemplate(), w.environment());
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
@@ -664,6 +666,7 @@ public class EngineRegistryStore {
         row.setAccentColor(w.accentColor());
         row.setTenantId(w.tenantId());
         row.setTelemetryUrlTemplate(w.telemetryUrlTemplate());
+        row.setTraceUrlTemplate(w.traceUrlTemplate());
         row.setAuthType(Auth.Type.fromWire(w.authType()).wire());
         row.setAuthUsername(w.authUsername());
         row.setPasswordRef(w.passwordRef());
@@ -694,6 +697,8 @@ public class EngineRegistryStore {
         p.put("environment", row.getEnvironment());
         p.put("mode", row.getMode());
         p.put("lifecycle", row.getLifecycle());
+        p.put("telemetryUrlTemplate", row.getTelemetryUrlTemplate());
+        p.put("traceUrlTemplate", row.getTraceUrlTemplate());
         p.put("authType", row.getAuthType());
         p.put("authUsername", row.getAuthUsername());
         p.put("passwordRef", row.getPasswordRef());
@@ -712,6 +717,8 @@ public class EngineRegistryStore {
         after.put("name", w.name());
         after.put("baseUrl", w.baseUrl());
         after.put("environment", w.environment() != null ? w.environment().name() : null);
+        after.put("telemetryUrlTemplate", w.telemetryUrlTemplate());
+        after.put("traceUrlTemplate", w.traceUrlTemplate());
         after.put("authType", w.authType());
         after.put("authUsername", w.authUsername());
         after.put("passwordRef", w.passwordRef());

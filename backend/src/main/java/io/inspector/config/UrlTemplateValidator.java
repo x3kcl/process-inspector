@@ -17,9 +17,17 @@ import java.util.regex.Pattern;
  */
 public final class UrlTemplateValidator {
 
-    /** The placeholders a telemetry link template may use (SPEC §4). */
+    /** The two per-engine templates, by setting name: the "open logs" and the "open traces" link. */
+    public static final String LOGS = "telemetry-url-template";
+
+    public static final String TRACES = "trace-url-template";
+
+    /**
+     * The placeholders either template may use (SPEC §4). {@code {instanceId}} is the short form of
+     * {@code {processInstanceId}}; {@code {from}} and {@code {to}} are the failure time ± 15 minutes.
+     */
     public static final Set<String> TELEMETRY_TOKENS =
-            Set.of("processInstanceId", "executionId", "businessKey", "failureTime");
+            Set.of("processInstanceId", "instanceId", "executionId", "businessKey", "failureTime", "from", "to");
 
     // scheme "://" authority, then the rest. The authority is a plain host (name, IPv4 or bracketed
     // IPv6) with an optional port: no userinfo, no placeholder, no backslash or percent tricks.
@@ -68,8 +76,8 @@ public final class UrlTemplateValidator {
     }
 
     /** The boot-time form: the message names the engine, so a bad YAML entry is found at once. */
-    public static void forEngine(String engineId, String template, EngineEnvironment environment) {
-        validateTelemetry("engine '" + engineId + "' telemetry-url-template", template, environment);
+    public static void forEngine(String engineId, String setting, String template, EngineEnvironment environment) {
+        validateTelemetry("engine '" + engineId + "' " + setting, template, environment);
     }
 
     private static String sorted(Set<String> tokens) {

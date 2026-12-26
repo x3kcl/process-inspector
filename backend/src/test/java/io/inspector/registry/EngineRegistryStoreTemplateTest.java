@@ -65,8 +65,8 @@ class EngineRegistryStoreTemplateTest {
 
     private static RegistryWrite write(String id, EngineEnvironment env, String template) {
         return new RegistryWrite(
-                id, "Name", BASE_URL, env, null, null, template, "none", null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+                id, "Name", BASE_URL, env, null, null, template, null, "none", null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static EngineRegistryRow existingRow(String id) {

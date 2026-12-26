@@ -628,10 +628,13 @@ gap here: [link]" is the ticket-handover primitive.
   exception first line, deepest cause (when it says more than that line), failing activity,
   failure time, deep link — one click, plain text.
 - **External telemetry links**: workflow state is half the incident picture; APM/logs are
-  the other half. Each engine's registry entry may configure a **telemetry URL template**
-  (Kibana/Datadog/Splunk/Grafana) with `{processInstanceId}`, `{executionId}`,
-  `{businessKey}`, `{failureTime}` placeholders; the vitals header and the Errors & Jobs tab
-  render "open logs" deep links from it. Absent template → no link (never a broken guess).
+  the other half. Each engine's registry entry may configure a **telemetry URL template** for
+  logs (Kibana/Datadog/Splunk/Grafana) and a second **trace URL template** (Tempo/Jaeger/APM),
+  both with `{processInstanceId}` (short: `{instanceId}`), `{executionId}`, `{businessKey}`,
+  `{failureTime}`, `{from}` and `{to}` placeholders; the vitals header renders "open logs" and
+  "open traces" deep links from them. `{from}`/`{to}` are the failure time minus and plus 15
+  minutes, as UTC ISO-8601 instants, and are empty when the instance has no failure time.
+  Absent template → no link (never a broken guess). Both are editable in the engine admin form.
 - **Compare with sibling** (v1.x, §5.2): from a failed instance, one click diffs it against
   a successful instance of the same definition version.
 - **Disabled ≠ removed** (#248): the detail route of a registered-but-`disabled` engine

@@ -45,6 +45,17 @@ class EngineRegistryMapperTemplateTest {
     }
 
     @Test
+    void anUnsafeTraceTemplateDropsOnlyTheTraceLink() {
+        EngineRegistryRow row = storedRow("https://logs.example/?pi={instanceId}");
+        row.setTraceUrlTemplate("http://traces.example/?pi={instanceId}"); // a PROD row: https only
+
+        EngineConfig config = EngineRegistryMapper.toEngineConfig(row);
+
+        assertThat(config.traceUrlTemplate()).isNull();
+        assertThat(config.telemetryUrlTemplate()).isEqualTo("https://logs.example/?pi={instanceId}");
+    }
+
+    @Test
     void aStoredRowWithAGoodTemplateKeepsIt() {
         EngineConfig config =
                 EngineRegistryMapper.toEngineConfig(storedRow("https://logs.example/?pi={processInstanceId}"));

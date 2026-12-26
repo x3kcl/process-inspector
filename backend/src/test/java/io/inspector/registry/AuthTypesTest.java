@@ -59,6 +59,7 @@ class AuthTypesTest {
                 null,
                 null,
                 null,
+                null,
                 type,
                 null,
                 null,

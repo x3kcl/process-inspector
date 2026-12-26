@@ -213,11 +213,14 @@ inspector:
       enabled: true
       tenant-id: ""                  # OPTIONAL: pin this registration to one tenant
       actuator-url: ""               # OPTIONAL: real executor metrics when exposed; never required
-      telemetry-url-template: ""     # OPTIONAL: APM/logs deep-link, e.g.
+      telemetry-url-template: ""     # OPTIONAL: logs deep-link ("open logs"), e.g.
                                      # "https://kibana/app/discover#/?_a=(query:'{processInstanceId}')"
-                                     # placeholders: {processInstanceId} {executionId} {businessKey} {failureTime}
+                                     # placeholders: {processInstanceId} (or {instanceId}) {executionId}
+                                     # {businessKey} {failureTime} {from} {to}; from/to = failure time
+                                     # -/+ 15 min as UTC ISO-8601, empty when nothing failed
                                      # checked at boot and on registry add/edit: https (http only outside
                                      # prod), a fixed host without credentials, no other {placeholder}
+      trace-url-template: ""         # OPTIONAL: traces deep-link ("open traces"); same placeholders + checks
       forward-user-header: false     # OPTIONAL: send X-Forwarded-User for engine-side attribution (§6)
       auth:
         type: basic                  # basic | bearer | none

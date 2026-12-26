@@ -36,9 +36,12 @@ import io.inspector.dto.InstanceTimeline.TimelineActivity;
 import io.inspector.dto.InstanceVariables;
 import io.inspector.dto.InstanceVariables.VariableDto;
 import io.inspector.registry.EngineCapabilities;
+import io.inspector.registry.EngineHealthService;
 import io.inspector.registry.EngineRegistry;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -85,6 +88,9 @@ public class InstanceDetailService {
 
     /** Backstop over depth×breadth so a pathological tree cannot flood the BFF or the UI. */
     public static final int HIERARCHY_MAX_RENDERED_NODES = 500;
+
+    /** Half of the time window a log or trace link opens around the failure (#976). */
+    private static final Duration LINK_WINDOW = Duration.ofMinutes(15);
 
     private static final ObjectMapper SIZER = new ObjectMapper();
 
@@ -204,6 +210,7 @@ public class InstanceDetailService {
 
         String definitionId = historic.processDefinitionId();
         Protection protection = protectionOf(engine.id(), instanceId);
+        String failureTime = whyStuck != null ? whyStuck.failureTime() : null;
         return new InstanceDetail(
                 engine.id() + ":" + instanceId,
                 engine.id(),
@@ -221,11 +228,8 @@ public class InstanceDetailService {
                 flags,
                 flags.primaryStatus(),
                 historic.superProcessInstanceId(),
-                renderTelemetryUrl(
-                        engine.telemetryUrlTemplate(),
-                        instanceId,
-                        historic.businessKey(),
-                        whyStuck != null ? whyStuck.failureTime() : null),
+                renderTelemetryUrl(engine.telemetryUrlTemplate(), instanceId, historic.businessKey(), failureTime),
+                renderTelemetryUrl(engine.traceUrlTemplate(), instanceId, historic.businessKey(), failureTime),
                 current,
                 whyStuck,
                 waitingFor,
@@ -311,15 +315,22 @@ public class InstanceDetailService {
     }
 
     /**
-     * The "open logs" deep link (SPEC §4): the engine's OPTIONAL telemetry URL template
-     * with placeholder VALUES url-encoded in place. Absent template → null → no link,
+     * The "open logs" / "open traces" deep link (SPEC §4): one of the engine's OPTIONAL URL
+     * templates with placeholder VALUES url-encoded in place. Absent template → null → no link,
      * never a broken guess. {@code {executionId}} renders empty at instance level — most
-     * APM queries treat an empty term as a no-op filter.
+     * APM queries treat an empty term as a no-op filter. {@code {from}} and {@code {to}} are the
+     * failure time ± {@link #LINK_WINDOW} as UTC instants, empty when nothing failed.
      */
     static String renderTelemetryUrl(
             String template, String processInstanceId, String businessKey, String failureTime) {
         if (template == null || template.isBlank()) return null;
+        Instant failedAt = EngineHealthService.parseFlowableDate(failureTime);
+        String from = failedAt == null ? null : failedAt.minus(LINK_WINDOW).toString();
+        String to = failedAt == null ? null : failedAt.plus(LINK_WINDOW).toString();
         return template.replace("{processInstanceId}", encodeValue(processInstanceId))
+                .replace("{instanceId}", encodeValue(processInstanceId))
+                .replace("{from}", encodeValue(from))
+                .replace("{to}", encodeValue(to))
                 .replace("{executionId}", "")
                 .replace("{businessKey}", encodeValue(businessKey))
                 .replace("{failureTime}", encodeValue(failureTime));

@@ -71,7 +71,8 @@ public final class EngineRegistryMapper {
                 row.getAccentColor(),
                 enabled,
                 row.getTenantId(),
-                storedTemplate(row, environment),
+                storedTemplate(row, UrlTemplateValidator.LOGS, row.getTelemetryUrlTemplate(), environment),
+                storedTemplate(row, UrlTemplateValidator.TRACES, row.getTraceUrlTemplate(), environment),
                 auth,
                 mode,
                 timeouts,
@@ -87,13 +88,14 @@ public final class EngineRegistryMapper {
 
     /**
      * A row saved before the template rule existed (P-73a) must not fail the whole registry load:
-     * the engine loads without its telemetry link, and the log says which template to fix. New
+     * the engine loads without that link, and the log says which template to fix. New
      * writes never get here with a bad template — {@code EngineRegistryStore} refuses them.
      */
-    private static String storedTemplate(EngineRegistryRow row, EngineEnvironment environment) {
+    private static String storedTemplate(
+            EngineRegistryRow row, String setting, String template, EngineEnvironment environment) {
         try {
-            UrlTemplateValidator.forEngine(row.getId(), row.getTelemetryUrlTemplate(), environment);
-            return row.getTelemetryUrlTemplate();
+            UrlTemplateValidator.forEngine(row.getId(), setting, template, environment);
+            return template;
         } catch (IllegalArgumentException e) {
             log.warn("Telemetry link dropped for a stored registry row: {}", e.getMessage());
             return null;
@@ -117,6 +119,7 @@ public final class EngineRegistryMapper {
         row.setAccentColor(engine.accentColor());
         row.setTenantId(engine.tenantId());
         row.setTelemetryUrlTemplate(engine.telemetryUrlTemplate());
+        row.setTraceUrlTemplate(engine.traceUrlTemplate());
 
         Auth auth = engine.auth();
         row.setAuthType(auth != null ? auth.type().wire() : Auth.Type.none.wire());

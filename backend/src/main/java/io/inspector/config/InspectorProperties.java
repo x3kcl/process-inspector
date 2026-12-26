@@ -739,8 +739,9 @@ public record InspectorProperties(
             boolean enabled,
             // No constraint: optional tenant pin; blank means unscoped.
             String tenantId,
-            // OPTIONAL APM/logs deep-link template (SPEC §4); absent → no link. Checked in the constructor.
+            // OPTIONAL deep-link templates (SPEC §4): logs, traces. Absent → no link. Checked in the constructor.
             String telemetryUrlTemplate,
+            String traceUrlTemplate,
             @Valid Auth auth,
             // No constraint: enum; null defaults to READ_WRITE.
             EngineMode mode,
@@ -775,7 +776,8 @@ public record InspectorProperties(
             String metricsUrl) {
 
         public EngineConfig {
-            UrlTemplateValidator.forEngine(id, telemetryUrlTemplate, environment);
+            UrlTemplateValidator.forEngine(id, UrlTemplateValidator.LOGS, telemetryUrlTemplate, environment);
+            UrlTemplateValidator.forEngine(id, UrlTemplateValidator.TRACES, traceUrlTemplate, environment);
         }
 
         public AuditPayloadMode auditPayloadOrDefault() {

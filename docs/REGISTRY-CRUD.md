@@ -451,6 +451,7 @@ CREATE TABLE engine_registry (
     accent_color  text,
     tenant_id     text,
     telemetry_url_template text,
+    trace_url_template text,         -- V32: the "open traces" link
     auth_type     text NOT NULL CHECK (auth_type IN ('basic','bearer','none','oauth2-client-credentials','custom-header')),
     auth_username text,
     password_ref  text,          -- env-var NAME only, never a secret value
@@ -489,7 +490,8 @@ CREATE INDEX idx_engine_registry_live ON engine_registry (lifecycle) WHERE remov
   `EngineHealthService` result the header strip uses — distinct from "health pending" (not
   yet checked) and from a `disabled` row's policy-state badge, so "not failing" is never
   confused with "confirmed healthy just now".
-- **Add/Edit form**: typed fields matching `EngineConfig`; live SSRF validation with the
+- **Add/Edit form**: typed fields matching `EngineConfig`, including the two link templates
+  (logs, traces); live SSRF validation with the
   rule-named failure copy; secret entered as a **ref name** with a present/absent indicator;
   env band on the confirm; the prod enable-read-write path carries the typed-token + four-eyes
   UI already built for tier-3.

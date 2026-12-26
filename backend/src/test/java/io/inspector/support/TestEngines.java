@@ -15,7 +15,7 @@ import io.inspector.config.InspectorProperties.Timeouts;
  * <p>Test-support consolidation (F5, issue #90): the named factories below cover the common
  * shapes and stay unchanged for their ~60 existing call sites; {@link #builder(String, String)}
  * is the escape hatch for a fixture needing a field none of them expose (lifecycle,
- * deepPagingMaxDepth, maxPageSize, dlqScanCap, alarmThresholds, telemetryUrlTemplate,
+ * deepPagingMaxDepth, maxPageSize, dlqScanCap, alarmThresholds, telemetryUrlTemplate, traceUrlTemplate,
  * auditPayload, accentColor, a non-default name, or {@code enabled=false}) — a fluent builder
  * with named setters instead of one more positional overload, so a NEW {@code EngineConfig}
  * field never means a NEW {@code TestEngines} method.
@@ -69,6 +69,7 @@ public final class TestEngines {
         private boolean enabled = true;
         private String tenantId;
         private String telemetryUrlTemplate;
+        private String traceUrlTemplate;
         private Auth auth;
         private EngineMode mode;
         private Timeouts timeouts;
@@ -113,6 +114,11 @@ public final class TestEngines {
 
         public Builder telemetryUrlTemplate(String telemetryUrlTemplate) {
             this.telemetryUrlTemplate = telemetryUrlTemplate;
+            return this;
+        }
+
+        public Builder traceUrlTemplate(String traceUrlTemplate) {
+            this.traceUrlTemplate = traceUrlTemplate;
             return this;
         }
 
@@ -176,6 +182,7 @@ public final class TestEngines {
                     enabled,
                     tenantId,
                     telemetryUrlTemplate,
+                    traceUrlTemplate,
                     auth,
                     mode,
                     timeouts,
