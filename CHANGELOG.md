@@ -23,7 +23,12 @@ v0.12.1 was not released; its fixes are part of this version.
   trace, retry and fire per row (#922), retry of selected jobs (#981), saved and shared views
   (#982).
 - **Cases page** (`/cases`) (#905), a Definitions page that shows which definitions fail most
-  (#912, #913), and filters in the URL on every list page (#865 to #917).
+  (#912, #913), and filters in the URL on every list page (#865 to #917). The Running count on
+  the Cases page opens a list of the case instances (#991).
+- **Tasks**: an unassigned task shows its candidate users and groups (#992).
+- **Search**: "business key contains" ignores upper and lower case on Flowable 7.1 and 8.0. On
+  older engines it still counts, and the result names those engines (#997). The header box leads
+  with the business-key search when no id matches (#998).
 - **Outbound**: a signed incident webhook, off unless configured (#949, #950, #951), with a
   digest in a storm; a resolve is always sent on its own (#978), and an acknowledged error group
   that grows again is reported (#977). Fleet and incident gauges with alert rules (#946, #947).
@@ -33,7 +38,12 @@ v0.12.1 was not released; its fixes are part of this version.
   and the deepest cause in the error banner (#960, #961), current activity in search results
   when you filter by definition (#891).
 - **Retry tells the truth**: the outcome stays visible, and a retry that fails again is shown
-  (#849).
+  (#849), also in the audit log (#1000). The result of a group retry or a history delete shows
+  where it was started (#994).
+- **Housekeeping** names the engines that lose history, lists the first matches, offers "starts
+  with" for the business key, and mentions production only when a production case matches (#993).
+- **Audit log** names the target of configuration actions, such as the protected instance (#995);
+  "Copy for ticket" includes the latest note and actions (#999).
 - **Migration**: on Flowable 8.0 the engine's own validation is shown next to the static check
   (#967, #968, #969); a changed multi-instance setup is a finding (#970).
 - **Usability and accessibility**: grouped navigation that folds on narrow screens (#870, #932,
@@ -43,7 +53,7 @@ v0.12.1 was not released; its fixes are part of this version.
   fixes through Spring Boot 4.2.1 (#827, #925). The published v0.12.0 images still carry
   CVE-2026-118028 and CVE-2026-59414.
 - **Fix**: editing an engine in the admin form no longer deletes its tenant pin, timeouts,
-  limits and alarm thresholds (#987).
+  limits and alarm thresholds (#987), and the engine lists keep their order after an edit (#1001).
 - `docs/CONFIGURATION.md` lists every setting (#939, #940).
 
 ### Upgrade notes
@@ -64,6 +74,8 @@ v0.12.1 was not released; its fixes are part of this version.
   as `R-SAFE-05` finds only entries from before the upgrade.
 - **Saved views belong to a page** (#982). Existing views stay views of the search page. API
   clients of `/api/views` and `/api/team-views` should read the new `page` field.
+- **The audit CSV has a new last column `target`** (#995). An import with a fixed column count needs
+  a change.
 - **Database roles**: if you use `deploy/sql/audit-roles.sql`, run it again after the upgrade; it
   now covers every operational table (#918).
 - Schema: V30 to V33, applied at start.
