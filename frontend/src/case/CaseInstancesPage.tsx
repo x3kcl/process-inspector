@@ -2,7 +2,7 @@
 // the Cases page opens it for one definition version. Filters live in the URL (state, engine, key,
 // definition, businessKey, sort); the engine applies them. An engine that was not read, ignored a
 // filter or has no CMMN is named, never counted as empty.
-import { keepPreviousData, useInfiniteQuery, type InfiniteData } from '@tanstack/react-query'
+import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
@@ -165,7 +165,6 @@ export function CaseInstancesPage() {
       if (data === undefined) throw new ApiError(response.status, error)
       return data
     },
-    placeholderData: keepPreviousData,
   })
   const columns = useMemo(() => (state === 'ended' ? [...COLUMNS, ENDED] : COLUMNS), [state])
   const engineIds = new Set((engines.data ?? []).flatMap((dto) => (dto.id == null ? [] : [dto.id])))
