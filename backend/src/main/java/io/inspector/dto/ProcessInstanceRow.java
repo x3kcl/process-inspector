@@ -35,7 +35,12 @@ public record ProcessInstanceRow(
         String startTime,
         String endTime,
         String failureTime,
-        String currentActivityOrError, // dead-letter/failing-job exception snippet when present
+        /**
+         * The dead-letter/failing-job exception snippet when present. On an ACTIVE row of a search
+         * with a definition key: the open user task(s), "name (assignee)" (#891). Null = nothing
+         * read, never "nothing open": the task query is capped and sees user tasks only.
+         */
+        String currentActivityOrError,
         /**
          * R-SAFE-05 marker for the bulk bar: true = in the protected registry (bulk
          * auto-excludes it, badge shown). null = protection store unreachable (unknown —
@@ -73,6 +78,30 @@ public record ProcessInstanceRow(
                 failureTime,
                 currentActivityOrError,
                 isProtected,
+                terminationReason);
+    }
+
+    public ProcessInstanceRow withCurrentActivity(String activity) {
+        return new ProcessInstanceRow(
+                compositeId,
+                engineId,
+                engineName,
+                engineColor,
+                processInstanceId,
+                businessKey,
+                superProcessInstanceId,
+                processDefinitionKey,
+                processDefinitionName,
+                definitionVersion,
+                tenantId,
+                scopeType,
+                status,
+                flags,
+                startTime,
+                endTime,
+                failureTime,
+                activity,
+                protectedInstance,
                 terminationReason);
     }
 }

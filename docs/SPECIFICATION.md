@@ -494,7 +494,10 @@ Answers "what is broken, how much, where" in zero keystrokes:
   query language, which Flowable's query REST cannot honestly execute — rejected, §11).
 - Grid: AG Grid; default column order (#954): Open, Status (chip + badges), Definition +
   **version**, Current Activity / Error snippet, **Failure Time**, Engine (env-colored badge),
-  Protected, Process ID, Business Key, Start Time; plus the notes marker. Snapshot header:
+  Protected, Process ID, Business Key, Start Time; plus the notes marker. With a definition key
+  filter an ACTIVE row shows its open user task ("Income verification (kermit)", #891), from one
+  task query per engine capped at the engine's page size; past the cap the cell stays empty, and an
+  empty cell never claims that nothing is open. Snapshot header:
   "as of 14:32:05 · Refresh"; auto-refresh is
   opt-in and **suspends while rows are selected**.
 - Partial results: slim amber banner ("2 of 3 engines · billing-prod: timeout [Retry]");
