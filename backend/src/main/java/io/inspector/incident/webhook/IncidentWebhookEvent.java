@@ -47,6 +47,11 @@ public record IncidentWebhookEvent(
         REOPENED
     }
 
+    /** {@code <incidentId>:<episodeId>}: every {@code dedupKey} of one episode starts with it. */
+    static String episodeKey(IncidentEpisode episode) {
+        return episode.getIncidentId() + ":" + episode.getId();
+    }
+
     public static IncidentWebhookEvent of(
             Incident incident, IncidentEpisode episode, Transition transition, String linkBaseUrl, Instant now) {
         Map<String, Long> counts = new TreeMap<>();

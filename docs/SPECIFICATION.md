@@ -1622,9 +1622,10 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   webhook event per transition (OPEN, REGRESSED, RESOLVED, REOPENED), at most one per episode
   and transition, when `inspector.incident-webhook` is configured (above
   `inspector.incident-webhook.storm-cap-per-minute`, default 20, one digest event replaces the
-  cycle's single events, RESOLVED included; 0 turns the digest off): whitelisted payload, URL
-  and secret by env ref, https to an allowlisted host only, three tries, never blocks the
-  ledger (OPERATIONS §5).
+  cycle's single opening events and names their episodes; RESOLVED is always sent as a single
+  event, at most the cap per cycle; 0 turns the digest off): whitelisted payload, URL and
+  secret by env ref, https to an allowlisted host only, three tries, never blocks the ledger
+  (OPERATIONS §5).
 - **Watchlist** (R-BAU-05, v1.x): per-user pinned composite IDs as a landing panel with
   changed-since-last-seen indication; with the start-of-shift delta ("changes since
   <marker>") and future maintenance snapshots, it shares ONE count-snapshot store.

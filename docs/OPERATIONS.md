@@ -284,7 +284,7 @@ and `REOPENED` (a human undid a resolve that was already announced).
 | `inspector.incident-webhook.egress-allowlist` (`INSPECTOR_INCIDENT_WEBHOOK_EGRESS_ALLOWLIST`, comma list) | Host globs and CIDRs the webhook may reach. Its own list: the engine allowlist does not count. Empty permits nothing. |
 | `inspector.incident-webhook.egress-ports` (`INSPECTOR_INCIDENT_WEBHOOK_EGRESS_PORTS`, comma list) | Allowed ports. Empty: any port on an allowlisted host. |
 | `inspector.incident-webhook.link-base-url` (`INSPECTOR_INCIDENT_WEBHOOK_LINK_BASE_URL`) | Public URL of this inspector, for the deep link in the payload. Empty: no link. |
-| `inspector.incident-webhook.storm-cap-per-minute` (`INSPECTOR_INCIDENT_WEBHOOK_STORM_CAP_PER_MINUTE`, default 20) | Single events per minute before pending transitions go out as one digest. 0: no digest. |
+| `inspector.incident-webhook.storm-cap-per-minute` (`INSPECTOR_INCIDENT_WEBHOOK_STORM_CAP_PER_MINUTE`, default 20) | Single opening events per minute before the pending ones go out as one digest; also the most `RESOLVED` events per cycle. 0: no digest. |
 
 Rules:
 
@@ -311,12 +311,15 @@ Rules:
   the cycle's run and is tried again on the next one. An event that could not be delivered
   within 24 hours is given up. Episodes that existed before V30 are not
   announced; a resolve of an episode that was live then is.
-- Storm cap (P-71b): at most `storm-cap-per-minute` single events per minute (the minute
-  starts with the first cycle after the last one ended). When a cycle finds more pending
-  transitions than the minute has left, it sends ONE digest event for all of them (up to 500
-  per kind and cycle) and no single events; their markers are set only after the digest got a
-  2xx answer, so a failed digest loses nothing. With the cap at 0 there is no digest and a
-  cycle sends up to 20 events.
+- Storm cap (P-71b): at most `storm-cap-per-minute` single opening events (`OPEN`,
+  `REGRESSED`, `REOPENED`) per minute (the minute starts with the first cycle after the last
+  one ended). When a cycle finds more pending openings than the minute has left, it sends ONE
+  digest event for all of them (up to 500 new episodes and 500 reopens per cycle) instead of
+  the single events; their markers are set only after the digest got a 2xx answer, so a failed
+  digest loses nothing. With the cap at 0 there is no digest and a cycle sends up to 20 events.
+- `RESOLVED` is never put into a digest (P-71d): every resolve is a single event, sent after
+  the openings of its cycle, at most `storm-cap-per-minute` per cycle; the rest follows on the
+  next cycles. Resolves do not use up the cap of the openings.
 - Every delivery result is counted in `incident_webhook_events_total{result="sent"|"failed"}`
   (a single event or a digest counts once, after its last try). The alert
   `IncidentWebhookFailing` fires on failures (RUNBOOK §7).
@@ -342,18 +345,21 @@ Digest payload (the complete list; it carries no message, exception class or eng
 |---|---|
 | `dedupKey` | `digest:<occurredAt>`. |
 | `transition` | Always `DIGEST`: how a receiver tells a digest from a single event. |
-| `total`, `counts` | Transitions in this digest, and the same per transition (`OPEN`, `REGRESSED`, `RESOLVED`, `REOPENED`; 0 included). |
+| `total`, `counts` | Transitions in this digest, and the same per transition (`OPEN`, `REGRESSED`, `RESOLVED`, `REOPENED`; 0 included, `RESOLVED` is always 0). |
 | `incidentCount`, `incidentIds` | Distinct incidents in this digest, and the ids of the first 10. |
+| `episodeKeys` | `<incidentId>:<episodeId>` of the first 100 episodes in this digest. |
+| `episodeKeysOmitted` | How many more episodes the digest covers but does not name; 0 when `episodeKeys` is complete. |
 | `link` | `<link-base-url>/incidents`, or null. |
 | `occurredAt` | ISO-8601: when the digest was built. |
 
-Receivers and the digest: a digest replaces the single events of its cycle, `RESOLVED`
-included; they are not sent later. A receiver that opens and closes its own alerts per event
-gets no `RESOLVED` for the episodes a digest covered: on `transition` = `DIGEST` it must re-read
-the incident list (the `link`, or `GET /api/incidents`), or its open alerts are closed by hand.
-A digest names no episode and at most 10 incident ids, so it cannot be mapped back to single
-alerts. To get single events only, set `storm-cap-per-minute=0`: no digest, at most 20 single
-events per cycle, the rest on the next cycles.
+Receivers and the digest: a digest replaces the single opening events of its cycle; they are
+not sent later. Each episode's `RESOLVED` still arrives as a single event. A receiver that opens
+and closes its own alerts opens one per entry of `episodeKeys`: the later `RESOLVED` has the
+`dedupKey` `<that key>:RESOLVED`. Above 100 episodes `episodeKeysOmitted` says how many openings
+are not named: a `RESOLVED` whose key the receiver does not know belongs to one of them and can
+be dropped, and the incident list (the `link`, or `GET /api/incidents`) shows what is open now.
+To get single events only, set `storm-cap-per-minute=0`: no digest, at most 20 single events per
+cycle, the rest on the next cycles.
 
 Signature (scheme `v1`): `X-Inspector-Timestamp` is the send time in epoch seconds;
 `X-Inspector-Signature` is `v1=` plus the lowercase hex HMAC-SHA256, keyed with the secret, of
@@ -396,10 +402,10 @@ target accepted (a non-2xx answer makes the Inspector try again). Point `url-ref
 and allowlist the relay's host only. Map `OPEN`/`REGRESSED`/`REOPENED` to "trigger" and
 `RESOLVED` to "resolve", keyed by `<incidentId>:<episodeId>` (the `dedupKey` without its last
 part).
-Transition `DIGEST`: forward it as one informational message and do not map it to "trigger" or
-"resolve"; its `dedupKey` is `digest:<occurredAt>` and has no incident or episode part. The
-alerts the relay opened earlier stay open after a digest (see "Receivers and the digest"
-above): let the relay re-read the incident list then, or run with `storm-cap-per-minute=0`.
+Transition `DIGEST`: its own `dedupKey` is `digest:<occurredAt>` and has no incident or episode
+part. Either map each entry of `episodeKeys` to "trigger" under that key, or forward the digest
+as one informational message; the single `RESOLVED` events arrive in both cases, so let the
+relay ignore a "resolve" for a key it never opened (see "Receivers and the digest" above).
 
 ### Inspector knobs rejected at boot (#476)
 
