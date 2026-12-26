@@ -1620,7 +1620,8 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   reason-bearing confirm dialog (destructive modal, edit-variable verify, bulk submits);
   bulk completion can fire a signed webhook (v1.x). The incident ledger sends a signed
   webhook event per transition (OPEN, REGRESSED, RESOLVED, REOPENED), at most one per episode
-  and transition, when `inspector.incident-webhook` is configured (above
+  and transition, plus one GREW event per acknowledgement when an acknowledged error group
+  grows past the resurface threshold, when `inspector.incident-webhook` is configured (above
   `inspector.incident-webhook.storm-cap-per-minute`, default 20, one digest event replaces the
   cycle's single opening events and names their episodes; RESOLVED is always sent as a single
   event, at most the cap per cycle; 0 turns the digest off): whitelisted payload, URL and

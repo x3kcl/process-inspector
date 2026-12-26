@@ -9,6 +9,7 @@ import io.inspector.incident.webhook.IncidentWebhookEvent.Transition;
 import io.inspector.incident.webhook.IncidentWebhookSender.Outcome;
 import io.inspector.snapshot.AggregationSampledEvent;
 import io.inspector.triage.ErrorGroupGrowth;
+import io.inspector.triage.ErrorGroupGrowth.Grown;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.LongConsumer;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +39,10 @@ import org.springframework.stereotype.Component;
  * transitions and a human resolve or reopen are picked up alike on the next sampler cycle, and
  * {@code IncidentLedgerService} does not know this class exists.
  *
- * <p>The marker is stamped only after the receiver answered 2xx, in the database (V30): a restart
+ * <p>One event is not a ledger transition: GREW (P-71c), once per acknowledgement of an error group
+ * that grew past its acknowledged count. {@link ErrorGroupGrowth} finds it in stored state.
+ *
+ * <p>The marker is stamped only after the receiver answered 2xx, in the database (V30, V31): a restart
  * neither re-sends nor loses an event. Delivery is at-least-once: a crash between the answer and
  * the stamp re-sends the event with the same dedup key.
  *
@@ -47,7 +52,7 @@ import org.springframework.stereotype.Component;
  * end older than 24 hours is given up.
  *
  * <p>Storm cap (P-71b): at most {@code inspector.incident-webhook.storm-cap-per-minute} single
- * opening events (OPEN, REGRESSED, REOPENED) per minute; what does not fit goes out as one
+ * opening events (OPEN, REGRESSED, REOPENED, GREW) per minute; what does not fit goes out as one
  * {@link IncidentWebhookDigest} per scan. RESOLVED is never digested (P-71d): a receiver that
  * pairs trigger and resolve gets every resolve as a single event, at most the cap per scan.
  * With the cap at 0 there is no digest and a scan sends at most {@value #BATCH_CAP} events.
@@ -70,6 +75,7 @@ public class IncidentWebhookDispatcher {
     private final IncidentWebhookSender sender;
     private final IncidentEpisodeRepository episodes;
     private final IncidentRepository incidents;
+    private final ErrorGroupGrowth growth; // null = ledger transitions only
     private final Clock clock;
     private final int stormCap;
     private final Counter sentEvents;
@@ -124,6 +130,7 @@ public class IncidentWebhookDispatcher {
         this.episodes = episodes;
         this.incidents = incidents;
         this.clock = clock;
+        this.growth = growth;
         this.stormCap = properties.stormCapPerMinute();
         this.sentEvents = counter(metrics, "sent");
         this.failedEvents = counter(metrics, "failed");
@@ -177,12 +184,20 @@ public class IncidentWebhookDispatcher {
         if (sent < 0 || (budget -= sent) == 0) {
             return;
         }
-        sendAll(episodes.findWebhookEndUnsent(cutoff, budget), END, endStamp(now), now);
+        sent = sendAll(episodes.findWebhookEndUnsent(cutoff, budget), END, endStamp(now), now);
+        if (sent < 0 || (budget -= sent) == 0) {
+            return;
+        }
+        sendGrown(unannouncedGrowth(cutoff).stream().limit(budget).toList(), now);
+    }
+
+    private List<Grown> unannouncedGrowth(Instant cutoff) {
+        return growth == null ? List.of() : growth.unannounced(cutoff);
     }
 
     /**
      * One scan under the storm cap (P-71b). The pending openings are read first. If they fit into
-     * what is left of this minute's cap they go out as single events (starts, then reopens); if
+     * what is left of this minute's cap they go out as single events (starts, reopens, growth); if
      * not, ONE digest stands for all of them and the markers are set only after the digest was
      * sent. The minute starts with the first scan after the last one ended.
      *
@@ -197,26 +212,33 @@ public class IncidentWebhookDispatcher {
         }
         List<IncidentEpisode> starts = episodes.findWebhookStartUnsent(cutoff, DIGEST_ROWS);
         List<IncidentEpisode> reopens = episodes.findWebhookReopened(DIGEST_ROWS);
+        List<Grown> grown = unannouncedGrowth(cutoff);
         List<IncidentEpisode> ends = episodes.findWebhookEndUnsent(cutoff, stormCap);
-        boolean delivered = starts.size() + reopens.size() <= stormCap - windowUsed
+        boolean delivered = starts.size() + reopens.size() + grown.size() <= stormCap - windowUsed
                 ? sendAll(starts, START, startStamp(now), now) >= 0
                         && sendAll(reopens, REOPEN, episodes::clearWebhookEndSent, now) >= 0
-                : sendDigest(starts, reopens, now);
+                        && sendGrown(grown, now)
+                : sendDigest(starts, reopens, grown, now);
         if (delivered && starts.size() < DIGEST_ROWS) {
             sendAll(ends, END, endStamp(now), now);
         }
     }
 
     /** One digest for all of these openings; stamps them and returns true only if it was sent. */
-    private boolean sendDigest(List<IncidentEpisode> starts, List<IncidentEpisode> reopens, Instant now) {
+    private boolean sendDigest(
+            List<IncidentEpisode> starts, List<IncidentEpisode> reopens, List<Grown> grown, Instant now) {
         Map<Transition, Long> counts = new EnumMap<>(Transition.class);
         starts.forEach(episode -> counts.merge(START.apply(episode), 1L, Long::sum));
         reopens.forEach(episode -> counts.merge(Transition.REOPENED, 1L, Long::sum));
+        grown.forEach(group -> counts.merge(Transition.GREW, 1L, Long::sum));
         List<IncidentEpisode> covered = new ArrayList<>(starts);
         covered.addAll(reopens);
         IncidentWebhookDigest digest = IncidentWebhookDigest.of(
                 counts,
-                covered.stream().map(IncidentEpisode::getIncidentId).toList(),
+                Stream.concat(
+                                covered.stream().map(IncidentEpisode::getIncidentId),
+                                grown.stream().map(group -> group.incident().getId()))
+                        .toList(),
                 covered.stream().map(IncidentWebhookEvent::episodeKey).toList(),
                 config.linkBaseUrl(),
                 now);
@@ -225,6 +247,7 @@ public class IncidentWebhookDispatcher {
         }
         starts.forEach(episode -> episodes.markWebhookStartSent(episode.getId(), now));
         reopens.forEach(episode -> episodes.clearWebhookEndSent(episode.getId()));
+        grown.forEach(group -> growth.markAnnounced(group, now));
         return true;
     }
 
@@ -245,6 +268,20 @@ public class IncidentWebhookDispatcher {
     private Outcome counted(Outcome outcome) {
         (outcome == Outcome.SENT ? sentEvents : failedEvents).increment();
         return outcome;
+    }
+
+    /** Sends and stamps the grown acknowledgements in order; false once a send failed. */
+    private boolean sendGrown(List<Grown> grown, Instant now) {
+        for (Grown group : grown) {
+            IncidentWebhookEvent event =
+                    IncidentWebhookEvent.grew(group.incident(), group.ackId(), config.linkBaseUrl());
+            if (counted(sender.send(event)) == Outcome.FAILED) {
+                return false;
+            }
+            growth.markAnnounced(group, now);
+            windowUsed++;
+        }
+        return true;
     }
 
     /** Sends in order and stamps each sent one; returns how many were sent, or -1 once a send failed. */

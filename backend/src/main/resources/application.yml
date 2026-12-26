@@ -339,7 +339,8 @@ inspector:
     regression-min-count: 1
     retention-days: 400
     list-cap: 500
-  # Incident webhook (P-71a, docs/OPERATIONS.md): one signed JSON event per ledger transition.
+  # Incident webhook (P-71a, docs/OPERATIONS.md): one signed JSON event per ledger transition,
+  # and one when an acknowledged error group grew (P-71c).
   # Off until BOTH refs are set. url-ref and secret-ref are the NAMES of the env vars that hold
   # the webhook URL and the HMAC secret, never the values (a set ref whose env var is empty
   # disables the hook with a boot warning). The URL must be https and its host must match

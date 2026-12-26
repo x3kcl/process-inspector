@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One storm digest (P-71b): sent instead of single events when more opening transitions (OPEN,
- * REGRESSED, REOPENED) are pending than {@code inspector.incident-webhook.storm-cap-per-minute}
+ * One storm digest (P-71b): sent instead of single events when more opening events (OPEN,
+ * REGRESSED, REOPENED, GREW) are pending than {@code inspector.incident-webhook.storm-cap-per-minute}
  * allows. RESOLVED is never in it (P-71d). The whole payload, and a whitelist: counts, incident
  * ids and episode keys only, no message, no exception class, no engine id.
  *
@@ -23,7 +23,8 @@ import java.util.Map;
  * @param incidentIds the first {@value #MAX_INCIDENT_IDS} of them, in send order
  * @param episodeKeys {@code <incidentId>:<episodeId>} of the first {@value #MAX_EPISODE_KEYS}
  *     episodes in this digest, in send order: the {@code dedupKey} of an episode's later RESOLVED
- *     event without its last part, so a receiver can match the two
+ *     event without its last part, so a receiver can match the two. A GREW event
+ *     has no episode and no resolve, so it is counted but not listed here
  * @param episodeKeysOmitted how many more episodes this digest covers but does not name
  * @param link the incident list, or null without a link base URL
  * @param occurredAt ISO-8601 instant the digest was built

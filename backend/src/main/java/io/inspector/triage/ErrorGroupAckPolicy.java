@@ -62,6 +62,11 @@ public final class ErrorGroupAckPolicy {
                 grownBy);
     }
 
+    /** Past the acknowledged total by MORE than the threshold (exactly at it is not growth). */
+    static boolean grew(long total, long acknowledgedTotal, int thresholdPct) {
+        return total * 100 > acknowledgedTotal * (100L + thresholdPct);
+    }
+
     private static String resurfaceReason(
             ErrorGroup group, List<ErrorGroupAck> rows, long acknowledgedTotal, int thresholdPct, Instant now) {
         Map<SliceKey, ErrorGroupAck> ackBySlice = new LinkedHashMap<>();
@@ -82,7 +87,7 @@ public final class ErrorGroupAckPolicy {
             }
         }
         // Grows PAST the baseline by the threshold: strictly greater than baseline·(1+pct).
-        if (group.total() * 100 > acknowledgedTotal * (100L + thresholdPct)) {
+        if (grew(group.total(), acknowledgedTotal, thresholdPct)) {
             return "grew";
         }
         for (ErrorGroupAck row : rows) {

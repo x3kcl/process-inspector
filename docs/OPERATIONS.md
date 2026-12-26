@@ -275,7 +275,9 @@ engines, `access-admin` reads the access configuration.
 
 Off by default. When configured, the BFF posts one JSON event per incident-ledger transition
 to one URL: `OPEN` (a new failure class), `REGRESSED` (a resolved class is back), `RESOLVED`
-and `REOPENED` (a human undid a resolve that was already announced).
+and `REOPENED` (a human undid a resolve that was already announced). One more event is not a
+ledger transition: `GREW` (P-71c), when an acknowledged error group grew past its acknowledged
+count by the resurface threshold (`inspector.triage.ack-resurface-threshold-pct`).
 
 | Property (env) | Meaning |
 |---|---|
@@ -306,17 +308,24 @@ Rules:
 - At most one event per episode and transition. The sent-marker is a column on
   `incident_episode` (V30), stamped after a 2xx answer: a restart does not re-send. A crash
   between the answer and the stamp re-sends once with the same `dedupKey` (at-least-once).
+- `GREW` is sent at most once per acknowledgement (marker on `error_group_ack`, V31);
+  acknowledging the group again allows one more. It is read from the acknowledgement and the
+  ledger's last observation, no engine is asked. Not sent for a resolved incident (its return is
+  `REGRESSED`), for a group not observed since it was acknowledged, or for one last observed more
+  than 24 hours ago. It has no counterpart: when the group shrinks again nothing is sent.
+  An acknowledged group that is already past its count when the hook is switched on is announced.
 - Transitions are picked up on the next sampler cycle (`inspector.snapshot.sample-interval`),
   on a thread of their own: a hanging receiver does not slow the ledger. A failed event ends
   the cycle's run and is tried again on the next one. An event that could not be delivered
   within 24 hours is given up. Episodes that existed before V30 are not
   announced; a resolve of an episode that was live then is.
 - Storm cap (P-71b): at most `storm-cap-per-minute` single opening events (`OPEN`,
-  `REGRESSED`, `REOPENED`) per minute (the minute starts with the first cycle after the last
-  one ended). When a cycle finds more pending openings than the minute has left, it sends ONE
-  digest event for all of them (up to 500 new episodes and 500 reopens per cycle) instead of
-  the single events; their markers are set only after the digest got a 2xx answer, so a failed
-  digest loses nothing. With the cap at 0 there is no digest and a cycle sends up to 20 events.
+  `REGRESSED`, `REOPENED`, `GREW`) per minute (the minute starts with the first cycle after
+  the last one ended). When a cycle finds more pending openings than the minute has left, it
+  sends ONE digest event for all of them (up to 500 new episodes and 500 reopens per cycle,
+  and every grown group) instead of the single events; their markers are set only after the
+  digest got a 2xx answer, so a failed digest loses nothing. With the cap at 0 there is no
+  digest and a cycle sends up to 20 events.
 - `RESOLVED` is never put into a digest (P-71d): every resolve is a single event, sent after
   the openings of its cycle, at most `storm-cap-per-minute` per cycle; the rest follows on the
   next cycles. Resolves do not use up the cap of the openings.
@@ -330,14 +339,14 @@ DATA-CLASSIFICATION §1):
 
 | Field | Content |
 |---|---|
-| `dedupKey` | `<incidentId>:<episodeId>:<TRANSITION>`. The same key twice is the same event. A second resolve or reopen of one episode repeats its key; `occurredAt` tells them apart. |
-| `transition` | `OPEN`, `REGRESSED`, `RESOLVED` or `REOPENED`. |
+| `dedupKey` | `<incidentId>:<episodeId>:<TRANSITION>`. The same key twice is the same event. A second resolve or reopen of one episode repeats its key; `occurredAt` tells them apart. For growth: `<incidentId>:ack-<ackId>:GREW`. |
+| `transition` | `OPEN`, `REGRESSED`, `RESOLVED`, `REOPENED` or `GREW`. |
 | `state` | The incident's state when the event was built. |
 | `signatureHash`, `exceptionClass` | The failure class (`exceptionClass` may be null). |
 | `message` | The normalized message (literals replaced), not a raw sample. |
 | `total`, `countsByEngine`, `engineIds` | Last observed total, the total per engine, the engine ids. |
 | `link` | `<link-base-url>/incidents/<id>`, or null. |
-| `occurredAt` | ISO-8601: episode start (`OPEN`, `REGRESSED`), episode end (`RESOLVED`), or when the reopen was noticed. |
+| `occurredAt` | ISO-8601: episode start (`OPEN`, `REGRESSED`), episode end (`RESOLVED`), when the reopen was noticed (`REOPENED`), or the observation that showed the growth (`GREW`). |
 
 Digest payload (the complete list; it carries no message, exception class or engine id):
 
@@ -345,9 +354,9 @@ Digest payload (the complete list; it carries no message, exception class or eng
 |---|---|
 | `dedupKey` | `digest:<occurredAt>`. |
 | `transition` | Always `DIGEST`: how a receiver tells a digest from a single event. |
-| `total`, `counts` | Transitions in this digest, and the same per transition (`OPEN`, `REGRESSED`, `RESOLVED`, `REOPENED`; 0 included, `RESOLVED` is always 0). |
+| `total`, `counts` | Transitions in this digest, and the same per transition (`OPEN`, `REGRESSED`, `RESOLVED`, `REOPENED`, `GREW`; 0 included, `RESOLVED` is always 0). |
 | `incidentCount`, `incidentIds` | Distinct incidents in this digest, and the ids of the first 10. |
-| `episodeKeys` | `<incidentId>:<episodeId>` of the first 100 episodes in this digest. |
+| `episodeKeys` | `<incidentId>:<episodeId>` of the first 100 episodes in this digest. A grown group is counted but has no entry: no resolve follows it. |
 | `episodeKeysOmitted` | How many more episodes the digest covers but does not name; 0 when `episodeKeys` is complete. |
 | `link` | `<link-base-url>/incidents`, or null. |
 | `occurredAt` | ISO-8601: when the digest was built. |
@@ -401,7 +410,7 @@ the last 10 minutes, maps the fields to the target's format and answers 2xx only
 target accepted (a non-2xx answer makes the Inspector try again). Point `url-ref` at the relay
 and allowlist the relay's host only. Map `OPEN`/`REGRESSED`/`REOPENED` to "trigger" and
 `RESOLVED` to "resolve", keyed by `<incidentId>:<episodeId>` (the `dedupKey` without its last
-part).
+part). Forward `GREW` as an informational message: no "resolve" ever follows its key.
 Transition `DIGEST`: its own `dedupKey` is `digest:<occurredAt>` and has no incident or episode
 part. Either map each entry of `episodeKeys` to "trigger" under that key, or forward the digest
 as one informational message; the single `RESOLVED` events arrive in both cases, so let the

@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Instant;
 
 /**
@@ -17,7 +16,8 @@ import java.time.Instant;
  *
  * <p>Rows are current state, not history (the audit config-event rows are the history):
  * re-acknowledging replaces the signature's rows wholesale with fresh baselines, and
- * un-acknowledging deletes them. Immutable after insert — no setters by design.
+ * un-acknowledging deletes them. Immutable after insert — no setters by design; the one later
+ * write is the webhook sent-marker, a native UPDATE.
  */
 @Entity
 @Table(name = "error_group_ack")
@@ -63,7 +63,11 @@ public class ErrorGroupAck {
     @Column(name = "acknowledged_max_version", updatable = false)
     private Integer acknowledgedMaxVersion;
 
-    @Transient // RED stub (#977)
+    /**
+     * When the incident webhook's GREW event of this acknowledgement was sent (V31); null = not
+     * sent. Written once by {@link ErrorGroupAckRepository#markWebhookGrewSent}.
+     */
+    @Column(name = "webhook_grew_sent_at", updatable = false)
     private Instant webhookGrewSentAt;
 
     protected ErrorGroupAck() {
@@ -147,9 +151,9 @@ public class ErrorGroupAck {
         return webhookGrewSentAt;
     }
 
-    /** A fresh detached copy (new row on re-insert) for audit-failure compensation. */
+    /** A fresh detached copy (new row on re-insert, same sent-marker) for audit-failure compensation. */
     public ErrorGroupAck detachedCopy() {
-        return new ErrorGroupAck(
+        ErrorGroupAck copy = new ErrorGroupAck(
                 signatureHash,
                 algoVersion,
                 engineId,
@@ -161,5 +165,7 @@ public class ErrorGroupAck {
                 expiresAt,
                 acknowledgedCount,
                 acknowledgedMaxVersion);
+        copy.webhookGrewSentAt = webhookGrewSentAt;
+        return copy;
     }
 }
