@@ -58,11 +58,20 @@ describe('HeaderStrip throughput label (#879)', () => {
     expect(explained.map((node) => node.textContent)).toEqual(['12 (typical 6)', '4 (typical 5)'])
   })
 
-  it('a tile without a reference is unchanged', async () => {
+  it('a tile without a reference says that the comparison is missing, and when it comes (#996)', async () => {
     await renderStrip([ENGINE])
 
+    const tile = screen.getByText('7 (no typical value yet)')
+    expect(tile.getAttribute('title')).toContain('one full earlier window')
+    expect(tile.closest('.engine-card')?.textContent).not.toContain('no history')
+  })
+
+  it('a tile without any sample says that nothing was counted yet (#996)', async () => {
+    await renderStrip([{ ...ENGINE, throughput: { starts10m: {}, finishes10m: { current: 0 } } }])
+
     const card = screen.getByText('Payments DEV').closest('.engine-card')
-    expect(card?.textContent).toContain('finished 7 — no history yet')
+    expect(card?.textContent).toContain('starts not counted yet')
+    expect(card?.textContent).toContain('finished 0 (no typical value yet)')
   })
 
   it('the per-engine link is named "health" and opens the system page', async () => {
