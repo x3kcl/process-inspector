@@ -12,6 +12,7 @@ import { reasonRule } from '../actions/catalog'
 import { useProdGuard } from '../actions/guard'
 import { parseActionProblem, problemBanner } from '../actions/problem'
 import { DataTable } from '../components/DataTable'
+import { JobOutcomeLine } from '../bulk/JobOutcomeLine'
 import { GuardFields } from '../components/GuardFields'
 import { ModalShell } from '../components/ModalShell'
 import { RoleHint } from '../components/RoleHint'
@@ -56,6 +57,7 @@ function HousekeepingForm() {
   // still the one on screen (this also drops an answer that arrives after a later edit).
   const [previewed, setPreviewed] = useState<{ key: string; page: Preview } | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [jobId, setJobId] = useState<string>()
 
   const filter: Body = {
     scope,
@@ -184,6 +186,14 @@ function HousekeepingForm() {
         takes every key that begins with the text. There are no wildcards: * and % count as normal
         characters.
       </p>
+      {jobId !== undefined && (
+        <JobOutcomeLine
+          jobId={jobId}
+          onDismiss={() => {
+            setJobId(undefined)
+          }}
+        />
+      )}
       {preview !== null && <PreviewScope preview={preview} />}
       {blocked !== undefined && <p className="strip-note">{blocked}</p>}
       {previewM.isError && (
@@ -199,8 +209,9 @@ function HousekeepingForm() {
           onClose={() => {
             setConfirming(false)
           }}
-          onQueued={() => {
+          onQueued={(id) => {
             setConfirming(false)
+            setJobId(id)
             setPreviewed(null) // the preview is spent: the next delete needs a new one
           }}
         />
@@ -272,7 +283,7 @@ interface ConfirmProps {
   /** Re-run the preview for the same filter (after a count drift). */
   onRefresh: () => void
   onClose: () => void
-  onQueued: () => void
+  onQueued: (jobId: string | undefined) => void
 }
 
 function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: ConfirmProps) {
@@ -309,7 +320,7 @@ function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: Confir
     },
     onSuccess: (job) => {
       toast({ kind: 'success', text: `Housekeeping ${job.id ?? ''} queued.` })
-      onQueued()
+      onQueued(job.id)
     },
   })
   const problem = submitM.error instanceof ActionError ? submitM.error.problem : undefined
