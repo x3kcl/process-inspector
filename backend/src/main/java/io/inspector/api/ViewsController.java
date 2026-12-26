@@ -2,9 +2,11 @@ package io.inspector.api;
 
 import io.inspector.views.RecentSearch;
 import io.inspector.views.SavedView;
+import io.inspector.views.ViewPage;
 import io.inspector.views.ViewStoreService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
@@ -51,7 +53,8 @@ public class ViewsController {
     @PutMapping("/views")
     @PreAuthorize("@rbac.atLeast(authentication, 'VIEWER')")
     public SavedViewDto saveView(@Valid @RequestBody SaveViewRequest body, Authentication authentication) {
-        return SavedViewDto.from(store.saveView(authentication.getName(), body.name(), body.search()));
+        return SavedViewDto.from(
+                store.saveView(authentication.getName(), ViewPage.orSearch(body.page()), body.name(), body.search()));
     }
 
     @DeleteMapping("/views/{id}")
@@ -82,9 +85,9 @@ public class ViewsController {
                 .toList();
     }
 
-    public record SavedViewDto(Long id, String name, String search, Instant createdAt) {
+    public record SavedViewDto(Long id, String page, String name, String search, Instant createdAt) {
         static SavedViewDto from(SavedView v) {
-            return new SavedViewDto(v.getId(), v.getName(), v.getSearch(), v.getCreatedAt());
+            return new SavedViewDto(v.getId(), v.getPage(), v.getName(), v.getSearch(), v.getCreatedAt());
         }
     }
 
@@ -95,6 +98,7 @@ public class ViewsController {
     }
 
     public record SaveViewRequest(
+            @Pattern(regexp = ViewPage.PATTERN) String page,
             @NotBlank @Size(max = 200) String name,
             @NotBlank @Size(max = 4000) String search) {}
 

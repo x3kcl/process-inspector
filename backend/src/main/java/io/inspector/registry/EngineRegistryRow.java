@@ -55,6 +55,9 @@ public class EngineRegistryRow {
     @Column(name = "telemetry_url_template")
     private String telemetryUrlTemplate;
 
+    @Column(name = "trace_url_template")
+    private String traceUrlTemplate;
+
     @Column(name = "auth_type", nullable = false)
     private String authType;
 
@@ -222,6 +225,14 @@ public class EngineRegistryRow {
 
     public void setTelemetryUrlTemplate(String telemetryUrlTemplate) {
         this.telemetryUrlTemplate = telemetryUrlTemplate;
+    }
+
+    public String getTraceUrlTemplate() {
+        return traceUrlTemplate;
+    }
+
+    public void setTraceUrlTemplate(String traceUrlTemplate) {
+        this.traceUrlTemplate = traceUrlTemplate;
     }
 
     public String getAuthType() {

@@ -2131,6 +2131,12 @@ export interface components {
         };
         AdminEngineDto: {
             accentColor?: string;
+            /** Format: int32 */
+            alarmOldestCritMin?: number;
+            /** Format: int32 */
+            alarmOldestWarnMin?: number;
+            /** Format: int32 */
+            alarmOverdueGraceS?: number;
             authType?: string;
             authUsername?: string;
             baseUrl?: string;
@@ -2169,6 +2175,7 @@ export interface components {
             tenantId?: string;
             tokenRef?: string;
             tokenRefPresent?: boolean;
+            traceUrlTemplate?: string;
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int32 */
@@ -2937,6 +2944,13 @@ export interface components {
             instances?: number;
             message?: string;
         };
+        EnginePosition: {
+            engineId?: string;
+            /** Format: int32 */
+            read?: number;
+            /** Format: int64 */
+            total?: number;
+        };
         EngineProbe: {
             error?: string;
             ok?: boolean;
@@ -3018,6 +3032,7 @@ export interface components {
             telemetryUrlTemplate?: string;
             tenantId?: string;
             tokenRef?: string;
+            traceUrlTemplate?: string;
             /** Format: int32 */
             writeMs?: number;
         };
@@ -3320,6 +3335,7 @@ export interface components {
             telemetryUrl?: string;
             tenantId?: string;
             terminationReason?: string;
+            traceUrl?: string;
             waitingFor?: components["schemas"]["WaitState"][];
             whyStuck?: components["schemas"]["WhyStuck"];
         };
@@ -3436,7 +3452,10 @@ export interface components {
         };
         JobsPage: {
             cappedEngines?: string[];
+            filterIgnoredEngines?: string[];
             lane?: string;
+            nextCursor?: string;
+            positions?: components["schemas"]["EnginePosition"][];
             rows?: components["schemas"]["JobRow"][];
         };
         LadderView: {
@@ -3816,6 +3835,7 @@ export interface components {
         PublishRequest: {
             description?: string;
             name: string;
+            page?: string;
             runbookUrl?: string;
             scopeEngineId?: string;
             scopeTenantId?: string;
@@ -3947,6 +3967,7 @@ export interface components {
         };
         SaveViewRequest: {
             name: string;
+            page?: string;
             search: string;
         };
         SavedViewDto: {
@@ -3955,6 +3976,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             name?: string;
+            page?: string;
             search?: string;
         };
         SearchRequest: {
@@ -4133,6 +4155,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             name?: string;
+            page?: string;
             runbookUrl?: string;
             scopeEngineId?: string;
             scopeTenantId?: string;
@@ -6880,6 +6903,9 @@ export interface operations {
                 engineId?: string;
                 dueWithinMinutes?: number;
                 definitionId?: string;
+                withException?: boolean;
+                elementId?: string;
+                cursor?: string;
             };
             header?: never;
             path?: never;

@@ -415,7 +415,7 @@ public class EngineHealthService {
         }
     }
 
-    static Instant parseFlowableDate(Object value) {
+    public static Instant parseFlowableDate(Object value) {
         if (value == null) {
             return null;
         }

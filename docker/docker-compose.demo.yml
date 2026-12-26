@@ -296,6 +296,9 @@ services:
       - INSPECTOR_ENGINE_A_BASE_URL=http://engine-a:8080/flowable-rest/service
       - INSPECTOR_ENGINE_B_BASE_URL=http://engine-b:8080/flowable-rest/service
       - INSPECTOR_ENGINE_7_BASE_URL=http://engine-7:8080/flowable-rest/service
+      # #984: engine-b carries the prod tag, so visitors see the production confirmations. Read
+      # only while the registry is empty; for a seeded stack see DEMO-DEPLOY.md "Production tag".
+      - INSPECTOR_ENGINE_B_ENVIRONMENT=prod
       # #629: the YAML default is enabled=false; the demo runs engine-7, so agree with the DB row.
       - INSPECTOR_ENGINE_7_ENABLED=true
       # SSRF egress boundary (application.yml `inspector.registry.egress-allowlist`, default
@@ -344,6 +347,8 @@ services:
       # password equal to the private one, stops the BFF at startup.
       - INSPECTOR_SECURITY_PUBLICPASSWORD=${PI_DEMO_PUBLIC_PASSWORD:-}
       - INSPECTOR_SECURITY_PUBLICUSERS=${PI_DEMO_PUBLIC_USERS:-}
+      # The sign-in page names these users to a visitor (names only; the password is in the README).
+      - INSPECTOR_SECURITY_PUBLICLOGINHINT=true
       # Tracing stays off on a normal up. Compose cannot set these only when the
       # observability profile is active — pass them with that profile (OPERATIONS §2).
       # The published demo digest does not contain engine.corrective until the next image.

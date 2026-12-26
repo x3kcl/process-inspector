@@ -59,8 +59,7 @@ public class EngineRegistryStore {
     private static final String ACTION_DISABLE = "registry-disable";
     private static final String ACTION_REMOVE = "registry-remove";
     private static final String ACTION_PURGE = "registry-purge";
-    private static final String SEED_REASON =
-            "Registry seed: imported inspector.engines YAML into an empty registry (R-OPS-15)";
+    private static final String SEED_REASON = "Registry seed: imported inspector.engines YAML into an empty registry";
     private static final Pattern ID_PATTERN = Pattern.compile(InspectorProperties.ENGINE_ID_PATTERN);
     private static final Duration PROPOSAL_TTL = Duration.ofHours(24);
 
@@ -232,10 +231,8 @@ public class EngineRegistryStore {
         }
         validateUrl(w.baseUrl(), w.environment());
         validateAuth(w);
-        validateTemplate(w);
+        validateTemplates(w);
 
-        AuditEntry entry =
-                audit.beginPending(actorName, id, w.tenantId(), id, ACTION_ADD, reason, null, writePayload(null, w));
         EngineRegistryRow row = new EngineRegistryRow();
         row.setId(id);
         row.setLifecycle(LIFECYCLE_DRAFT); // born disabled + read-only; trust is earned by a probe
@@ -243,6 +240,8 @@ public class EngineRegistryStore {
         row.setSource(EngineRegistryMapper.SOURCE_UI);
         row.setCreatedAt(clock.instant());
         applyWrite(row, w);
+        AuditEntry entry = audit.beginPending(
+                actorName, id, w.tenantId(), id, ACTION_ADD, reason, null, Map.of("after", rowPayload(row)));
         repository.save(row);
         audit.close(entry, AuditOutcome.ok, null, "added", true);
         events.publishEvent(new RegistryChangedEvent(id));
@@ -256,11 +255,12 @@ public class EngineRegistryStore {
         EngineRegistryRow row = requireRow(id);
         validateUrl(w.baseUrl(), w.environment());
         validateAuth(w);
-        validateTemplate(w);
+        validateTemplates(w);
 
-        Map<String, Object> before = rowPayload(row);
-        AuditEntry entry =
-                audit.beginPending(actorName, id, w.tenantId(), id, ACTION_EDIT, reason, null, writePayload(before, w));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("before", rowPayload(row));
+        payload.put("after", afterPayload(row, w));
+        AuditEntry entry = audit.beginPending(actorName, id, w.tenantId(), id, ACTION_EDIT, reason, null, payload);
         applyWrite(row, w);
         repository.save(row);
         audit.close(entry, AuditOutcome.ok, null, "edited", true);
@@ -640,10 +640,12 @@ public class EngineRegistryStore {
         }
     }
 
-    /** The telemetry link ends in an href: refuse an unsafe template BEFORE any audit/write (P-73a). */
-    private void validateTemplate(RegistryWrite w) {
+    /** Both links end in an href: refuse an unsafe template BEFORE any audit/write (P-73a, P-73b). */
+    private void validateTemplates(RegistryWrite w) {
         try {
-            UrlTemplateValidator.validateTelemetry("telemetry-url-template", w.telemetryUrlTemplate(), w.environment());
+            UrlTemplateValidator.validateTelemetry(
+                    UrlTemplateValidator.LOGS, w.telemetryUrlTemplate(), w.environment());
+            UrlTemplateValidator.validateTelemetry(UrlTemplateValidator.TRACES, w.traceUrlTemplate(), w.environment());
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
@@ -664,6 +666,7 @@ public class EngineRegistryStore {
         row.setAccentColor(w.accentColor());
         row.setTenantId(w.tenantId());
         row.setTelemetryUrlTemplate(w.telemetryUrlTemplate());
+        row.setTraceUrlTemplate(w.traceUrlTemplate());
         row.setAuthType(Auth.Type.fromWire(w.authType()).wire());
         row.setAuthUsername(w.authUsername());
         row.setPasswordRef(w.passwordRef());
@@ -694,6 +697,10 @@ public class EngineRegistryStore {
         p.put("environment", row.getEnvironment());
         p.put("mode", row.getMode());
         p.put("lifecycle", row.getLifecycle());
+        p.put("accentColor", row.getAccentColor());
+        p.put("tenantId", row.getTenantId());
+        p.put("telemetryUrlTemplate", row.getTelemetryUrlTemplate());
+        p.put("traceUrlTemplate", row.getTraceUrlTemplate());
         p.put("authType", row.getAuthType());
         p.put("authUsername", row.getAuthUsername());
         p.put("passwordRef", row.getPasswordRef());
@@ -701,32 +708,29 @@ public class EngineRegistryStore {
         p.put("oauthTokenUrl", row.getOauthTokenUrl());
         p.put("oauthClientId", row.getOauthClientId());
         p.put("oauthClientSecretRef", row.getOauthClientSecretRef());
+        p.put("oauthScope", row.getOauthScope());
+        p.put("oauthAudience", row.getOauthAudience());
         p.put("headerName", row.getAuthHeaderName());
         p.put("headerSecretRef", row.getAuthHeaderSecretRef());
+        p.put("connectMs", row.getConnectMs());
+        p.put("readMs", row.getReadMs());
+        p.put("writeMs", row.getWriteMs());
+        p.put("maxPageSize", row.getMaxPageSize());
+        p.put("dlqScanCap", row.getDlqScanCap());
+        p.put("alarmOldestWarnMin", row.getAlarmOldestWarnMin());
+        p.put("alarmOldestCritMin", row.getAlarmOldestCritMin());
+        p.put("alarmOverdueGraceS", row.getAlarmOverdueGraceS());
         return p;
     }
 
-    private static Map<String, Object> writePayload(Map<String, Object> before, RegistryWrite w) {
-        Map<String, Object> after = new LinkedHashMap<>();
-        after.put("id", w.id());
-        after.put("name", w.name());
-        after.put("baseUrl", w.baseUrl());
-        after.put("environment", w.environment() != null ? w.environment().name() : null);
-        after.put("authType", w.authType());
-        after.put("authUsername", w.authUsername());
-        after.put("passwordRef", w.passwordRef());
-        after.put("tokenRef", w.tokenRef());
-        after.put("oauthTokenUrl", w.oauthTokenUrl());
-        after.put("oauthClientId", w.oauthClientId());
-        after.put("oauthClientSecretRef", w.oauthClientSecretRef());
-        after.put("headerName", w.headerName());
-        after.put("headerSecretRef", w.headerSecretRef());
-        Map<String, Object> payload = new LinkedHashMap<>();
-        if (before != null) {
-            payload.put("before", before);
-        }
-        payload.put("after", after);
-        return payload;
+    /** The entry as it will be stored, listed by {@link #rowPayload}: both sides carry the same fields. */
+    private Map<String, Object> afterPayload(EngineRegistryRow current, RegistryWrite w) {
+        EngineRegistryRow next = new EngineRegistryRow();
+        next.setId(current.getId());
+        next.setMode(current.getMode()); // a write changes neither mode nor lifecycle
+        next.setLifecycle(current.getLifecycle());
+        applyWrite(next, w);
+        return rowPayload(next);
     }
 
     /**

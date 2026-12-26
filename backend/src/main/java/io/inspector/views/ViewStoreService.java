@@ -33,17 +33,17 @@ public class ViewStoreService {
         return savedViews.findByOwnerOrderByCreatedAtDesc(owner);
     }
 
-    /** Upsert by (owner, name): re-saving a name replaces its search in place (client semantics). */
+    /** Upsert by (owner, page, name): re-saving a name replaces its search in place (client semantics). */
     @Transactional
-    public SavedView saveView(String owner, String name, String search) {
+    public SavedView saveView(String owner, String page, String name, String search) {
         String trimmedName = name.trim();
         return savedViews
-                .findByOwnerAndName(owner, trimmedName)
+                .findByOwnerAndPageAndName(owner, page, trimmedName)
                 .map(existing -> {
                     existing.replace(search, clock.instant());
                     return existing;
                 })
-                .orElseGet(() -> savedViews.save(new SavedView(owner, trimmedName, search, clock.instant())));
+                .orElseGet(() -> savedViews.save(new SavedView(owner, page, trimmedName, search, clock.instant())));
     }
 
     /** Ownership-scoped delete — returns true iff a row the caller owned was removed. */

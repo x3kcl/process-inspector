@@ -57,6 +57,22 @@ class HttpHardeningSpringTest {
         assertThat(h.getFirst("Strict-Transport-Security")).isNull();
     }
 
+    /**
+     * P-93c (#974): scripts load from 'self' only, so the pages the BFF renders itself must work without
+     * an inline script or handler. The break-glass page is pinned in BreakGlassLoginPageControllerTest
+     * and OidcKeycloakIT; this is the framework's form-login page.
+     */
+    @Test
+    void theSignInPageIsServedUnderAPolicyThatBlocksInlineScripts() {
+        ResponseEntity<String> page = rest.getForEntity("/login", String.class);
+        assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(page.getBody()).contains("<form").doesNotContain("<script").doesNotContainPattern("\\son[a-z]+=");
+        assertThat(page.getHeaders().getFirst("Content-Security-Policy"))
+                .contains("script-src 'self';")
+                .contains("style-src 'self' 'unsafe-inline';")
+                .doesNotContain("unsafe-eval");
+    }
+
     @Test
     void unknownVerbFailsClosedAs404NotASilentAllow() {
         // The verb-existence interceptor answers 404 BEFORE @PreAuthorize; the gate never fails open.

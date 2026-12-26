@@ -9,8 +9,9 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * One user's named saved view (SPEC §8): a canonical URL search string under a unique name.
- * Maps onto {@code saved_view} (V6) — schema is the truth, {@code ddl-auto=validate}. Owned by
+ * One user's named saved view (SPEC §8): a canonical URL search string under a name unique per
+ * page ({@link ViewPage}).
+ * Maps onto {@code saved_view} (V6, V33) — schema is the truth, {@code ddl-auto=validate}. Owned by
  * {@code owner} (the authenticated user); the BFF scopes every access to the caller.
  */
 @Entity
@@ -25,6 +26,9 @@ public class SavedView {
     @Column(name = "owner", nullable = false, updatable = false)
     private String owner;
 
+    @Column(name = "page", nullable = false, updatable = false)
+    private String page;
+
     @Column(name = "name", nullable = false, updatable = false)
     private String name;
 
@@ -38,8 +42,9 @@ public class SavedView {
         // JPA
     }
 
-    public SavedView(String owner, String name, String search, Instant createdAt) {
+    public SavedView(String owner, String page, String name, String search, Instant createdAt) {
         this.owner = owner;
+        this.page = page;
         this.name = name;
         this.search = search;
         this.createdAt = createdAt;
@@ -57,6 +62,10 @@ public class SavedView {
 
     public String getOwner() {
         return owner;
+    }
+
+    public String getPage() {
+        return page;
     }
 
     public String getName() {

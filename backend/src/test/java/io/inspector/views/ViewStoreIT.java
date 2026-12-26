@@ -45,9 +45,9 @@ class ViewStoreIT {
 
     @Test
     void savedViewsAreUpsertedByNameAndIsolatedPerOwner() {
-        store.saveView("alice", "Payments", "status=FAILED");
-        store.saveView("alice", "Payments", "status=RETRYING"); // same name → replace, not duplicate
-        store.saveView("bob", "Payments", "status=ACTIVE"); // bob's own namespace
+        store.saveView("alice", "search", "Payments", "status=FAILED");
+        store.saveView("alice", "search", "Payments", "status=RETRYING"); // same name → replace, not duplicate
+        store.saveView("bob", "search", "Payments", "status=ACTIVE"); // bob's own namespace
 
         List<SavedView> alice = store.listViews("alice");
         assertThat(alice)

@@ -230,7 +230,9 @@ existing `(name,scope)` is a **moderation** act (§4.4), never a blind upsert.
 The publish scope defaults to the union of engines the canonical `search` actually queries (its
 `engineIds`), rendered as one sentence. Publish is **refused** if the `search` references any engine
 outside the declared scope (bind content to governance, server-side from the parsed string — never a
-client assertion). `scope_tenant_id` is **derived from the engine's registry pin** (mirroring
+client assertion). A view names its `page` (`search` or `jobs`, V33, #982), and the engines are read
+from the key that page reads: `engines` on the search page, `engine` on the Jobs page. The page is part
+of the identity: `UNIQUE(page, name, scope_engine_id, scope_tenant_id)`. `scope_tenant_id` is **derived from the engine's registry pin** (mirroring
 `hasRoleOn`), not free client input.
 
 ### 4.3 Two RBAC predicates, not one (W2)

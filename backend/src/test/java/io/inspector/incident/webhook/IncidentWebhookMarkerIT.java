@@ -7,6 +7,10 @@ import io.inspector.incident.IncidentEpisode;
 import io.inspector.incident.IncidentEpisodeRepository;
 import io.inspector.incident.IncidentRepository;
 import io.inspector.incident.IncidentState;
+import io.inspector.triage.ErrorGroupAck;
+import io.inspector.triage.ErrorGroupAckRepository;
+import io.inspector.triage.ErrorGroupGrowth;
+import io.inspector.triage.ErrorGroupGrowth.Grown;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -72,11 +76,18 @@ class IncidentWebhookMarkerIT {
     @Autowired
     IncidentWebhookConfig config;
 
+    @Autowired
+    ErrorGroupAckRepository acks;
+
+    @Autowired
+    ErrorGroupGrowth growth;
+
     private long incidentId;
 
     @BeforeEach
     void emptyEpisodesAndOneIncident() {
         jdbc.update("DELETE FROM incident_episode");
+        jdbc.update("DELETE FROM error_group_ack");
         incidentId = incidents
                 .save(new Incident("it-" + UUID.randomUUID(), 1, null, "msg", "raw msg", T0, 1, false, "{}"))
                 .getId();
@@ -185,5 +196,51 @@ class IncidentWebhookMarkerIT {
         assertThat(episodes.markWebhookEndSent(id, T0)).isEqualTo(1);
 
         assertThat(ids(episodes.findWebhookReopened(10))).containsExactly(id);
+    }
+
+    /* ---------- growth of an acknowledged group (V31, P-71c) ---------- */
+
+    private static ErrorGroupAck ack(String signature, String engineId, long count) {
+        return new ErrorGroupAck(
+                signature,
+                1,
+                engineId,
+                "orders",
+                "alice",
+                "known tax-service outage",
+                null,
+                T0.minusSeconds(60),
+                null,
+                count,
+                3);
+    }
+
+    @Test
+    void aGrownAcknowledgementIsAnnouncedOnceForAllItsRowsAndAgainOnlyAfterANewAcknowledgement() {
+        String signature = "it-" + UUID.randomUUID();
+        incidents.save(new Incident(signature, 1, null, "msg", "raw msg", T0, 13, false, "{}"));
+        List<ErrorGroupAck> rows = acks.saveAll(List.of(ack(signature, "e1", 6), ack(signature, "e2", 4)));
+        long ackId = rows.get(0).getId();
+
+        List<Grown> grown = growth.unannounced(CUTOFF);
+        assertThat(grown).extracting(Grown::ackId).containsExactly(ackId);
+        growth.markAnnounced(grown.get(0), T0);
+        growth.markAnnounced(grown.get(0), T0.plusSeconds(5)); // never moves
+
+        assertThat(growth.unannounced(CUTOFF)).isEmpty();
+        assertThat(acks.findAll())
+                .extracting(ErrorGroupAck::getWebhookGrewSentAt)
+                .containsExactly(T0, T0);
+
+        // a re-acknowledge that failed its audit puts copies back: still announced
+        List<ErrorGroupAck> stamped = acks.findAll();
+        acks.deleteAll(stamped);
+        acks.saveAll(stamped.stream().map(ErrorGroupAck::detachedCopy).toList());
+        assertThat(growth.unannounced(CUTOFF)).isEmpty();
+
+        // a new acknowledgement is announced on its own
+        acks.deleteAll();
+        long next = acks.save(ack(signature, "e1", 10)).getId();
+        assertThat(growth.unannounced(CUTOFF)).extracting(Grown::ackId).containsExactly(next);
     }
 }

@@ -77,7 +77,7 @@ entry are not listed: the metadata holds the whole list as one key.
 | `inspector.incident-webhook.egress-ports` | `Set<Integer>` | | allowed ports; empty means any port on an allowlisted host |
 | `inspector.incident-webhook.link-base-url` | `String` | | public base URL of this inspector, for the deep link in the payload; blank means no link |
 | `inspector.incident-webhook.secret-ref` | `String` | | name of the env var that holds the HMAC secret (never the secret itself) |
-| `inspector.incident-webhook.storm-cap-per-minute` | `Integer` | `20` | how many single events may be sent per minute before the pending transitions are sent as one digest event instead; 0 turns the digest off |
+| `inspector.incident-webhook.storm-cap-per-minute` | `Integer` | `20` | how many single opening events (OPEN, REGRESSED, REOPENED, GREW) may be sent per minute before the pending ones are sent as one digest event instead, and how many RESOLVED events one cycle sends (always single, never in a digest); 0 turns the digest off |
 | `inspector.incident-webhook.url-ref` | `String` | | name of the env var that holds the webhook URL (never the URL itself) |
 
 ## `inspector.incidents`
@@ -118,6 +118,7 @@ entry are not listed: the metadata holds the whole list as one key.
 | `inspector.security.dev-password` | `String` | `dev` | Password of the built-in users of the non-OIDC sign-in. For development and demos only. |
 | `inspector.security.groups-claim` | `String` | `groups` | Token claim that lists the groups of the user. |
 | `inspector.security.metrics-group` | `String` | | Group whose members may read the metrics. Blank: no group grants it. |
+| `inspector.security.public-login-hint` | `Boolean` | `false` | true makes the sign-in page name the public-users to everyone, before sign-in. It never shows a password. Off by default. |
 | `inspector.security.public-password` | `String` | | Password of the public demo users named in public-users, on the non-OIDC sign-in. Set it together with public-users; it must differ from dev-password, which must then be set too. |
 | `inspector.security.public-users` | `List<String>` | | Sign-in names that use public-password. Every other built-in user keeps dev- password. |
 | `inspector.security.registry-admin-group` | `String` | `registry-admin` | Group whose members may register and edit engines. |
@@ -138,7 +139,7 @@ entry are not listed: the metadata holds the whole list as one key.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `inspector.security.http.csp` | `String` | `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` | Content-Security-Policy value. Blank uses the built-in policy, which fits the bundled UI. |
+| `inspector.security.http.csp` | `String` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` | Content-Security-Policy value. Blank uses the built-in policy, which fits the bundled UI. |
 | `inspector.security.http.csp-report-only` | `Boolean` | `false` | true sends the policy as Content-Security-Policy-Report-Only instead of enforcing it. |
 | `inspector.security.http.hsts-enabled` | `Boolean` | `false` | true makes the application send Strict-Transport-Security. Leave it off when the reverse proxy sends the header. |
 | `inspector.security.http.hsts-max-age-s` | `Long` | `31536000` | max-age of Strict-Transport-Security in seconds. Used only when hsts-enabled is true. |

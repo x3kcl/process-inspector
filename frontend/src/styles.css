@@ -51,6 +51,7 @@
   --color-fleet-accent: #b8860b;
   /* danger / red family */
   --color-danger: #c0392b;
+  --color-danger-solid: #c0392b; /* background under --color-white text: ≥ 4.5:1 in both themes */
   --color-danger-dark: #922b21;
   --color-danger-mid: #a94438;
   --color-danger-alt: #b23b3b;
@@ -125,6 +126,7 @@
     --color-fleet-accent: #d4a017;
     /* danger / red family */
     --color-danger: #e0574a;
+    --color-danger-solid: #e8695c;
     --color-danger-dark: #e8695c;
     --color-danger-mid: #ea7a6e;
     --color-danger-alt: #d65c5c;
@@ -184,6 +186,7 @@
   --color-group-btn-accent: #b08d52;
   --color-fleet-accent: #d4a017;
   --color-danger: #e0574a;
+  --color-danger-solid: #e8695c;
   --color-danger-dark: #e8695c;
   --color-danger-mid: #ea7a6e;
   --color-danger-alt: #d65c5c;
@@ -1741,7 +1744,7 @@ button.primary:disabled {
   margin-top: 8px;
   padding: 8px 10px;
   border-left: 3px solid var(--color-danger);
-  background: #fdf3f2;
+  background: var(--color-danger-bg);
   border-radius: 0 6px 6px 0;
 }
 .why-stuck-headline {
@@ -1768,7 +1771,7 @@ button.primary:disabled {
   border-radius: 10px;
   padding: 1px 8px;
   margin: 0 4px 2px 0;
-  background: #f5f8fa;
+  background: var(--color-badge-bg-subtle);
 }
 .diagram-slot {
   min-height: 220px;
@@ -1842,7 +1845,7 @@ button.primary:disabled {
   padding: 2px 6px;
 }
 .dlq-overlay {
-  background: var(--color-danger);
+  background: var(--color-danger-solid);
   color: var(--color-white);
   border-radius: 50%;
   padding: 1px 5px;
@@ -2487,7 +2490,7 @@ button.skip-link {
   cursor: not-allowed;
 }
 .modal-footer button.danger {
-  background: var(--color-danger);
+  background: var(--color-danger-solid);
   border: 0;
   color: var(--color-white);
 }
@@ -4003,7 +4006,7 @@ button.skip-link {
   gap: 0.5rem;
 }
 .case-why-stuck {
-  background: #fdedec;
+  background: var(--color-danger-bg);
   border: 1px solid #f5b7b1;
   border-radius: 6px;
   padding: 0.5rem 0.75rem;
@@ -4314,7 +4317,7 @@ button.skip-link {
 }
 /* The permanent, loud break-glass banner (R-SAFE-11): unmissable red across the top. */
 .banner-breakglass {
-  background: var(--color-danger);
+  background: var(--color-danger-solid);
   color: var(--color-white);
   font-weight: 700;
   text-align: center;

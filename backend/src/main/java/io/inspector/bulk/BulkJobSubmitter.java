@@ -155,7 +155,7 @@ final class BulkJobSubmitter {
             if (guarded.contains(new ProtectedInstance.Key(target.engineId(), target.instanceId()))) {
                 item.settle(
                         BulkJobItem.State.skipped_protected,
-                        "protected instance (R-SAFE-05) — auto-excluded from bulk",
+                        "protected instance — auto-excluded from bulk",
                         null,
                         host.clock.instant());
             }

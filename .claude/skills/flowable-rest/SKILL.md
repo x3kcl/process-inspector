@@ -69,6 +69,10 @@ before the call — a pre-6.8 engine has no such context to answer.
   processInstanceId, retries, tenantId` — `createTime` is NOT accepted (400). Oldest
   executable job = `sort=dueDate&order=asc`; compute age from the row's
   `dueDate ?? createTime`, floored at 0.
+- **Job filters are dropped in silence** (measured 6.3.1/6.8/7.1, #979): `elementId` works on 6.8
+  and 7.1 in the four management lanes; 6.3.1 ignores it (and its rows carry no `elementId`).
+  `history-jobs` ignores `elementId`, `processDefinitionId` and `dueBefore`, and answers 400 on
+  `sort=dueDate`. `withException=true` works in every lane. Compare the rows with the filter.
 
 ## 4. Corrective-action catalog (exact calls — keep in sync with SPECIFICATION §D)
 | Action | Call |

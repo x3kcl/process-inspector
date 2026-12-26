@@ -11,8 +11,8 @@ how to read its numbers honestly (lower bounds, "as of" stamps, jobs vs. instanc
 1. **Sign in.** You land on the triage page (`/`). Note the identity strip top right:
    "Signed in as **viewer** (VIEWER)".
 2. **Read the engine health strip** (header). Expect three engines — `Engine A (demo)` and
-   `Engine B (demo)` on Flowable 6.8.0, and `Engine 7 (Flowable 7.x)` on 7.1.0 — each with a DEV
-   environment badge, a version, and five job-lane
+   `Engine B (demo)` on Flowable 6.8.0, and `Engine 7 (Flowable 7.x)` on 7.1.0 — each with an
+   environment badge (Engine B is tagged PROD, the others DEV), a version, and five job-lane
    counts: `exec / timer / susp / DLQ / hist`, unit-labeled **jobs** (`hist n/a` on an engine
    that has no history-job lane). The differing version badges
    are the point: the inspector is one pane over a fleet that is not on one release, and

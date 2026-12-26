@@ -17,7 +17,7 @@ public interface SharedViewRepository extends JpaRepository<SharedView, Long> {
     /** All team canon, newest-first — the service applies the caller's overlap filter. */
     List<SharedView> findAllByOrderByCreatedAtDesc();
 
-    /** Publish is create-only: this probes the {@code UNIQUE(name, scope)} identity before insert. */
-    Optional<SharedView> findByNameAndScopeEngineIdAndScopeTenantId(
-            String name, String scopeEngineId, String scopeTenantId);
+    /** Publish is create-only: this probes the {@code UNIQUE(page, name, scope)} identity before insert. */
+    Optional<SharedView> findByPageAndNameAndScopeEngineIdAndScopeTenantId(
+            String page, String name, String scopeEngineId, String scopeTenantId);
 }

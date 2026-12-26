@@ -38,6 +38,7 @@ INSPECTOR_DEV_PASSWORD=pick-one \
   INSPECTOR_ENGINE_A_BASE_URL=http://engine.example:8080/flowable-rest/service ENGINE_A_PASSWORD=... \
   docker compose -f docker-compose.release.yml up -d
 # Engine B: INSPECTOR_ENGINE_B_BASE_URL + ENGINE_B_PASSWORD. An engine that is not set shows as unreachable.
+# Engine B is tagged as production; set INSPECTOR_ENGINE_B_ENVIRONMENT=dev (or test) before the first start to change it.
 # Pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
 ```
 
@@ -69,9 +70,9 @@ Facts only; check each project's own pages for its current state.
 
 ## Status
 
-Latest release: [v0.12.0](https://github.com/x3kcl/process-inspector/releases/tag/v0.12.0)
-(2026-12-17): secret-named variables masked on every read surface, per-engine read scope,
-definition heat, and the `METRICS` grant. What changed per release:
+Latest release: [v0.13.0](https://github.com/x3kcl/process-inspector/releases/tag/v0.13.0)
+(2026-12-26): production install, Jobs and Cases pages, signed incident webhook, log and trace
+links, and engine-side migration validation on Flowable 8.0. What changed per release:
 [CHANGELOG.md](CHANGELOG.md). Attention ordering is shipped and **flag-off**
 (`inspector.triage.attention-ordering`).
 

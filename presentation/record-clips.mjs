@@ -203,6 +203,9 @@ clips.bulk = async (page) => {
   await read(page, modal.getByText(/Capped at 200 instances/).first(), 2600)
   await type(page, modal.locator('textarea').first(),
              'payment divisor corrected — re-queueing the class', { delay: 34 })
+  // Engine B is tagged prod (#984): its groups ask for the definition key as well.
+  const token = modal.getByLabel(/to enable the confirm button/)
+  if (await token.count()) await type(page, token, await modal.locator('label code').first().innerText())
   await read(page, modal.getByRole('button', { name: /^Retry group —/ }), 1800)
   await click(page, modal.getByRole('button', { name: /^Retry group —/ }), { settle: 4500 })
 

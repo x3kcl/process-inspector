@@ -92,8 +92,7 @@ public final class PinnedAddressResolverProvider extends InetAddressResolverProv
                     return system.lookupByName(host, lookupPolicy);
                 }
                 if (!checker.isAllowed(pin.ip(), pin.environment())) {
-                    throw new UnknownHostException(
-                            host + ": pinned address rejected by the connect-time recheck (R-OPS-13)");
+                    throw new UnknownHostException(host + ": pinned address rejected by the connect-time recheck");
                 }
                 return Stream.of(pin.ip());
             }

@@ -122,15 +122,20 @@ class JobsExplorerFiltersTest {
     void definitionIdPushesProcessDefinitionIdDown() throws Exception {
         mvc.perform(get("/api/jobs?engineId=a&definitionId=order:3:901")).andExpect(status().isOk());
 
-        assertThat(filtersSentTo(a)).containsExactly(Map.entry("processDefinitionId", "order:3:901"));
+        assertThat(filtersSentTo(a))
+                .containsExactly(
+                        Map.entry("processDefinitionId", "order:3:901"),
+                        Map.entry("sort", "dueDate"),
+                        Map.entry("order", "asc"));
     }
 
     @Test
     void noNewParamsSendsNoFilterAndReadsEveryEngineOnce() throws Exception {
         mvc.perform(get("/api/jobs")).andExpect(status().isOk());
 
-        assertThat(filtersSentTo(a)).isEmpty();
-        assertThat(filtersSentTo(b)).isEmpty();
+        // No filter, only the order of the list (#980).
+        assertThat(filtersSentTo(a)).containsExactly(Map.entry("sort", "dueDate"), Map.entry("order", "asc"));
+        assertThat(filtersSentTo(b)).containsExactly(Map.entry("sort", "dueDate"), Map.entry("order", "asc"));
     }
 
     /** The filter map of the single {@code listJobs} call for that engine. */

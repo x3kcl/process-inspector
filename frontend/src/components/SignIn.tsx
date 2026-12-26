@@ -1,10 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { clearBasicAuth, setBasicAuth } from '../api/auth'
 import { ApiError } from '../api/client'
 import { fetchMe } from '../api/me'
 import { setSignedOut } from '../api/session'
+
+/**
+ * The public demo users this deployment wants named (#861), [] when it names none. A raw fetch: the
+ * endpoint answers before sign-in and is not part of the typed contract. The hint is optional, so
+ * every failure means "no hint".
+ */
+async function fetchDemoUsers(): Promise<string[]> {
+  try {
+    const response = await fetch('/api/signin-hint')
+    if (!response.ok) return []
+    const body = (await response.json()) as { users?: string[] } | null
+    return body?.users ?? []
+  } catch {
+    return []
+  }
+}
 
 /**
  * Dev-chain sign-in (SecurityConfig !oidc profile): credentials are validated with GET /api/me —
@@ -17,6 +33,11 @@ export function SignIn() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [demoUsers, setDemoUsers] = useState<string[]>([])
+
+  useEffect(() => {
+    void fetchDemoUsers().then(setDemoUsers)
+  }, [])
 
   // React 19 types deprecate FormEvent in favor of SubmitEvent for a form's onSubmit.
   const submit = (event: SubmitEvent) => {
@@ -48,8 +69,8 @@ export function SignIn() {
 
   return (
     <div className="signin-backdrop">
-      <form className="signin" onSubmit={submit}>
-        <h2>Sign in</h2>
+      <form className="signin" aria-labelledby="signin-title" onSubmit={submit}>
+        <h2 id="signin-title">Sign in</h2>
         <label>
           Username
           <input
@@ -80,6 +101,19 @@ export function SignIn() {
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        {demoUsers.length > 0 && (
+          <p className="muted">
+            Demo accounts: {demoUsers.join(', ')}. The password is in the{' '}
+            <a
+              href="https://github.com/x3kcl/process-inspector#readme"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              README
+            </a>
+            .
+          </p>
+        )}
       </form>
     </div>
   )

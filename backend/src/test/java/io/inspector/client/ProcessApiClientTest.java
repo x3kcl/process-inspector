@@ -161,4 +161,24 @@ class ProcessApiClientTest {
                 .withQueryParam("candidateUser", equalTo("bob"))
                 .withQueryParam("size", equalTo("200")));
     }
+
+    @Test
+    void listJobsSendsAFilterValueWithReservedCharactersAsOneParam() {
+        // #979: the element filter is typed by the user; '&', '+' and '{' must not change the query.
+        EngineConfig engine = engine("filter-engine");
+        wm.stubFor(get(urlPathEqualTo("/management/jobs"))
+                .willReturn(okJson("{\"data\":[],\"total\":0,\"start\":0,\"size\":0}")));
+
+        client.listJobs(
+                engine,
+                CallPriority.INTERACTIVE,
+                ProcessApiClient.JobLaneKind.EXECUTABLE,
+                Map.of("elementId", "a&size=9+b"),
+                0,
+                20);
+
+        wm.verify(getRequestedFor(urlPathEqualTo("/management/jobs"))
+                .withQueryParam("elementId", equalTo("a&size=9+b"))
+                .withQueryParam("size", equalTo("20")));
+    }
 }

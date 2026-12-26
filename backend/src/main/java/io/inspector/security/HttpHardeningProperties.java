@@ -40,13 +40,14 @@ public record HttpHardeningProperties(
         Integer sessionAbsoluteCapHours) {
 
     /**
-     * A CSP that renders bpmn-js + AG-Grid + CodeMirror + inline SVG. Deliberately permissive
-     * ({@code 'unsafe-inline'}/{@code 'unsafe-eval'}) because that bundle needs it; it is enforced
-     * by default, and tightening it is the S6 follow-up. It must never touch {@code .bjs-powered-by}
-     * (R-GOV-05).
+     * The policy {@code frontend/nginx.conf} sends with the SPA document (#974; a test compares the
+     * two). Scripts load from {@code 'self'} only: neither the bundle nor a page the BFF renders
+     * itself needs an inline script or {@code eval}. Styles keep {@code 'unsafe-inline'} because
+     * AG Grid, bpmn-js and CodeMirror inject style elements and the break-glass page has a style
+     * block. It must never touch {@code .bjs-powered-by} (R-GOV-05).
      */
     public static final String DEFAULT_CSP = "default-src 'self'; "
-            + "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            + "script-src 'self'; "
             + "style-src 'self' 'unsafe-inline'; "
             + "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
             + "worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";

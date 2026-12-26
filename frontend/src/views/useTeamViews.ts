@@ -7,7 +7,7 @@ import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TeamViewDto } from '../api/model'
 import { fetchTeamViews, publishTeamView, unpublishTeamView } from '../api/queries'
-import { normalizeSearch } from './model'
+import { isOnPage, normalizeSearch, type ViewPage } from './model'
 
 const TEAM_VIEWS_KEY = ['teamViews'] as const
 
@@ -25,7 +25,7 @@ export interface TeamViewsApi {
   unpublish: (id: number, reason: string) => Promise<void>
 }
 
-export function useTeamViews(): TeamViewsApi {
+export function useTeamViews(page: ViewPage = 'search'): TeamViewsApi {
   const queryClient = useQueryClient()
   const { data } = useQuery({ queryKey: TEAM_VIEWS_KEY, queryFn: fetchTeamViews })
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: TEAM_VIEWS_KEY })
@@ -34,6 +34,7 @@ export function useTeamViews(): TeamViewsApi {
     mutationFn: (input: PublishInput) =>
       publishTeamView({
         name: input.name.trim(),
+        page,
         search: normalizeSearch(input.search),
         description: input.description,
         runbookUrl: input.runbookUrl,
@@ -58,5 +59,9 @@ export function useTeamViews(): TeamViewsApi {
   // Array.isArray, not just `?? []`: TeamViewsGroup renders on every Stage-0 landing, so a
   // malformed (non-array, non-nullish) response here would otherwise crash the whole app via
   // the default router error boundary — not just this one widget.
-  return { views: Array.isArray(data) ? data : [], publish, unpublish }
+  return {
+    views: Array.isArray(data) ? data.filter((view) => isOnPage(view, page)) : [],
+    publish,
+    unpublish,
+  }
 }

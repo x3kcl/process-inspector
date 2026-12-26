@@ -6,12 +6,12 @@
 | thread | <https://forum.flowable.org/t/is-there-an-open-source-replacement-for-the-flowable-admin-ui-application/10888> |
 | posted on | |
 | posted by | the owner (nobody else posts it) |
-| first release that contains the production install | the release after v0.12.0 (planned: v0.13.0; fill in the tag once it exists) |
+| first release that contains the production install | v0.13.0 |
 
 Rules for whoever posts it:
 
 - Post only after the release named above is out: the reply links the production install, and
-  `docs/INSTALL.md` says its files "exist from the release after v0.12.0 on".
+  `docs/INSTALL.md` says its files "exist from v0.13.0 on".
 - Fill in "posted on" in the same change that sets the status to "posted". That date starts the
   90-day clock of [docs/ADOPTION.md](../ADOPTION.md).
 - Re-check the claims table below against the README of the release you link, and re-read the
@@ -64,7 +64,7 @@ Line numbers are those of the tree this draft was written against (2026-12-25).
 | public demo at pi.naumann.cloud | `README.md` line 23 |
 | production install: TLS, OIDC sign-in | `README.md` line 44; `docs/INSTALL.md` lines 3-5 |
 | release asset `process-inspector-prod.tar.gz` | `docs/INSTALL.md` section 2 ("Download the bundle") |
-| 0.x project | `README.md` "Status" (latest release v0.12.0) |
+| 0.x project | `README.md` "Status" (latest release v0.13.0) |
 | ships no engine, needs REST access to yours | `docs/INSTALL.md` lines 18-19 and section 1 (last prerequisite) |
 | the OIDC provider must put groups into the ID token | `docs/INSTALL.md` section 1 |
 | Flowatch: browser GUI for Flowable 7+, one engine | `README.md` lines 53-54 |

@@ -7,6 +7,15 @@ import type { SearchRequest } from '../api/model'
 
 export const SCHEMA_VERSION = 1
 
+/** The page a stored view belongs to (#982) and the route that replays it. */
+export const VIEW_PATHS = { search: '/search', jobs: '/jobs' } as const
+export type ViewPage = keyof typeof VIEW_PATHS
+
+/** A stored view of this page. One without a page is a search view, the only kind before #982. */
+export function isOnPage(view: { page?: string }, page: ViewPage): boolean {
+  return (view.page ?? 'search') === page
+}
+
 export interface SavedView {
   id: string
   name: string

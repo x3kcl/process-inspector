@@ -12,7 +12,7 @@ import {
   postRecent,
   putSavedView,
 } from '../api/queries'
-import { describeSearch, normalizeSearch } from './model'
+import { describeSearch, isOnPage, normalizeSearch, type ViewPage } from './model'
 
 const SAVED_VIEWS_KEY = ['savedViews'] as const
 const RECENTS_KEY = ['recents'] as const
@@ -23,14 +23,14 @@ export interface SavedViewsApi {
   remove: (id: number) => void
 }
 
-export function useSavedViews(): SavedViewsApi {
+export function useSavedViews(page: ViewPage = 'search'): SavedViewsApi {
   const queryClient = useQueryClient()
   const { data } = useQuery({ queryKey: SAVED_VIEWS_KEY, queryFn: fetchSavedViews })
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: SAVED_VIEWS_KEY })
 
   const saveMutation = useMutation({
     mutationFn: (vars: { name: string; search: string }) =>
-      putSavedView(vars.name.trim(), normalizeSearch(vars.search)),
+      putSavedView(vars.name.trim(), normalizeSearch(vars.search), page),
     onSuccess: invalidate,
   })
   const removeMutation = useMutation({
@@ -41,7 +41,7 @@ export function useSavedViews(): SavedViewsApi {
   return {
     // Array.isArray, not just `?? []` — see useTeamViews.ts: a malformed response here must
     // never crash the whole app (this renders on every Stage-0/1 landing).
-    views: Array.isArray(data) ? data : [],
+    views: Array.isArray(data) ? data.filter((view) => isOnPage(view, page)) : [],
     save: (name, search) => {
       saveMutation.mutate({ name, search })
     },

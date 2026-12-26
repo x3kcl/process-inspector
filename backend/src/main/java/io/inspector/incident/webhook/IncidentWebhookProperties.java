@@ -18,8 +18,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param egressPorts allowed ports; empty means any port on an allowlisted host
  * @param linkBaseUrl public base URL of this inspector, for the deep link in the payload; blank
  *     means no link
- * @param stormCapPerMinute how many single events may be sent per minute before the pending
- *     transitions are sent as one digest event instead; 0 turns the digest off
+ * @param stormCapPerMinute how many single opening events (OPEN, REGRESSED, REOPENED, GREW) may be
+ *     sent per minute before the pending ones are sent as one digest event instead, and how many
+ *     RESOLVED events one cycle sends (always single, never in a digest); 0 turns the digest off
  */
 @ConfigurationProperties(prefix = "inspector.incident-webhook")
 public record IncidentWebhookProperties(

@@ -418,7 +418,7 @@ nor the header value is logged, returned, or written to the audit payload.
 |---|---|
 | `GET  /api/admin/engines` | Full registry incl. disabled/draft/tombstoned rows + lifecycle state + secret-ref *presence* (never values). REGISTRY_ADMIN. Distinct from the secret-free, enabled-only `GET /api/engines`. Every row's `AdminEngineDto` also carries `lastProbeFailureClass` (#275 — set only while `lifecycle=probe_failed`, one of `unreachable`/`missing_secret_ref`/`auth_rejected`/`unexpected_response`/`ssrf_rejected`, cleared the moment a later probe succeeds) and `reachableNow` (set only for `lifecycle=active`, mirroring the live `EngineHealthService` result off `EngineRegistry#healthOf`; `null` until that engine has been checked at least once — never fabricated true/false). |
 | `POST /api/admin/engines` | Add (→ DRAFT). Body = the registry config sans secrets (refs by name). SSRF-validated, slug + duplicate-id checked, reason ≥10, audited. |
-| `PUT  /api/admin/engines/{id}` | Edit everything except `id`; re-validates, evicts client cache, re-probes. Audited before/after. |
+| `PUT  /api/admin/engines/{id}` | Edit everything except `id`; re-validates, evicts client cache, re-probes. **Replaces the whole entry**: an absent or `null` field is cleared, so a client sends back every field `AdminEngineDto` gave it (the edit form does, also for tenant pin, timeouts, caps and alarm thresholds it does not show, #987). Audited before/after over every field of the request. |
 | `POST /api/admin/engines/{id}/probe` | Run the **read-only** probe now (version + capabilities); returns the result, transitions DRAFT→PROBED / PROBE_FAILED. Touches the engine with GETs only. |
 | `POST /api/admin/engines/{id}/enable` · `/disable` | Enable (→ ACTIVE) / disable (pause dispatch). `readWrite: true` on prod ⇒ typed token + four-eyes — returns `EngineWriteOutcome {status: applied\|proposed, …}`, not the bare engine DTO. Audited. |
 | `DELETE /api/admin/engines/{id}` | Soft-delete (requires DISABLED) → tombstone. Typed token + four-eyes (ALWAYS, any environment). Returns `EngineWriteOutcome`. Audited. |
@@ -451,6 +451,7 @@ CREATE TABLE engine_registry (
     accent_color  text,
     tenant_id     text,
     telemetry_url_template text,
+    trace_url_template text,         -- V32: the "open traces" link
     auth_type     text NOT NULL CHECK (auth_type IN ('basic','bearer','none','oauth2-client-credentials','custom-header')),
     auth_username text,
     password_ref  text,          -- env-var NAME only, never a secret value
@@ -489,7 +490,8 @@ CREATE INDEX idx_engine_registry_live ON engine_registry (lifecycle) WHERE remov
   `EngineHealthService` result the header strip uses — distinct from "health pending" (not
   yet checked) and from a `disabled` row's policy-state badge, so "not failing" is never
   confused with "confirmed healthy just now".
-- **Add/Edit form**: typed fields matching `EngineConfig`; live SSRF validation with the
+- **Add/Edit form**: typed fields matching `EngineConfig`, including the two link templates
+  (logs, traces); live SSRF validation with the
   rule-named failure copy; secret entered as a **ref name** with a present/absent indicator;
   env band on the confirm; the prod enable-read-write path carries the typed-token + four-eyes
   UI already built for tier-3.

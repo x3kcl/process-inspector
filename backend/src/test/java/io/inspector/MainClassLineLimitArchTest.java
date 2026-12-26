@@ -41,9 +41,9 @@ class MainClassLineLimitArchTest {
      */
     private static final List<Allowance> ALLOWLIST = List.of(new Allowance(
             "io.inspector.config.InspectorProperties",
-            1198,
-            "2026-12-25: configuration binding after the #476 constraints, not a service seam;"
-                    + " grew from 1122 lines (2026-10-23) while unpinned; splitting the property"
+            989,
+            "2026-12-26: configuration binding after the #476 constraints, not a service seam;"
+                    + " shrank from 1198 with #976 (unused constructors dropped); splitting the property"
                     + " tree risks binding behavior (issue #475)"));
 
     @ArchTest

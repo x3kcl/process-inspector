@@ -50,8 +50,8 @@ public record PagingCursor(
     /** Bumped whenever the wire shape changes; an old cursor is rejected, never mis-read. */
     public static final int VERSION = 1;
 
-    /** R-NFR-01: at most 10 engines per fan-out — a cursor naming more is malformed. */
-    private static final int MAX_ENGINES = 10;
+    /** R-NFR-01: at most 10 engines per fan-out search — a search cursor naming more is malformed. */
+    private static final int MAX_SEARCH_ENGINES = 10;
 
     /** Fallback per-engine cap for an offset naming an engine not among the current targets. */
     static final int DEFAULT_DEPTH_CAP = 5000;
@@ -109,7 +109,7 @@ public record PagingCursor(
      * Reject (400) a cursor that cannot be honoured, BEFORE any engine is touched (R-NFR-08). This
      * is the DoS ceiling: an attacker controls both the filter and its hash, so the hash can only
      * fail a mismatched reuse — the load-bearing guard is the per-engine offset bound-check that
-     * stops a crafted {@code offsets} map from steering an O(huge-offset) scan across ≤10 engines.
+     * stops a crafted {@code offsets} map from steering an O(huge-offset) scan across the fan-out.
      */
     public void validateInbound(
             String expectedFilterHash,
@@ -117,6 +117,17 @@ public record PagingCursor(
             Map<String, Integer> depthCaps,
             long ttlMillis,
             long nowMillis) {
+        validateInbound(expectedFilterHash, expectedSortBy, depthCaps, ttlMillis, nowMillis, MAX_SEARCH_ENGINES);
+    }
+
+    /** The same for a list whose fan-out covers up to {@code maxEngines} engines. */
+    public void validateInbound(
+            String expectedFilterHash,
+            String expectedSortBy,
+            Map<String, Integer> depthCaps,
+            long ttlMillis,
+            long nowMillis,
+            int maxEngines) {
         if (v != VERSION) {
             throw new IllegalArgumentException("cursor version unsupported — start over");
         }
@@ -127,7 +138,7 @@ public record PagingCursor(
         if (nowMillis - issuedAt > ttlMillis) {
             throw new IllegalArgumentException("cursor-expired — start over");
         }
-        if (offsets.size() > MAX_ENGINES) {
+        if (offsets.size() > maxEngines) {
             throw new IllegalArgumentException("cursor names too many engines");
         }
         // Per-engine bound-check — an engine not among the current targets is capped at the default

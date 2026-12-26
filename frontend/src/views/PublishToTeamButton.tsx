@@ -3,6 +3,7 @@ import type { SubmitEvent } from 'react'
 import { ApiError } from '../api/client'
 import { useMe } from '../api/me'
 import { ActionHint } from '../components/ActionHint'
+import type { ViewPage } from './model'
 import { useTeamViews } from './useTeamViews'
 
 /**
@@ -13,9 +14,17 @@ import { useTeamViews } from './useTeamViews'
  * DERIVED server-side from the search; the form offers only the optional runbook affordances that
  * turn a bookmark into canon (R-BAU-03 model). The server's 403/400/409 is surfaced inline, honestly.
  */
-export function PublishToTeamButton({ name, search }: { name: string; search: string }) {
+export function PublishToTeamButton({
+  name,
+  search,
+  page,
+}: {
+  name: string
+  search: string
+  page: ViewPage
+}) {
   const { data: me } = useMe()
-  const { publish } = useTeamViews()
+  const { publish } = useTeamViews(page)
   const [open, setOpen] = useState(false)
   const [description, setDescription] = useState('')
   const [runbookUrl, setRunbookUrl] = useState('')

@@ -10,6 +10,13 @@ import { toEnvironment, type Environment } from './lifecycle'
 
 type AuthType = 'basic' | 'bearer' | 'none' | 'oauth2-client-credentials' | 'custom-header'
 
+const OAUTH = 'oauth2-client-credentials'
+
+/** The write request with every key spelled out — the value may still be undefined. */
+type EveryField = {
+  [K in keyof Required<EngineWriteRequest>]: EngineWriteRequest[K]
+}
+
 interface Props {
   /** Present = edit; absent = add. */
   existing?: AdminEngineDto
@@ -25,9 +32,8 @@ export function EngineFormModal({ existing, submitting, error, onSubmit, onClose
   const [name, setName] = useState(existing?.name ?? '')
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? '')
   const [environment, setEnvironment] = useState<Environment>(toEnvironment(existing?.environment))
-  const [authType, setAuthType] = useState<AuthType>(
-    (existing?.authType as AuthType | undefined) ?? 'none',
-  )
+  const storedAuthType = (existing?.authType as AuthType | undefined) ?? 'none'
+  const [authType, setAuthType] = useState<AuthType>(storedAuthType)
   const [authUsername, setAuthUsername] = useState(existing?.authUsername ?? '')
   const [passwordRef, setPasswordRef] = useState(existing?.passwordRef ?? '')
   const [tokenRef, setTokenRef] = useState(existing?.tokenRef ?? '')
@@ -39,37 +45,59 @@ export function EngineFormModal({ existing, submitting, error, onSubmit, onClose
   const [oauthScope, setOauthScope] = useState(existing?.oauthScope ?? '')
   const [headerName, setHeaderName] = useState(existing?.headerName ?? '')
   const [headerSecretRef, setHeaderSecretRef] = useState(existing?.headerSecretRef ?? '')
+  const [telemetryUrlTemplate, setTelemetryUrlTemplate] = useState(
+    existing?.telemetryUrlTemplate ?? '',
+  )
+  const [traceUrlTemplate, setTraceUrlTemplate] = useState(existing?.traceUrlTemplate ?? '')
   // Admin CRUD, not verb-tiered: always required ≥10, regardless of environment.
   const guard = useProdGuard({ reasonRule: { required: true, minLength: 10 } })
   const { reason, setReason, reasonOk } = guard
   const canSubmit = id.trim() !== '' && name.trim() !== '' && baseUrl.trim() !== '' && reasonOk
 
+  /** A credential field: what was typed for its own auth type, as stored while the type is unchanged. */
+  const forAuth = (type: AuthType, typed: string, stored: string | undefined) => {
+    if (authType === type) return typed.trim() || undefined
+    return authType === storedAuthType ? stored : undefined
+  }
+
   const submit = () => {
     if (!canSubmit) return
-    onSubmit({
+    // A write replaces the whole registry entry (#987): name EVERY field. One the form does not show
+    // goes back as stored; `EveryField` makes a field added to the request later a type error here.
+    const body: EveryField = {
       id: id.trim(),
       name: name.trim(),
       baseUrl: baseUrl.trim(),
       environment,
+      accentColor: existing?.accentColor,
+      tenantId: existing?.tenantId,
+      telemetryUrlTemplate: telemetryUrlTemplate.trim() || undefined,
+      traceUrlTemplate: traceUrlTemplate.trim() || undefined,
       authType,
-      authUsername: authType === 'none' ? undefined : authUsername.trim() || undefined,
-      passwordRef: authType === 'basic' ? passwordRef.trim() || undefined : undefined,
-      tokenRef: authType === 'bearer' ? tokenRef.trim() || undefined : undefined,
-      oauthTokenUrl:
-        authType === 'oauth2-client-credentials' ? oauthTokenUrl.trim() || undefined : undefined,
-      oauthClientId:
-        authType === 'oauth2-client-credentials' ? oauthClientId.trim() || undefined : undefined,
-      oauthClientSecretRef:
-        authType === 'oauth2-client-credentials'
-          ? oauthClientSecretRef.trim() || undefined
-          : undefined,
-      oauthScope:
-        authType === 'oauth2-client-credentials' ? oauthScope.trim() || undefined : undefined,
-      headerName: authType === 'custom-header' ? headerName.trim() || undefined : undefined,
-      headerSecretRef:
-        authType === 'custom-header' ? headerSecretRef.trim() || undefined : undefined,
+      authUsername:
+        authType === 'none'
+          ? forAuth('basic', authUsername, existing?.authUsername)
+          : authUsername.trim() || undefined,
+      passwordRef: forAuth('basic', passwordRef, existing?.passwordRef),
+      tokenRef: forAuth('bearer', tokenRef, existing?.tokenRef),
+      oauthTokenUrl: forAuth(OAUTH, oauthTokenUrl, existing?.oauthTokenUrl),
+      oauthClientId: forAuth(OAUTH, oauthClientId, existing?.oauthClientId),
+      oauthClientSecretRef: forAuth(OAUTH, oauthClientSecretRef, existing?.oauthClientSecretRef),
+      oauthScope: forAuth(OAUTH, oauthScope, existing?.oauthScope),
+      oauthAudience: authType === storedAuthType ? existing?.oauthAudience : undefined,
+      headerName: forAuth('custom-header', headerName, existing?.headerName),
+      headerSecretRef: forAuth('custom-header', headerSecretRef, existing?.headerSecretRef),
+      connectMs: existing?.connectMs,
+      readMs: existing?.readMs,
+      writeMs: existing?.writeMs,
+      maxPageSize: existing?.maxPageSize,
+      dlqScanCap: existing?.dlqScanCap,
+      alarmOldestWarnMin: existing?.alarmOldestWarnMin,
+      alarmOldestCritMin: existing?.alarmOldestCritMin,
+      alarmOverdueGraceS: existing?.alarmOverdueGraceS,
       reason: reason.trim(),
-    })
+    }
+    onSubmit(body)
   }
 
   const message =
@@ -261,6 +289,33 @@ export function EngineFormModal({ existing, submitting, error, onSubmit, onClose
             </label>
           </>
         )}
+        <label>
+          Log link template <span className="muted">(optional)</span>
+          <input
+            value={telemetryUrlTemplate}
+            aria-describedby="link-template-hint"
+            placeholder="https://logs.example.com/?q={instanceId}"
+            onChange={(e) => {
+              setTelemetryUrlTemplate(e.target.value)
+            }}
+          />
+        </label>
+        <label>
+          Trace link template <span className="muted">(optional)</span>
+          <input
+            value={traceUrlTemplate}
+            aria-describedby="link-template-hint"
+            placeholder="https://traces.example.com/?q={instanceId}&from={from}&to={to}"
+            onChange={(e) => {
+              setTraceUrlTemplate(e.target.value)
+            }}
+          />
+        </label>
+        <p className="strip-note" id="link-template-hint">
+          Placeholders: <code>{'{instanceId}'}</code>, <code>{'{businessKey}'}</code>,{' '}
+          <code>{'{failureTime}'}</code>, <code>{'{from}'}</code> and <code>{'{to}'}</code> (15
+          minutes before and after the failure). An empty field shows no link.
+        </p>
         <label>
           Reason <span className="muted">(≥10 chars, audited)</span>
           <input

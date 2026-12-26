@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
@@ -152,6 +153,10 @@ public class SecurityConfig {
                                 // where it self-gates a 404 (BreakGlassProperties.enabled defaults false
                                 // there), the same gate the POST handler uses.
                                 "/break-glass")
+                        .permitAll()
+                        // #861: the names of the public demo users, for the sign-in form. GET only; the
+                        // controller answers 404 unless the operator switched the hint on.
+                        .requestMatchers(HttpMethod.GET, "/api/signin-hint")
                         .permitAll()
                         // #772: the metrics-bearing actuator endpoints need the METRICS fleet grant or
                         // fleet-wide ADMIN. Here in the shared part so BOTH chains carry it; an

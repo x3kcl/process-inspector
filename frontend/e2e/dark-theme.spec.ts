@@ -238,3 +238,41 @@ test('operations drawer after a retry-group dispatch renders clean in dark mode'
   await expect(drawer).toBeVisible()
   await scanA11y(page, 'operations drawer after dispatch (dark)')
 })
+
+// #988: a disabled button is exempt from the contrast rule, so the scans above never measured the
+// danger button. Here the confirm is ENABLED; the break-glass banner uses the same colour pair.
+for (const theme of ['light', 'dark']) {
+  test(`an enabled danger button in a dialog is axe-clean (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => {
+      localStorage.setItem('inspector.theme', t)
+    }, theme)
+    await mockBff(page, { role: 'ADMIN', environment: 'dev' })
+    await page.goto('/inspect/eng1/p-1?tab=errors-jobs')
+
+    const lane = page.locator('details.lane-deadLetter')
+    await expect(lane).toBeVisible()
+    await lane.getByRole('button', { name: 'Delete', exact: true }).click()
+    const modal = page.getByRole('dialog')
+    await modal.getByRole('textbox').first().fill('vendor confirmed the charge already settled')
+    await expect(modal.getByRole('button', { name: /Delete dead-letter job/ })).toBeEnabled()
+    await scanA11y(page, `danger dialog with the confirm enabled (${theme})`)
+  })
+
+  test(`the break-glass banner is axe-clean (${theme})`, async ({ page }) => {
+    await page.addInitScript((t) => {
+      localStorage.setItem('inspector.theme', t)
+    }, theme)
+    await mockBff(page, { role: 'ADMIN', environment: 'dev' })
+    await page.route(
+      (url) => url.pathname === '/api/me',
+      (route) =>
+        route.fulfill({
+          json: { role: 'ADMIN', engineRoles: { eng1: 'ADMIN' }, breakGlass: true },
+        }),
+    )
+    await page.goto('/')
+
+    await expect(page.locator('.banner-breakglass')).toBeVisible()
+    await scanA11y(page, `break-glass banner (${theme})`)
+  })
+}

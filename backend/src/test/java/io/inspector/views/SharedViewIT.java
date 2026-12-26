@@ -63,7 +63,7 @@ class SharedViewIT {
     }
 
     private SharedView view(String author, String name, String search, String engine, String tenant) {
-        return new SharedView(author, name, search, engine, tenant, null, null, Instant.now());
+        return new SharedView(author, "search", name, search, engine, tenant, null, null, Instant.now());
     }
 
     @Test
@@ -104,12 +104,13 @@ class SharedViewIT {
 
     @Test
     void sharedAndPrivateViewsShareANameInDistinctNamespaces() {
-        saved.saveAndFlush(new SavedView("erin", "Stuck payments", "status=SUSPENDED", Instant.now()));
+        saved.saveAndFlush(new SavedView("erin", "search", "Stuck payments", "status=SUSPENDED", Instant.now()));
         // Same name as erin's PRIVATE view — the shared namespace is independent, no collision.
         shared.saveAndFlush(view("erin", "Stuck payments", "status=FAILED", "*", "*"));
 
-        assertThat(saved.findByOwnerAndName("erin", "Stuck payments")).isPresent();
-        assertThat(shared.findByNameAndScopeEngineIdAndScopeTenantId("Stuck payments", "*", "*"))
+        assertThat(saved.findByOwnerAndPageAndName("erin", "search", "Stuck payments"))
+                .isPresent();
+        assertThat(shared.findByPageAndNameAndScopeEngineIdAndScopeTenantId("search", "Stuck payments", "*", "*"))
                 .isPresent();
     }
 }

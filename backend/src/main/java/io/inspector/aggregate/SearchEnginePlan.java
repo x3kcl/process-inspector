@@ -18,6 +18,8 @@ import io.inspector.client.ProcessDefinitionRecord;
 import io.inspector.client.ProcessInstancePage;
 import io.inspector.client.ProcessInstanceQuery;
 import io.inspector.client.ProcessInstanceRecord;
+import io.inspector.client.TaskPage;
+import io.inspector.client.TaskRecord;
 import io.inspector.config.InspectorProperties;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import io.inspector.dto.InstanceStatusFlags;
@@ -29,6 +31,8 @@ import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -226,6 +230,8 @@ final class SearchEnginePlan {
         int start = window != null ? window.start() : 0;
         // Resolved once per plan run, at the first page that has open rows (#937).
         Boolean deadLetterQueueEmpty = null;
+        // Null = not read. Bulk resolution (exhaustCap) shows no column, so it never reads it.
+        Map<String, String> openTasks = notBlank(req.processDefinitionKey()) && exhaustCap == null ? null : Map.of();
         while (true) {
             ProcessInstanceQuery.Builder body = historicBody(engine, req, pageSize, definitionIds);
             // Narrow finished when the status OR-set is one-sided (pure optimization).
@@ -275,7 +281,12 @@ final class SearchEnginePlan {
                 if (activityMatched != null && !activityMatched.contains(id)) continue;
                 counts.merge(flags.primaryStatus(), 1L, Long::sum);
                 if (!StatusJoin.matches(flags, wanted)) continue;
-                rows.add(search.row(engine, pi, flags, failure));
+                ProcessInstanceRow row = search.row(engine, pi, flags, failure);
+                if (flags.primaryStatus() == InstanceStatus.ACTIVE && failure == null) {
+                    if (openTasks == null) openTasks = openTasksOf(engine, req.processDefinitionKey(), priority);
+                    row = row.withCurrentActivity(openTasks.get(id));
+                }
+                rows.add(row);
             }
             start += data.size();
             // A deep-paging window is exactly ONE page (exhaustCap is null there → the same break).
@@ -311,6 +322,40 @@ final class SearchEnginePlan {
             if (Boolean.TRUE.equals(hit)) matched.add(id);
         });
         return matched;
+    }
+
+    /**
+     * What each instance of one definition waits on: "task name (assignee)" per instance id, from
+     * ONE bounded task query (#891; user tasks only, no batched lookup by instance id exists before
+     * 8.0). Sorted by instance id, so a page cut by the cap can hold an incomplete task list for its
+     * LAST instance only: that one is dropped, and instances past the cap stay empty. The column is
+     * extra information: a failed read leaves it empty and never fails the search.
+     */
+    private Map<String, String> openTasksOf(EngineConfig engine, String definitionKey, CallPriority priority) {
+        Map<String, String> query = new HashMap<>(
+                Map.of("processDefinitionKey", definitionKey, "sort", "processInstanceId", "order", "asc"));
+        tenant(engine).ifPresent(t -> query.put("tenantId", t));
+        List<TaskRecord> tasks;
+        boolean truncated;
+        try {
+            TaskPage page = flowable.listRuntimeTasks(engine, priority, query, engine.maxPageSizeOrDefault());
+            tasks = page.dataOrEmpty();
+            truncated = page.total() > tasks.size();
+        } catch (RuntimeException e) {
+            log.warn("Engine {} task query for the activity column failed: {}", engine.id(), e.toString());
+            return Map.of();
+        }
+        Map<String, Set<String>> labels = new LinkedHashMap<>();
+        for (TaskRecord task : tasks) {
+            if (task.processInstanceId() == null) continue; // a CMMN or standalone task
+            String name = notBlank(task.name()) ? task.name() : task.taskDefinitionKey();
+            labels.computeIfAbsent(task.processInstanceId(), id -> new LinkedHashSet<>())
+                    .add(notBlank(task.assignee()) ? name + " (" + task.assignee() + ")" : name);
+        }
+        if (truncated && !tasks.isEmpty()) labels.remove(tasks.getLast().processInstanceId());
+        Map<String, String> byInstance = new HashMap<>();
+        labels.forEach((id, names) -> byInstance.put(id, String.join(", ", names)));
+        return byInstance;
     }
 
     private static boolean containsIgnoreCase(String haystack, String lowerCaseNeedle) {

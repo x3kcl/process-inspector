@@ -213,7 +213,7 @@ public class FlowSurgeryService {
                     "rbac-denied",
                     "'" + CHANGE_STATE_ACTION + "' (tier " + TIER + " flow surgery) requires " + floor + " on engine '"
                             + engine.id() + "'"
-                            + (floor == Role.ADMIN ? " (ADMIN on prod engines, ARCH §5)." : "."));
+                            + (floor == Role.ADMIN ? " (ADMIN on production engines)." : "."));
         }
     }
 
@@ -632,7 +632,7 @@ public class FlowSurgeryService {
             throw new GuardRefusedException(
                     HttpStatus.FORBIDDEN,
                     "engine-read-only",
-                    "Engine '" + engine.id() + "' is registered read-only (R-GOV-04) — '" + action + "' is rejected.");
+                    "Engine '" + engine.id() + "' is registered read-only — '" + action + "' is rejected.");
         }
     }
 

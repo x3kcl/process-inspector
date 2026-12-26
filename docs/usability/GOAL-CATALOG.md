@@ -133,10 +133,10 @@ SUCCESS: tester never reports "is it hung?"; loading states visible. CI: R-NFR-0
 
 PRIO MUST-v1 · CLASS UI · BUILT yes
 GOAL: An engineer must be able to tell how old the triage numbers are, force a refresh,
-and — when refreshing too eagerly — get a legible "slow down" rather than a mystery error.
+and — when refreshing too eagerly — see from the stamp that the numbers did not get younger.
 ENTRY: `/` triage landing · user `viewer`.
-SUCCESS: tester states the data age from the "as of" stamp; after spamming Refresh, the
-429 renders as plain language with retry-after, not a toast dump.
+SUCCESS: tester states the data age from the "as of" stamp; after spamming Refresh,
+no error appears and the stamp still shows the snapshot's true age (at most 10 s old).
 FIXTURE: standard seed.
 
 ### R-NFR-04 · Health-strip alarms (executor starvation)
@@ -528,7 +528,7 @@ deliberate clicks; on dev, one — and the operator must perceive the difference
 environment-driven.
 ENTRY: `demoTimerWait` instance on a prod-tagged engine · user `operator`.
 SUCCESS: two-step inline confirm observed on prod; single-click on dev.
-FIXTURE: **F-G2 (staging)** — flip one engine's env tag to `prod` via `/admin/engines`.
+FIXTURE: **F-G2** — `engine-b` is tagged `prod` in the shipped registry (#984).
 
 ### R-SAFE-04 · Plain-language verb labels
 
@@ -1151,7 +1151,7 @@ PRIO MUST-v1 · CLASS NOT-UI · BUILT yes — the CI owner of R-AUD-01/R-SEM-18 
 | ID    | Need                                       | Serves                                                                 | Shape                                                                                                                                                                                                                                                                                                                                                                                    | Status                              |
 | ----- | ------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | F-G1  | Wide MI parent (60 children)               | R-SEM-19 breadth cap, timeline sub-lanes                               | `demo-wide-parent.bpmn20.xml` + `demo-wide-child.bpmn20.xml` (parallel MI call activity ×60, child parks on user task); 1 instance, businessKey `ORD-BATCH-2107`                                                                                                                                                                                                                         | **DEPLOYED** (engine-a, in seed.sh) |
-| F-G2  | Prod-tagged engine                         | R-SAFE-03 friction floor, typed prod tokens                            | staging: flip `engine-b` env tag to `prod` via registry for the safety wave; restore after                                                                                                                                                                                                                                                                                               | run-time stage                      |
+| F-G2  | Prod-tagged engine                         | R-SAFE-03 friction floor, typed prod tokens                            | `engine-b` is tagged `prod` in the shipped registry (#984); reset an older stack                                                                                                                                                                                                                                                                                                         | run-time stage                      |
 | F-G3  | >200-member FAILED cohort                  | R-NFR-01 grid-bulk cap refusal                                         | OPTIONAL (~201 fast-fail instances, `R1/PT1S`); else verify cap copy only                                                                                                                                                                                                                                                                                                                | deferred                            |
 | F-G4  | Second ACCESS_ADMIN identity               | R-SAFE-08 four-eyes                                                    | dev-ladder gap: single `access-admin` today — the arc records the "no approver available" zero-state instead (itself R-UXQ-04-adjacent)                                                                                                                                                                                                                                                  | accepted gap                        |
 | F-G5  | History-dialed-down engine                 | R-NFR-05 history gating                                                | compose override `history-level=none` — DEFERRED unless cheap                                                                                                                                                                                                                                                                                                                            | deferred                            |

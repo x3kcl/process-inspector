@@ -73,7 +73,14 @@ class SharedViewFailClosedIT {
                 .thenThrow(new AuditUnavailableException(new RuntimeException("postgres down")));
 
         assertThatThrownBy(() -> service.publish(
-                        admin("alice"), "Doomed canon", "engines=orders-prod&status=FAILED", null, null, null, null))
+                        admin("alice"),
+                        "search",
+                        "Doomed canon",
+                        "engines=orders-prod&status=FAILED",
+                        null,
+                        null,
+                        null,
+                        null))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("503");
 

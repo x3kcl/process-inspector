@@ -9,7 +9,7 @@ public interface SavedViewRepository extends JpaRepository<SavedView, Long> {
 
     List<SavedView> findByOwnerOrderByCreatedAtDesc(String owner);
 
-    Optional<SavedView> findByOwnerAndName(String owner, String name);
+    Optional<SavedView> findByOwnerAndPageAndName(String owner, String page, String name);
 
     /** Ownership-scoped delete — a user can only remove their OWN view (returns rows deleted). */
     @Transactional

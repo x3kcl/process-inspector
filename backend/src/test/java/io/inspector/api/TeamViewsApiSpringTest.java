@@ -56,6 +56,7 @@ class TeamViewsApiSpringTest {
         when(sharedViews.findAllByOrderByCreatedAtDesc())
                 .thenReturn(List.of(new SharedView(
                         "alice",
+                        "search",
                         "Stuck payments",
                         "status=FAILED",
                         "*",
@@ -123,7 +124,7 @@ class TeamViewsApiSpringTest {
         // required for EVERY caller, author included, and lands in the audit reason column.
         when(sharedViews.findById(7L))
                 .thenReturn(java.util.Optional.of(new SharedView(
-                        "admin", "Stuck payments", "status=FAILED", "*", "*", null, null, Instant.now())));
+                        "admin", "search", "Stuck payments", "status=FAILED", "*", "*", null, null, Instant.now())));
 
         ResponseEntity<String> res = rest.withBasicAuth("admin", "dev")
                 .exchange("/api/team-views/7/unpublish", HttpMethod.POST, new HttpEntity<>(Map.of()), String.class);

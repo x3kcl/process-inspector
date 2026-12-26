@@ -17,13 +17,13 @@ import org.junit.jupiter.api.Test;
 class SharedViewServiceTest {
 
     private static SharedView view(String name, String engine, String tenant) {
-        return new SharedView("author", name, "engines=" + engine, engine, tenant, null, null, Instant.now());
+        return new SharedView("author", "search", name, "engines=" + engine, engine, tenant, null, null, Instant.now());
     }
 
     private final SharedView ordersProd = view("Stuck payments", "orders-prod", "tenant-a");
     private final SharedView hrProd = view("Stuck onboarding", "hr-prod", "tenant-b");
-    private final SharedView globalCanon =
-            new SharedView("author", "Failed last hour", "status=FAILED", "*", "*", null, null, Instant.now());
+    private final SharedView globalCanon = new SharedView(
+            "author", "search", "Failed last hour", "status=FAILED", "*", "*", null, null, Instant.now());
     private final List<SharedView> all = List.of(ordersProd, hrProd, globalCanon);
 
     @Test

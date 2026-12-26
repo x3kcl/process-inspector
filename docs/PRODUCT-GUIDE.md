@@ -207,8 +207,8 @@ tab-aware (`?tab=timeline`) — paste the link into a ticket.
   entry point **"Compare with a sibling — why did this one fail? →"**. An ended-but-terminated
   instance displays a `TERMINATED` chip (reason in the tooltip) instead of a lying
   `COMPLETED`. Header buttons: **copy ID · copy link · copy for ticket** (composite ID,
-  definition+version, status, exception, failure time, deep link — one click) and **"open
-  logs ↗"** when the engine has a telemetry URL template.
+  definition+version, status, exception, failure time, deep link — one click), plus **"open
+  logs ↗"** and **"open traces ↗"** when the engine has a URL template for logs or for traces.
 - **Diagram** (read-only bpmn-js, collapsible): token markers on active activities, ⚠ badge
   on dead-lettered ones, selection synchronized with the tabs.
 - **Tabs** — Variables · Errors & Jobs · Tasks · Hierarchy · Timeline · Compare ·
@@ -294,20 +294,25 @@ engines degrade to a labeled partial envelope, same as search.
 
 **Answers:** "which jobs sit in this lane, on which engine, and why" without opening an
 instance first. VIEWER floor to read. Pick a **lane** (executable, timer, suspended,
-deadletter, history), optionally one **engine** and a minimum age in minutes; all of it,
-and the sort, is in the URL, so a reload or a shared link shows the same list. Each row has
+deadletter, history), optionally one **engine**, a minimum age in minutes, **only jobs with an
+exception** and one **element**; all of it is in the URL, so a reload or a shared link shows the same list. Each row has
 the engine, job id, instance and definition (both links), element, retries left, due time,
 the first line of the exception (the full text on hover), lock owner and created time.
 **Stack trace** in the Actions column reads the full trace of a failed job of a process
 instance when you click it, and shows it under the table. The same column has **Retry job**
-on the dead-letter lane and **Fire timer now** on the timer lane, one job at a time: the
+on the dead-letter lane and **Fire timer now** on the timer lane: the
 same action as on the instance page (RESPONDER on that engine, audited, a second click on a
 prod engine). A control you may not use is greyed with the reason; a refusal is shown in
-the row.
+the row. To retry many, tick jobs on the dead-letter lane and use **Retry selected jobs**: it runs
+through the same bulk rails as on the search page, with a report per job. There is no bulk
+delete. The ticks hold only listed jobs and clear when a filter changes.
 Three ready views sit above the filters: **Timers due in the next hour**, **Executable
 older than 15 min** and **Dead-letter** (retries exhausted). The lane chips on every engine
-card of the health strip open this page for that engine and lane. The list is one page per
-engine: when an engine has more, or could not be read, it is named in a "Lower bound" line.
+card of the health strip open this page for that engine and lane. You can also save your own
+filters as a view and share it with your team, as on the search page. The list is sorted by due
+date across the engines and says how many of the jobs it shows; **Load more jobs** adds the next
+page. An engine that could not be read, or that cannot filter by element (Flowable 6.3), is
+named instead of being left out silently.
 
 ## 9. Case (CMMN) detail (`/case/{engineId}/{caseInstanceId}`)
 
@@ -559,7 +564,7 @@ Inspector itself is Apache-2.0 (see the repo README / NOTICE).
 
 ## 16. The two playgrounds & the tutorials
 
-- **The demo** — <https://pi.naumann.cloud>: three seeded dev engines — `engine-a` and
+- **The demo** — <https://pi.naumann.cloud>: three seeded engines — `engine-a` and
   `engine-b` on Flowable 6.8.0, `engine-7` on 7.1.0 — with the ACME demo catalog, including
   deliberately-failing definitions. The split majors are deliberate: capability gating and
   version-divergent behaviour are only visible on a mixed fleet, which is the situation the
@@ -567,8 +572,8 @@ Inspector itself is Apache-2.0 (see the repo README / NOTICE).
   The administrative personas (`admin`, the fleet accounts `registry-admin` /
   `registry-admin-2` / `access-admin`, and `metrics`) are not public on the demo — they
   change the system itself rather than the demo's data; use the local stack for them.
-  All three engines are `dev`-tagged, so prod-only guards (typed tokens, mandatory tier-1
-  reasons) won't fire there — each tutorial flags what prod adds. It is shared: expect
+  `engine-b` is tagged `prod`, so the prod-only guards (typed tokens, mandatory tier-1 reasons)
+  show there; the other two are `dev`. Each tutorial flags what prod adds. It is shared: expect
   other people's fingerprints in the ops log.
 - **The local stack** — the repo's dev compose (`docker compose -f
   docker/docker-compose.dev.yml up -d`, then `bash docker/seed.sh`; README "Quick start"):

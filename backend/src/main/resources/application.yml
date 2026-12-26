@@ -188,12 +188,10 @@ inspector:
   # connect-ms, read-ms, write-ms >= 1; overdue-timer-grace-s >= 0.
   # auth.type is required when an auth block is present.
   # Transport/header/session posture (IDP-SECURITY.md §8, R-OPS-16). All defaults are safe; shown
-  # here for legibility. CSP now ENFORCES (S5): the report-only observation window is over and the
-  # permissive-but-real policy held against the bpmn-js/AG-Grid/CodeMirror bundle. A deploy mid
-  # bundle-change can set csp-report-only:true to re-observe. This default applies to the BFF's
-  # own responses (/api/*) and still carries 'unsafe-inline'/'unsafe-eval' in script-src. The SPA
-  # document is served by nginx with its own, stricter policy (frontend/nginx.conf, #941:
-  # script-src 'self' only). HSTS stays OFF here (the reverse proxy owns
+  # here for legibility. CSP now ENFORCES (S5): the report-only observation window is over. A deploy
+  # mid bundle-change can set csp-report-only:true to re-observe. This default applies to the BFF's
+  # own responses (/api/*, the sign-in pages); nginx sends the same policy with the SPA document
+  # (frontend/nginx.conf, #941, #974: script-src 'self' only). HSTS stays OFF here (the reverse proxy owns
   # Strict-Transport-Security — never double-emit).
   security:
     http:
@@ -339,7 +337,8 @@ inspector:
     regression-min-count: 1
     retention-days: 400
     list-cap: 500
-  # Incident webhook (P-71a, docs/OPERATIONS.md): one signed JSON event per ledger transition.
+  # Incident webhook (P-71a, docs/OPERATIONS.md): one signed JSON event per ledger transition,
+  # and one when an acknowledged error group grew (P-71c).
   # Off until BOTH refs are set. url-ref and secret-ref are the NAMES of the env vars that hold
   # the webhook URL and the HMAC secret, never the values (a set ref whose env var is empty
   # disables the hook with a boot warning). The URL must be https and its host must match
@@ -421,7 +420,10 @@ inspector:
     - id: engine-b
       name: "Engine B (demo)"
       base-url: "${INSPECTOR_ENGINE_B_BASE_URL:http://localhost:8082/flowable-rest/service}"
-      environment: dev
+      # Tagged prod on purpose (#984): the dev stack and the demo then show the production
+      # confirmations. Your own engine B is not production? Set dev or test here. Read only while
+      # the registry is empty: a seeded row keeps its tag (registry.source above).
+      environment: ${INSPECTOR_ENGINE_B_ENVIRONMENT:prod}
       accent-color: "#10ac84"
       enabled: true
       mode: read-write

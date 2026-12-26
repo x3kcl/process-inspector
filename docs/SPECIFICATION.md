@@ -183,7 +183,7 @@ checklist).
   in this spec are normative config defaults and CI test assertions: ≤10 engines per
   fan-out; grid-bulk cap 200 / query-bulk 5,000; per-engine dispatch concurrency 4 +
   250 ms stagger; variable preview 8 KiB (full ≤5 MiB); retry-now timeout 30 s → UNKNOWN;
-  triage cache TTL 20 s, Refresh bypass 1/10 s/user; search P95 ≤3 s (5 engines) /
+  triage cache TTL 20 s, Refresh bypass 1/10 s for the shared cache; search P95 ≤3 s (5 engines) /
   FAILED-only ≤5 s at 5k DLQ / landing warm ≤500 ms / omnibox ≤2 s; reasons ≥10 chars;
   mutations governed by registry `write-ms`. Operating envelope: ≤5M historic / 100k
   active instances per engine; DLQ fully handled ≤5k, labeled-functional ≤50k; history
@@ -494,7 +494,10 @@ Answers "what is broken, how much, where" in zero keystrokes:
   query language, which Flowable's query REST cannot honestly execute — rejected, §11).
 - Grid: AG Grid; default column order (#954): Open, Status (chip + badges), Definition +
   **version**, Current Activity / Error snippet, **Failure Time**, Engine (env-colored badge),
-  Protected, Process ID, Business Key, Start Time; plus the notes marker. Snapshot header:
+  Protected, Process ID, Business Key, Start Time; plus the notes marker. With a definition key
+  filter an ACTIVE row shows its open user task ("Income verification (kermit)", #891), from one
+  task query per engine capped at the engine's page size; past the cap the cell stays empty, and an
+  empty cell never claims that nothing is open. Snapshot header:
   "as of 14:32:05 · Refresh"; auto-refresh is
   opt-in and **suspends while rows are selected**.
 - Partial results: slim amber banner ("2 of 3 engines · billing-prod: timeout [Retry]");
@@ -628,10 +631,13 @@ gap here: [link]" is the ticket-handover primitive.
   exception first line, deepest cause (when it says more than that line), failing activity,
   failure time, deep link — one click, plain text.
 - **External telemetry links**: workflow state is half the incident picture; APM/logs are
-  the other half. Each engine's registry entry may configure a **telemetry URL template**
-  (Kibana/Datadog/Splunk/Grafana) with `{processInstanceId}`, `{executionId}`,
-  `{businessKey}`, `{failureTime}` placeholders; the vitals header and the Errors & Jobs tab
-  render "open logs" deep links from it. Absent template → no link (never a broken guess).
+  the other half. Each engine's registry entry may configure a **telemetry URL template** for
+  logs (Kibana/Datadog/Splunk/Grafana) and a second **trace URL template** (Tempo/Jaeger/APM),
+  both with `{processInstanceId}` (short: `{instanceId}`), `{executionId}`, `{businessKey}`,
+  `{failureTime}`, `{from}` and `{to}` placeholders; the vitals header renders "open logs" and
+  "open traces" deep links from them. `{from}`/`{to}` are the failure time minus and plus 15
+  minutes, as UTC ISO-8601 instants, and are empty when the instance has no failure time.
+  Absent template → no link (never a broken guess). Both are editable in the engine admin form.
 - **Compare with sibling** (v1.x, §5.2): from a failed instance, one click diffs it against
   a successful instance of the same definition version.
 - **Disabled ≠ removed** (#248): the detail route of a registered-but-`disabled` engine
@@ -904,15 +910,31 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
 - **Non-goal (still unscheduled):** group-membership-aware candidate resolution beyond what the
   engine's own `candidateUser` query answers, and a saved/pinned "my team" roster — this ships as
   a plain one-person-at-a-time lookup.
-- **Jobs** (`/jobs`, `GET /api/jobs`, #515) lists jobs across engines, one page per engine (a
-  capped or unread engine is named as a lower bound). The filters live in the URL:
+- **Jobs** (`/jobs`, `GET /api/jobs`, #515) lists jobs across engines, earliest due
+  date first, 20 per page. "Load more jobs" goes on behind the last job taken from each engine; the
+  page says how many of the jobs it shows, and names a capped or unread engine as a lower bound
+  until every job is read (#980). A job without a due date counts as due now. The history lane has
+  no due dates and is ordered by job id. The engines give jobs with equal due dates no fixed order
+  and jobs move while the list is open, so a job can be missing between two pages: then the page
+  shows fewer jobs than it counts. One engine is paged to its `deep-paging-max-depth`. The filters live in the URL:
   `lane` (`executable` default, `timer`, `suspended`, `deadletter`, `history`), `older`
   (created more than N minutes ago), `engine` (one engine id), `dueWithin` (due within N
-  minutes), `definition` (a process definition id) and `sort` (`created:asc`). Columns: engine,
+  minutes), `definition` (a process definition id), `exception` (`true`: only jobs with an
+  exception), `element` (a BPMN element id, exact) and `sort` (`created:asc`). Due window,
+  definition, exception and element are applied by the engine. An engine that cannot apply one of
+  them (Flowable 6.3 has no element filter, the history lane has no element, definition or due
+  filter) is named on the page and its jobs are left out (#979). Columns: engine,
   job, instance, definition, element, retries, due, exception (first line), lock owner,
   created. Three views are links: timers due in the next hour, executable older than 15 min,
   dead-letter. The lane chips of the engine health strip open
-  `/jobs?engine={engineId}&lane={lane}`. Read-only; VIEWER floor.
+  `/jobs?engine={engineId}&lane={lane}`. VIEWER floor. Row actions go through the instance action
+  door (#922). On the dead-letter lane jobs can be ticked and retried together (RESPONDER, #981):
+  one `retry-job` bulk job through `POST /api/bulk` with one item per job id, reason ≥10
+  characters, at most 200 jobs, per-job report in the operations drawer (§7). Only ticked jobs in
+  the list are sent, and a changed filter clears the ticks. There is no bulk delete.
+  The filters of the address can be saved as a named view and published to the team (#982): the
+  stores and rules of §8, `page` = `jobs`. This page lists only its own views, and no other page
+  lists them; a name is taken per page.
 - **Task browser** (`/task-browser`, `GET /api/tasks/browse`) is additive. It filters open tasks
   (definition, assignee, owner, candidate group, unassigned, overdue, created range) and bulk
   reassigns the selection. It does not replace this person search.
@@ -1604,11 +1626,13 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   reason-bearing confirm dialog (destructive modal, edit-variable verify, bulk submits);
   bulk completion can fire a signed webhook (v1.x). The incident ledger sends a signed
   webhook event per transition (OPEN, REGRESSED, RESOLVED, REOPENED), at most one per episode
-  and transition, when `inspector.incident-webhook` is configured (above
+  and transition, plus one GREW event per acknowledgement when an acknowledged error group
+  grows past the resurface threshold, when `inspector.incident-webhook` is configured (above
   `inspector.incident-webhook.storm-cap-per-minute`, default 20, one digest event replaces the
-  cycle's single events, RESOLVED included; 0 turns the digest off): whitelisted payload, URL
-  and secret by env ref, https to an allowlisted host only, three tries, never blocks the
-  ledger (OPERATIONS §5).
+  cycle's single opening events and names their episodes; RESOLVED is always sent as a single
+  event, at most the cap per cycle; 0 turns the digest off): whitelisted payload, URL and
+  secret by env ref, https to an allowlisted host only, three tries, never blocks the ledger
+  (OPERATIONS §5).
 - **Watchlist** (R-BAU-05, v1.x): per-user pinned composite IDs as a landing panel with
   changed-since-last-seen indication; with the start-of-shift delta ("changes since
   <marker>") and future maintenance snapshots, it shares ONE count-snapshot store.

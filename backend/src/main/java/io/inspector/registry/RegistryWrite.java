@@ -16,6 +16,7 @@ public record RegistryWrite(
         String accentColor,
         String tenantId,
         String telemetryUrlTemplate,
+        String traceUrlTemplate,
         String authType, // basic | bearer | none | oauth2-client-credentials | custom-header
         String authUsername,
         String passwordRef,

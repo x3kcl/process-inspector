@@ -46,8 +46,8 @@ class ViewsApiSpringTest {
     @Test
     void listsOnlyTheCallersViews() throws Exception {
         when(savedViews.findByOwnerOrderByCreatedAtDesc("viewer"))
-                .thenReturn(List.of(
-                        new SavedView("viewer", "Mine", "status=FAILED", Instant.parse("2026-07-09T09:00:00Z"))));
+                .thenReturn(List.of(new SavedView(
+                        "viewer", "search", "Mine", "status=FAILED", Instant.parse("2026-07-09T09:00:00Z"))));
 
         ResponseEntity<String> res = rest.withBasicAuth("viewer", "dev").getForEntity("/api/views", String.class);
 
@@ -60,7 +60,7 @@ class ViewsApiSpringTest {
 
     @Test
     void saveKeysOnThePrincipalNotAnyClientField() {
-        when(savedViews.findByOwnerAndName(eq("operator"), any())).thenReturn(Optional.empty());
+        when(savedViews.findByOwnerAndPageAndName(eq("operator"), any(), any())).thenReturn(Optional.empty());
         when(savedViews.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // A crafted body cannot set the owner — the server uses authentication.getName().

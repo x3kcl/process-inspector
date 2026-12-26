@@ -207,6 +207,16 @@ export function InspectPage() {
               open logs ↗
             </a>
           )}
+          {vitals.data?.traceUrl !== undefined && (
+            <a
+              className="open-logs"
+              href={vitals.data.traceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              open traces ↗
+            </a>
+          )}
         </div>
         {engines.isSuccess && engine === undefined && (
           <div className="error-banner" role="alert">

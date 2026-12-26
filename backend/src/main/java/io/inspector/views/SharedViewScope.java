@@ -3,6 +3,7 @@ package io.inspector.views;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -21,15 +22,15 @@ import java.util.function.Function;
  * <p>The {@code search} string is the M2b canonical URL query string; engines ride the {@code engines}
  * key as a comma-joined list (see the frontend {@code urlState} codec). An ABSENT/empty {@code engines}
  * key means "all enabled engines" (SearchRequest semantics) — the widest possible content, coverable
- * only by the global {@code '*'/'*'} scope.
+ * only by the global {@code '*'/'*'} scope. The Jobs page keeps its one engine under {@code engine}.
  */
 public final class SharedViewScope {
 
     /** The global wildcard, shared with {@code ScopeGrant.ANY} / {@code SharedView.ANY}. */
     public static final String ANY = SharedView.ANY;
 
-    /** The URL query key carrying the engine id list (frontend {@code urlState} codec). */
-    private static final String ENGINES_KEY = "engines";
+    /** The query key each page reads its engines from; no other key narrows that page. */
+    private static final Map<String, String> ENGINES_KEY = Map.of(ViewPage.SEARCH, "engines", ViewPage.JOBS, "engine");
 
     private static final String LIST_SEP = ",";
 
@@ -46,7 +47,7 @@ public final class SharedViewScope {
      * The distinct engine ids the canonical {@code search} references. Empty ⇒ the search is
      * unscoped by engine (= all enabled engines).
      */
-    public static Set<String> referencedEngines(String search) {
+    public static Set<String> referencedEngines(String page, String search) {
         Set<String> engines = new LinkedHashSet<>();
         if (search == null || search.isBlank()) {
             return engines;
@@ -57,7 +58,7 @@ public final class SharedViewScope {
                 continue;
             }
             String key = decode(pair.substring(0, eq));
-            if (!ENGINES_KEY.equals(key)) {
+            if (!key.equals(ENGINES_KEY.get(page))) {
                 continue;
             }
             String value = decode(pair.substring(eq + 1));

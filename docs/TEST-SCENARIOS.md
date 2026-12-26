@@ -217,7 +217,7 @@ All TS-STAT L4 rows run on **all three compose profiles** (R-TEST-01).
 | TS-TRI-04 | golden corpus replay: zero unparseable, exact signature + group mapping; normalizer change ⇒ `algoVersion` bump + regenerated goldens + grouping diff in PR | S1 replay of S2 corpus | R-SEM-03, TEST-STRATEGY §4 |
 | TS-TRI-05 | group / per-version count click-through → pre-filtered search; filter state echoed before commit | E2E | R-SEM-12 |
 | TS-TRI-06 | 100 landing loads in 5 s → one engine-query round per aggregation (≥99% cache hits); "as of" stamp shows cache age | S2 (P4) | R-NFR-03, R-TEST-05 |
-| TS-TRI-07 | Refresh bypass rate limit 1/10 s/user → 429 + retry-after | S1/L3 | R-NFR-03 |
+| TS-TRI-07 | Refresh bypass at most 1/10 s for the shared cache → a throttled refresh answers 200 with the cached snapshot and its unchanged `asOf` | S1/L3 | R-NFR-03 |
 | TS-TRI-08 | Stage-0 counts under truncation/engine error carry the same lower-bound badges as the grid | E2E | R-SEM-12 |
 | TS-TRI-09 | acknowledge error group (who + reason + expiry) → collapses to "Acknowledged (N)", never hidden; resurfaces on +threshold growth or new definition version; audited | S2/L4 + E2E | R-BAU-01 |
 | TS-TRI-10 | leak views (*Active > 30/90 d*, *Suspended > 7 d*) with config thresholds in seconds; age = now−startTime from ENGINE timestamps | S2/L4 | R-BAU-02, R-TEST-07 |
@@ -254,7 +254,7 @@ All TS-STAT L4 rows run on **all three compose profiles** (R-TEST-01).
 | TS-DET-09 | timeline duration bars + call-activity sub-lanes; failing activity annotated with live job state; history level < `activity` → tab greyed-with-reason | S2/L4 | SPEC §4, R-NFR-05 |
 | TS-DET-10 | tab-aware deep links (`?tab=…` + job anchor) round-trip into a fresh session | E2E | SPEC §4 Stage 2 |
 | TS-DET-11 | copy-for-ticket: composite ID, definition+version, status, exception first line, failure time (UTC ISO-8601), deep link, latest note, actions-taken summary | E2E | R-AUD-06, R-UXQ-03 |
-| TS-DET-12 | telemetry URL template renders "open logs" links with placeholders substituted; absent template → no link | S1/L3 + E2E | SPEC §4 Stage 2 |
+| TS-DET-12 | telemetry and trace URL templates render "open logs" / "open traces" links with placeholders substituted (`{from}`/`{to}` = failure time ± 15 min); absent template → no link | S1/L3 + E2E | SPEC §4 Stage 2 |
 | TS-DET-13 | raw-JSON download per tab (support-bundle kernel) | S2/L4 | R-L3-03 |
 | TS-DET-14 | "explain this status": per-leg raw request/response, plan choice, per-flag provenance, labeled re-derived | S2/L4 | R-L3-01 |
 | TS-DET-15 | date variable edit: dual readout (wall-clock in user TZ + exact UTC ISO-8601 to be sent); stored instant correct; offset-less source input rejected; boolean rendered as segmented control (no toggle); null-vs-empty is an explicit choice, spelled out in the verify sentence | S2/L4 + E2E | SPEC §4a, R-UXQ-03/13 |

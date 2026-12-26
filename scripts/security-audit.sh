@@ -73,6 +73,7 @@ report "no ENGINE_*_PASSWORD literals in shipping source (backend main / fronten
   "$(git grep -nE 'ENGINE_[A-Z0-9_]*PASSWORD["'"'"']?[[:space:]]*[:=,]' -- \
         'backend/src/main' 'frontend/src' \
      | grep -vE 'password-ref[[:space:]]*[:=]' \
+     | grep -vE "passwordRef: '[A-Z][A-Z0-9_]*',?\$" \
      || true)"
 
 # ---------------------------------------------------------------------------------------

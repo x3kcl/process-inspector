@@ -17,7 +17,7 @@ import java.time.Instant;
  *
  * <p>{@code author} is attribution only (server-derived at publish), never a read gate. {@code name}
  * and the derived {@code scopeEngineId}/{@code scopeTenantId} form the canon identity
- * ({@code UNIQUE(name, scope_engine_id, scope_tenant_id)}) and are immutable — publish is
+ * (with {@code page}: {@code UNIQUE(page, name, scope_engine_id, scope_tenant_id)}, V33) and are immutable — publish is
  * create-only (a snapshot-copy), an overwrite of an existing {@code (name, scope)} is a moderation
  * act, not a blind upsert. {@code search}/{@code description}/{@code runbookUrl} are the editable
  * canon body. {@code '*'} is the global wildcard scope (never null).
@@ -36,6 +36,9 @@ public class SharedView {
 
     @Column(name = "author", nullable = false, updatable = false)
     private String author;
+
+    @Column(name = "page", nullable = false, updatable = false)
+    private String page;
 
     @Column(name = "name", nullable = false, updatable = false)
     private String name;
@@ -67,6 +70,7 @@ public class SharedView {
 
     public SharedView(
             String author,
+            String page,
             String name,
             String search,
             String scopeEngineId,
@@ -75,6 +79,7 @@ public class SharedView {
             String runbookUrl,
             Instant now) {
         this.author = author;
+        this.page = page;
         this.name = name;
         this.search = search;
         this.scopeEngineId = scopeEngineId;
@@ -99,6 +104,10 @@ public class SharedView {
 
     public String getAuthor() {
         return author;
+    }
+
+    public String getPage() {
+        return page;
     }
 
     public String getName() {
