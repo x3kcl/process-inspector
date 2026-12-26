@@ -108,7 +108,7 @@ auto-excludes them as `skipped (protected)`.
   R-SEM-05). Every count deep-links to the exact search it measured.
 - **Saved views** (system + your own + team-published), **Recent searches**, and **Recent
   operations** (the audit tail) round out the landing.
-- The **out-of-scope note** ("≥N CMMN jobs not triaged here") appears when a co-deployed
+- The **CMMN note** ("not listed here: ≥N failed CMMN jobs") appears when a co-deployed
   CMMN engine shares the job tables; "View jobs" opens the read-only case-scope drawer
   (Flowable 6.8+ only). See §9.
 

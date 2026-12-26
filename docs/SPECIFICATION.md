@@ -228,7 +228,7 @@ the health strip's dead-letter count reconciles with FAILED rather than silently
 it; the count is unknown (null, shown as nothing) on engines that cannot discriminate scope
 (pre-6.8, no `scopeType` capability — never a misleading zero), and is shown as a lower bound
 (`≥N`) when the dead-letter scan hit its cap. The note is deliberately job-scoped, lower-bound
-phrasing ("≥N CMMN jobs not triaged here") — never an exact "N of M" that invites unsound
+phrasing ("not listed here: ≥N failed CMMN jobs", with the reason: this page lists BPMN failures only) — never an exact "N of M" that invites unsound
 subtraction against the instance-scoped FAILED chip. The note is **drillable** (Case Inspector
 Phase 1): "View jobs" opens a read-only **scope-typed view** of the co-deployed CMMN engine.
 It leads with the CMMN case **lane counts** — `ACTIVE / FAILED / COMPLETED / TERMINATED` (there
@@ -299,7 +299,7 @@ Answers "what is broken, how much, where" in zero keystrokes:
   with two derived alarms:
   *oldest executable job age* and *overdue timers* (executor-starvation signals). Throughput
   reads `<current> (typical <reference>)`; typical is the median of the previous seven windows
-  of the same length. The card's **health** link opens `/admin/engines/{id}/system`, which
+  of the same length, and without one the tile says "(no typical value yet)" (#996). The card's **health** link opens `/admin/engines/{id}/system`, which
   shows the whole probe result to every role that may list engines (#879): the advisor's
   OK / WARN / CRIT verdict and text, the five job lanes, the two oldest-job ages, overdue
   timers, the probe duration and the last successful probe (kept while the engine is
@@ -355,7 +355,8 @@ Answers "what is broken, how much, where" in zero keystrokes:
   annotation implies a data fix first (R-SEM-13; the demotion activates with group
   annotations, R-BAU-01 — until then the offer is un-demoted). This is the triage
   centerpiece.
-- **Acknowledge** (R-BAU-01): OPERATOR+ (on EVERY engine the group is failing on) can
+- **Acknowledge** (R-BAU-01): OPERATOR+ (on EVERY engine the group is failing on; the lock
+  names every engine where it is missing) can
   acknowledge a group — who + required reason ≥10 + optional ticketId + optional expiry,
   persisted keyed signature × engine × definition KEY with the member-count /
   max-failing-version baselines resolved server-side, audited fail-closed as a config
@@ -458,7 +459,8 @@ Answers "what is broken, how much, where" in zero keystrokes:
   evaluate faithfully** — Flowable records no suspension timestamp, so the suspended view
   is defined against **start time** ("currently suspended AND started > 7d ago", the same
   honest scoping as the *Suspended > 24h (by start time)* saved view) and its label says
-  exactly that, never implying time-since-suspension.
+  exactly that, never implying time-since-suspension. The zero state names both periods and
+  the time of the check (#996).
 - **Alarm thresholds** (R-NFR-04, per-engine overridable): oldest executable job >5 min
   warn / >15 min crit; overdue timer = past due >60 s, any = warn, >100 = crit; probe 30 s
   with 2-fail/1-success flap damping.
@@ -528,6 +530,10 @@ gap here: [link]" is the ticket-handover primitive.
   below RESPONDER or a read-only engine; two-step on prod), which opens that tab so its
   outcome line shows; several jobs → **Retry failed jobs (n)…**, which only opens the tab —
   it never picks a job.
+  When suspended (#996): who suspended it and when, from this tool's audit log; without a row it
+  says that this tool has no record of it and that the engine does not record who did it. When a
+  confirmed activate is the newest row, it names that activate and says that this tool has no
+  record of the present suspension; an unconfirmed activate does not lift a suspend.
   When waiting: **what it waits for** (message/signal subscription name, timer due date).
   An ACTIVE instance folds current activity and waits into one **"Waiting on"** line, one
   entry per thing: `user task 'Income verification' · held by kermit · since …` (assignee or
@@ -1071,7 +1077,8 @@ first, and the Failed cell links to the filtered search. Filters and sort live i
 `?tab=`, #911) — read-only diagram and BPMN
 XML, start and instance event subscriptions, the four job lanes filtered by definition
 (lower bound when a lane fails), and a version selector. Compare renders an element diff
-on bpmn-js (added `+`, changed `~`, removed listed). It is a BFF structural diff, not an
+on bpmn-js (added `+`, changed `~`, removed listed); no difference is said in words, with what
+was and was not compared (#996). It is a BFF structural diff, not an
 engine migration check. `/deployments` lists deployments: the name filter and the sort
 (`?name=…&sort=name:asc`) live in the URL, typing is sent 400 ms after the last key or at
 once on Enter, and every column sorts in the browser; an ADMIN deletes one through the

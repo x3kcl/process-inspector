@@ -12,6 +12,7 @@ import { formatSeconds } from '../lib/format'
 import { Ts } from '../lib/Ts'
 import { DetailTabBar } from './DetailTabBar'
 import { DiagramCanvas } from './DiagramCanvas'
+import { SuspendedBy } from './SuspendedBy'
 import { Breadcrumbs } from '../shell/Breadcrumbs'
 import { inspectCrumbs } from '../shell/breadcrumbs'
 import { restoreRouteFocus } from '../shell/routeFocus'
@@ -482,6 +483,10 @@ function VitalsBody({
           </span>
         )}
       </div>
+
+      {(vitals.status === 'SUSPENDED' || vitals.flags?.suspended === true) && (
+        <SuspendedBy engineId={engineId} instanceId={instanceId} />
+      )}
 
       {vitals.whyStuck !== undefined && (
         <WhyStuckStrip
