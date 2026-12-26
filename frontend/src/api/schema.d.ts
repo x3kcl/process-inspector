@@ -2169,6 +2169,7 @@ export interface components {
             tenantId?: string;
             tokenRef?: string;
             tokenRefPresent?: boolean;
+            traceUrlTemplate?: string;
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int32 */
@@ -3025,6 +3026,7 @@ export interface components {
             telemetryUrlTemplate?: string;
             tenantId?: string;
             tokenRef?: string;
+            traceUrlTemplate?: string;
             /** Format: int32 */
             writeMs?: number;
         };
@@ -3327,6 +3329,7 @@ export interface components {
             telemetryUrl?: string;
             tenantId?: string;
             terminationReason?: string;
+            traceUrl?: string;
             waitingFor?: components["schemas"]["WaitState"][];
             whyStuck?: components["schemas"]["WhyStuck"];
         };
