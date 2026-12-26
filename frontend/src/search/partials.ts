@@ -35,6 +35,8 @@ export interface PartialSummary {
   truncated: EngineTruncation[]
   /** fetched < total on an ok engine — the page cap bit, not an error. */
   overflowing: EngineOverflow[]
+  /** No ignore-case filter there: "business key contains" matched the exact case (#997). */
+  caseSensitiveKey: string[]
   /** Any count derived from this response is a lower bound (iron rule: badge it). */
   lowerBound: boolean
 }
@@ -46,11 +48,13 @@ export function summarizePartials(
   const failed: EngineFailure[] = []
   const truncated: EngineTruncation[] = []
   const overflowing: EngineOverflow[] = []
+  const caseSensitiveKey: string[] = []
   for (const [engineId, result] of entries) {
     if (result.ok !== true) {
       failed.push({ engineId, error: result.error ?? 'unknown error' })
       continue
     }
+    if (result.businessKeyCaseSensitive === true) caseSensitiveKey.push(engineId)
     if (result.dlqScan !== undefined) {
       truncated.push({ engineId, detail: `dead-letter scan ${result.dlqScan}` })
     }
@@ -69,6 +73,7 @@ export function summarizePartials(
     failed,
     truncated,
     overflowing,
+    caseSensitiveKey,
     lowerBound: failed.length > 0 || truncated.length > 0 || overflowing.length > 0,
   }
 }

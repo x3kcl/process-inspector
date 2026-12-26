@@ -92,6 +92,11 @@ before the call — a pre-6.8 engine has no such context to answer.
 | Case migration batch record | No CMMN batch route. `GET /management/batches?batchType=caseMigration&searchKey={sourceCaseDefinitionId}` on the **process** API (`searchKey2` = target, ignores `sort`); `GET /management/batches/{id}/batch-parts` is a bare array (`scopeId` = case id, `status` `success` or `fail`; a batch with a failed part still reaches `completed`). `DELETE /management/batches/{id}` is 204 |
 | Case cohort list | `GET /cmmn-api/cmmn-runtime/case-instances?caseDefinitionId=` + `businessKey` / `startedAfter` / `startedBefore`. ⚠ `businessKeyLike` is honored on 7.x only; 6.8 ignores it and returns everything — refuse it there |
 
+**Business-key substring filters are dropped in silence on old engines** (measured 6.3.1/6.8/7.1/8.0,
+#997, `/query/historic-process-instances` and `/query/process-instances`):
+`processBusinessKeyLike` works from 6.8, `processBusinessKeyLikeIgnoreCase` on 7.1 and 8.0 only.
+Send an impossible-match canary first; rows back mean the filter was dropped.
+
 ## 5. Composite IDs & capability gating
 - An instance ID is unique only WITHIN an engine. Outside a single engine call, always
   `engineId + ":" + processInstanceId`; endpoints take `/{engineId}/{id}`.

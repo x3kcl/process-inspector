@@ -379,6 +379,7 @@ function RailForm({
               setBusinessKeyLike(e.target.value)
             }}
             placeholder="ORD-"
+            title="Upper and lower case are the same — an older engine that cannot do that is named on the result"
           />
         </label>
         <label>

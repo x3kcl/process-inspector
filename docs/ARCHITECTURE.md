@@ -90,7 +90,7 @@ the retry verb checks suspension and offers activate-first). History jobs are a 
 anything beyond the page silently declassifies FAILED → ACTIVE — the exact instances the
 tool exists to find). Where a scan is capped anyway, set `dlqScan: "truncated@N"` and badge.
 
-**Filter kinds (M2b, SPEC §8):** three mechanically different families, ANDed between categories: - **Flowable-native** — `businessKey` (exact), `businessKeyLike` (substring, wrapped `%…%`   and pushed down as `processBusinessKeyLike`), `variables` (equals/like — the like   operation is honored by the whole matrix incl. 6.3.1, proven live), start window,   definition key, `definitionVersion` (requires the key; resolved per engine to the ONE   concrete `processDefinitionId` and pushed down into the historic query AND the job-lane   scans; an undeployed version is an honestly empty slice, never an unfiltered scan; the   key→ids resolution pages `/repository/process-definitions` to exhaustion — a   long-deployed key holds more versions than one engine page, and a version outside the   first page must not silently vanish from the plan). The   engine evaluates them; no BFF query parser exists or ever will (SPEC §11 — Flowable's   query REST has no OR-across-fields to compile to).
+**Filter kinds (M2b, SPEC §8):** three mechanically different families, ANDed between categories: - **Flowable-native** — `businessKey` (exact), `businessKeyLike` (substring, wrapped `%…%`   and pushed down as `processBusinessKeyLikeIgnoreCase`, or as `processBusinessKeyLike` on an engine without it, see the cliffs below), `variables` (equals/like — the like   operation is honored by the whole matrix incl. 6.3.1, proven live), start window,   definition key, `definitionVersion` (requires the key; resolved per engine to the ONE   concrete `processDefinitionId` and pushed down into the historic query AND the job-lane   scans; an undeployed version is an honestly empty slice, never an unfiltered scan; the   key→ids resolution pages `/repository/process-definitions` to exhaustion — a   long-deployed key holds more versions than one engine page, and a version outside the   first page must not silently vanish from the plan). The   engine evaluates them; no BFF query parser exists or ever will (SPEC §11 — Flowable's   query REST has no OR-across-fields to compile to).
 
 - **BFF-side over the scan legs** — `failureTimeAfter/Before` (inclusive window over   dead-letter/failing job `createTime`), `errorText` (case-insensitive substring over   exception snippets) and `signatureHash` (the R-SEM-03 triage drill-down: an EXACT match on   each job row's own snippet hash — since algo v2 a card's identity IS its snippet hash   (#270), so this needs no representative-stacktrace fetch and no sample budget, and a drill   can no longer come back empty for a card that is plainly failing): Flowable cannot query   instances by failure evidence, so   these filter the JOB rows **before grouping and root resolution** — a filtered-out child   failure never rolls up its parent. Setting any of them means only failure-bearing rows   can match; in the mixed plan, rows whose evidence is filtered away drop out.
 
@@ -117,6 +117,12 @@ or an impossible total) and falls back to bounded parallel per-id GETs. Historic
 `processInstanceIds` filters correctly on the whole matrix (6.3.1/6.8/7.1). No engine on
 the matrix serializes `processDefinitionKey`/`processDefinitionVersion` on historic rows —
 both are derived from `processDefinitionId` (`key:version:uuid`).
+
+Third field (#997): `processBusinessKeyLikeIgnoreCase` is honored by 7.1 and 8.0 and silently
+dropped by 6.3.1 and 6.8 on both queries (measured 2026-12). The search sends an impossible-match
+canary with this field first. Rows back mean "dropped": the engine then gets the exact-case
+`processBusinessKeyLike` below and `perEngine.businessKeyCaseSensitive=true`, and the SPA names it.
+The filter lowers the column, so no index helps; the page caps and time windows are unchanged.
 
 Same failure mode, second field (M2b): 6.3.1 silently drops `processBusinessKeyLike` on
 BOTH the historic and runtime queries (proven live — an impossible-match like returns the
