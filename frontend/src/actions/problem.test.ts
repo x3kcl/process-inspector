@@ -110,7 +110,7 @@ describe('problemBanner — the three-way SPEC §6 distinction stays visible', (
       parseActionProblem(403, {
         code: 'engine-read-only',
         outcome: 'refused',
-        detail: "Engine 'engine-7' is registered read-only (R-GOV-04) — 'retry' is rejected.",
+        detail: "Engine 'engine-7' is registered read-only — 'retry' is rejected.",
       }),
     )
     expect(readOnly).toContain('read-only')
