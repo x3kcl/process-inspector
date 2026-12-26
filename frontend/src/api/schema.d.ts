@@ -2937,6 +2937,13 @@ export interface components {
             instances?: number;
             message?: string;
         };
+        EnginePosition: {
+            engineId?: string;
+            /** Format: int32 */
+            read?: number;
+            /** Format: int64 */
+            total?: number;
+        };
         EngineProbe: {
             error?: string;
             ok?: boolean;
@@ -3438,6 +3445,8 @@ export interface components {
             cappedEngines?: string[];
             filterIgnoredEngines?: string[];
             lane?: string;
+            nextCursor?: string;
+            positions?: components["schemas"]["EnginePosition"][];
             rows?: components["schemas"]["JobRow"][];
         };
         LadderView: {
@@ -6883,6 +6892,7 @@ export interface operations {
                 definitionId?: string;
                 withException?: boolean;
                 elementId?: string;
+                cursor?: string;
             };
             header?: never;
             path?: never;
