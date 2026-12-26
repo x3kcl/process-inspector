@@ -428,6 +428,10 @@ service account — this log is the authoritative WHO."** (Full story:
   grouped first under NEEDS VERIFICATION — the handover artifact. **"Export CSV"** streams
   the filtered skeleton columns (payload bodies never travel; cells formula-escaped).
 - Break-glass actions wear a `break-glass` badge and sort to the top of the shift report.
+- **"re-queued"** is only what the retry call answered. Next to it the log, and the Audit & Notes
+  tab, say what the engine says now: *failed again* (the instance has a dead-letter job), *no
+  dead-letter job now*, or that it could not be checked. At most 20 instances are read when the
+  page opens; **"Check again"** asks once more.
 - **Per-instance**: the Audit & Notes tab answers "what did the last shift try" without
   leaving the instance. **Notes** (RESPONDER+) are the freeform half — "do NOT retry —
   double-books; tax-service fix ETA 9am". The latest note rides along in **copy for ticket**.

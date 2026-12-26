@@ -1641,7 +1641,10 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   dead-letter job now)" — a signal from the instance jobs read, not proof the same job failed.
   At most 20 distinct instances are checked per page load; retries beyond the cap, or whose
   read failed or has not answered, are stated as a count ("N re-queued retries not checked
-  for a new failure — verify by hand"). Audit rows are not rewritten. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
+  for a new failure — verify by hand"). The same answer stands next to "re-queued" in the Outcome
+  column of the operations log and of the per-instance tab (#1000): "failed again", "no dead-letter
+  job now", "could not check" (the read failed) or "not checked" (beyond the 20), with the time of
+  the check and a "Check again" button; there is no polling. Audit rows are not rewritten. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
   operations log and its CSV export were the last fleet-wide reads at the VIEWER floor — under
   `inspector.security.scope-reads-enforced` they narrow to the caller's readable engines (an
   `_inspector` config-event row then requires fleet ADMIN); off ⇒ legacy fleet-wide reads
