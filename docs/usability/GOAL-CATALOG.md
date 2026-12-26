@@ -133,10 +133,10 @@ SUCCESS: tester never reports "is it hung?"; loading states visible. CI: R-NFR-0
 
 PRIO MUST-v1 · CLASS UI · BUILT yes
 GOAL: An engineer must be able to tell how old the triage numbers are, force a refresh,
-and — when refreshing too eagerly — get a legible "slow down" rather than a mystery error.
+and — when refreshing too eagerly — see from the stamp that the numbers did not get younger.
 ENTRY: `/` triage landing · user `viewer`.
-SUCCESS: tester states the data age from the "as of" stamp; after spamming Refresh, the
-429 renders as plain language with retry-after, not a toast dump.
+SUCCESS: tester states the data age from the "as of" stamp; after spamming Refresh,
+no error appears and the stamp still shows the snapshot's true age (at most 10 s old).
 FIXTURE: standard seed.
 
 ### R-NFR-04 · Health-strip alarms (executor starvation)

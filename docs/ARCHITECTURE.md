@@ -200,7 +200,7 @@ The runtime base-URL is validated **resolve-then-pin** against a deploy-config e
 inspector:
   triage:                            # Stage 0 landing knobs (SPEC §4)
     cache-ttl-s: 20                  # aggregation cache TTL — thundering-herd protection
-    refresh-min-interval-s: 10       # Refresh-bypass throttle (per user once auth lands, M4+)
+    refresh-min-interval-s: 10       # Refresh-bypass throttle, one for the shared cache (R-NFR-03)
     stacktrace-sample-cap: 25        # representative stacktrace fetches per round — DISPLAY
                                      # refinement only (root-cause class); since algo v2 it
                                      # can never change a group's identity hash (#270)

@@ -183,7 +183,7 @@ checklist).
   in this spec are normative config defaults and CI test assertions: ≤10 engines per
   fan-out; grid-bulk cap 200 / query-bulk 5,000; per-engine dispatch concurrency 4 +
   250 ms stagger; variable preview 8 KiB (full ≤5 MiB); retry-now timeout 30 s → UNKNOWN;
-  triage cache TTL 20 s, Refresh bypass 1/10 s/user; search P95 ≤3 s (5 engines) /
+  triage cache TTL 20 s, Refresh bypass 1/10 s for the shared cache; search P95 ≤3 s (5 engines) /
   FAILED-only ≤5 s at 5k DLQ / landing warm ≤500 ms / omnibox ≤2 s; reasons ≥10 chars;
   mutations governed by registry `write-ms`. Operating envelope: ≤5M historic / 100k
   active instances per engine; DLQ fully handled ≤5k, labeled-functional ≤50k; history

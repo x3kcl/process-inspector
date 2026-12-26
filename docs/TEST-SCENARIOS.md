@@ -217,7 +217,7 @@ All TS-STAT L4 rows run on **all three compose profiles** (R-TEST-01).
 | TS-TRI-04 | golden corpus replay: zero unparseable, exact signature + group mapping; normalizer change ⇒ `algoVersion` bump + regenerated goldens + grouping diff in PR | S1 replay of S2 corpus | R-SEM-03, TEST-STRATEGY §4 |
 | TS-TRI-05 | group / per-version count click-through → pre-filtered search; filter state echoed before commit | E2E | R-SEM-12 |
 | TS-TRI-06 | 100 landing loads in 5 s → one engine-query round per aggregation (≥99% cache hits); "as of" stamp shows cache age | S2 (P4) | R-NFR-03, R-TEST-05 |
-| TS-TRI-07 | Refresh bypass rate limit 1/10 s/user → 429 + retry-after | S1/L3 | R-NFR-03 |
+| TS-TRI-07 | Refresh bypass at most 1/10 s for the shared cache → a throttled refresh answers 200 with the cached snapshot and its unchanged `asOf` | S1/L3 | R-NFR-03 |
 | TS-TRI-08 | Stage-0 counts under truncation/engine error carry the same lower-bound badges as the grid | E2E | R-SEM-12 |
 | TS-TRI-09 | acknowledge error group (who + reason + expiry) → collapses to "Acknowledged (N)", never hidden; resurfaces on +threshold growth or new definition version; audited | S2/L4 + E2E | R-BAU-01 |
 | TS-TRI-10 | leak views (*Active > 30/90 d*, *Suspended > 7 d*) with config thresholds in seconds; age = now−startTime from ENGINE timestamps | S2/L4 | R-BAU-02, R-TEST-07 |

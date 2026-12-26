@@ -21,9 +21,9 @@ import org.springframework.stereotype.Service;
  * engine queries, not ten. The response's {@code asOf} stamp is the aggregation instant,
  * so the UI renders cache age next to Refresh.
  *
- * {@code refresh=true} bypasses the cache, throttled to one bypass per 10s
- * (spec: 1/10s/user — global until BFF auth lands in M5, which is strictly stricter);
- * a throttled refresh silently serves the cached snapshot, observable via {@code asOf}.
+ * {@code refresh=true} bypasses the cache, throttled to one bypass per 10s for all
+ * callers together (R-NFR-03): the cache is shared, so a per-user limit would let every user force
+ * a full aggregation. A throttled refresh serves the cached snapshot, observable via {@code asOf}.
  */
 @Service
 public class TriageService {
