@@ -359,6 +359,10 @@ a {
 :where(.ag-theme-quartz) a {
   color: #2569ad;
 }
+/* And for muted text in a cell, such as the age next to a time (2.46 on white). */
+.ag-theme-quartz {
+  --color-text-muted: #4f6070;
+}
 /* Same reason for the outcome words of the operations log (#1000): the light theme's values. */
 .ops-log-grid {
   --color-success: #1d6f42;
