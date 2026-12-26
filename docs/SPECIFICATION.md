@@ -921,7 +921,11 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
   job, instance, definition, element, retries, due, exception (first line), lock owner,
   created. Three views are links: timers due in the next hour, executable older than 15 min,
   dead-letter. The lane chips of the engine health strip open
-  `/jobs?engine={engineId}&lane={lane}`. Read-only; VIEWER floor.
+  `/jobs?engine={engineId}&lane={lane}`. VIEWER floor. Row actions go through the instance action
+  door (#922). On the dead-letter lane jobs can be ticked and retried together (RESPONDER, #981):
+  one `retry-job` bulk job through `POST /api/bulk` with one item per job id, reason ≥10
+  characters, at most 200 jobs, per-job report in the operations drawer (§7). Only ticked jobs in
+  the list are sent, and a changed filter clears the ticks. There is no bulk delete.
 - **Task browser** (`/task-browser`, `GET /api/tasks/browse`) is additive. It filters open tasks
   (definition, assignee, owner, candidate group, unassigned, overdue, created range) and bulk
   reassigns the selection. It does not replace this person search.

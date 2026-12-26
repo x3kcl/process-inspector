@@ -27,6 +27,7 @@ import { DataTable, formatSort, parseSort, type Column } from '../components/Dat
 import { QueryState } from '../components/QueryState'
 import './JobStacktrace.css'
 import { Ts } from '../lib/Ts'
+import { JobsBulkRetry } from './JobsBulkRetry'
 import { JobRowActions } from './JobRowActions'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { useUrlFilters } from '../lib/useUrlFilters'
@@ -66,6 +67,8 @@ function joined(data: InfiniteData<JobsPageDto>): JobsPageDto {
   for (const page of data.pages) for (const row of page.rows ?? []) rows.set(rowKey(row), row)
   return { ...data.pages.at(-1), rows: [...rows.values()] }
 }
+
+const NOTHING: ReadonlySet<string> = new Set()
 
 const VIEWS = [
   { label: 'Timers due in the next hour', to: '/jobs?lane=timer&dueWithin=60' },
@@ -139,6 +142,37 @@ const COLUMNS: Column<Row>[] = [
   },
 ]
 
+/** The bulk action is per process instance, so a job without one cannot be ticked. */
+function selectColumn(
+  picked: ReadonlySet<string>,
+  setPicked: (next: ReadonlySet<string>) => void,
+  waiting: boolean,
+): Column<Row> {
+  return {
+    id: 'select',
+    header: 'Select',
+    cell: (row) => {
+      const key = rowKey(row)
+      const caseJob = row.processInstanceId == null
+      return (
+        <input
+          type="checkbox"
+          aria-label={`Select job ${row.jobId ?? ''}`}
+          title={caseJob ? 'this job belongs to no process instance (a case job)' : undefined}
+          disabled={caseJob || waiting}
+          checked={picked.has(key)}
+          onChange={(event) => {
+            const next = new Set(picked)
+            if (event.target.checked) next.add(key)
+            else next.delete(key)
+            setPicked(next)
+          }}
+        />
+      )
+    },
+  }
+}
+
 export function JobsPage() {
   const [filters, setFilters] = useUrlFilters({
     lane: 'executable',
@@ -156,8 +190,17 @@ export function JobsPage() {
   // The URL changed. The page's own writes equal the trimmed draft or its debounced value;
   // anything else came from outside (a link, an edited address) and resets that field.
   const [seen, setSeen] = useState(filters)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(NOTHING)
   if (filters !== seen) {
     setSeen(filters)
+    // Another sort is still the same list; any other change is not.
+    if (
+      Object.entries(filters).some(
+        ([key, value]) => key !== 'sort' && value !== seen[key as keyof typeof seen],
+      )
+    ) {
+      setPicked(NOTHING)
+    }
     const outside = TEXT_KEYS.filter(
       (key) =>
         filters[key] !== seen[key] &&
@@ -213,8 +256,15 @@ export function JobsPage() {
       ),
     enabled: traced !== undefined,
   })
+  // While the answer for a changed filter is on its way, the rows are still the old lane's.
+  const selectable =
+    lane === 'deadletter' && !query.isPlaceholderData
+      ? (query.data?.rows ?? []).filter((row) => row.processInstanceId != null)
+      : []
+  const selected = selectable.filter((row) => picked.has(rowKey(row)))
   const columns = useMemo<Column<Row>[]>(
     () => [
+      ...(lane === 'deadletter' ? [selectColumn(picked, setPicked, query.isPlaceholderData)] : []),
       ...COLUMNS,
       {
         id: 'actions',
@@ -249,7 +299,7 @@ export function JobsPage() {
         },
       },
     ],
-    [openJob, lane],
+    [openJob, lane, picked, query.isPlaceholderData],
   )
   const capped = query.data?.cappedEngines ?? []
   const filterIgnored = query.data?.filterIgnoredEngines ?? []
@@ -383,6 +433,26 @@ export function JobsPage() {
           Not in this list: {filterIgnored.join(', ')}. These engines cannot apply a filter you set,
           so their jobs are left out.
         </p>
+      )}
+      {selectable.length > 0 && selected.length < selectable.length && (
+        <p>
+          <button
+            type="button"
+            onClick={() => {
+              setPicked(new Set(selectable.map(rowKey)))
+            }}
+          >
+            Select all shown jobs
+          </button>
+        </p>
+      )}
+      {selected.length > 0 && (
+        <JobsBulkRetry
+          jobs={selected}
+          onClear={() => {
+            setPicked(NOTHING)
+          }}
+        />
       )}
       <QueryState query={query} loading="Loading jobs…">
         {(data) => (
