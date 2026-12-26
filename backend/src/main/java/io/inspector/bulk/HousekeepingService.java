@@ -67,7 +67,8 @@ public class HousekeepingService {
     public BulkDtos.HistoryPreview preview(BulkDtos.HistoryDeleteRequest request, Authentication auth) {
         Resolved resolved = resolve(request, auth);
         List<String> sample = resolved.hits().stream().limit(20).map(Hit::id).toList();
-        return new BulkDtos.HistoryPreview(resolved.hits().size(), resolved.capped(), resolved.prod(), sample);
+        return new BulkDtos.HistoryPreview(
+                resolved.hits().size(), resolved.capped(), resolved.prod(), sample, false, List.of(), List.of());
     }
 
     public BulkDtos.BulkJobDto submit(BulkDtos.HistoryDeleteRequest request, Authentication auth) {
@@ -160,9 +161,23 @@ public class HousekeepingService {
             while (hits.size() < BulkJob.FILTER_ITEM_CAP) {
                 FinishedPage page = cases
                         ? FinishedPage.ofCases(cmmn.listFinishedCases(
-                                engine, CallPriority.HOUSEKEEPING, key, request.businessKey(), before, start, PAGE))
+                                engine,
+                                CallPriority.HOUSEKEEPING,
+                                key,
+                                request.businessKey(),
+                                null,
+                                before,
+                                start,
+                                PAGE))
                         : FinishedPage.ofProcesses(flowable.listFinishedProcesses(
-                                engine, CallPriority.HOUSEKEEPING, key, request.businessKey(), before, start, PAGE));
+                                engine,
+                                CallPriority.HOUSEKEEPING,
+                                key,
+                                request.businessKey(),
+                                null,
+                                before,
+                                start,
+                                PAGE));
                 List<Finished> rows = page.rows();
                 if (rows.isEmpty()) {
                     break;
