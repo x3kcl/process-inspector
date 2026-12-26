@@ -1617,7 +1617,12 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   operations log and its CSV export were the last fleet-wide reads at the VIEWER floor — under
   `inspector.security.scope-reads-enforced` they narrow to the caller's readable engines (an
   `_inspector` config-event row then requires fleet ADMIN); off ⇒ legacy fleet-wide reads
-  (ARCHITECTURE §4/§5).
+  (ARCHITECTURE §4/§5). **The target of a configuration action (#995)** is read from its stored
+  payload, for display only — the row and the integrity chain stay as written: the protected case
+  (`engine:instance`, linked), the protected definition, the registry engine, the access group (to
+  an ADMIN only, like the payload), else "Inspector settings"; the page, the `target` column of the
+  CSV and the shift report use the same words, never the raw `_inspector`. For an engine the caller
+  may not read, the target says only that, and the payload stays hidden from an ADMIN too.
 - **Notes** per composite ID (BFF-owned; author + timestamp; "has notes" grid marker).
   Copy-for-ticket includes the latest note + a one-line actions-taken summary (R-AUD-06);
   a group-level copy-for-ticket exists on Stage 0 (v1.x). Reasons carry an optional
