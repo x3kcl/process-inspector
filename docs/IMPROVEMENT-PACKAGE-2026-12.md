@@ -243,12 +243,19 @@ Nothing here starts before the D5 signal; then at most three are picked.
 
 ## 6. Decisions for the owner
 
-- **D1 — Overturn single-click for Retry job outside prod (P-12b)?** One click for tier-0 verbs is a recorded MUST-v1 decision; three of three testers fired an action they meant to preview, on DEV engines only. Recommendation (all five seats; the round-1 dissent is withdrawn): no amendment now — ship P-12, re-test on one dev and one prod-tagged engine. Trigger: if any tester again fires Retry job on a non-prod engine while meaning to preview, P-12b ships. Suspend/Activate stays single-click in every environment either way.
-- **D2 — Mobile (P-43a/b).** Recommendation (all seats with a position): reflow only, measured as no page scroll at 720 CSS px; no phone design; no WCAG 1.4.10 claim.
-- **D3 — Helm (P-57) against production compose (P-56).** Recommendation: compose in v0.13, before the announcement; Helm waits for the first outside request (no issue has asked for one). No dissent (product withdrew in round 2).
-- **D4 — Advisory notice (P-82).** A maintenance duty per release. Recommendation (product, operator, engineer): build it under the P-82 conditions, last in v0.14 so it cannot delay P-70/P-71; operator prefers R-L3-06 as registered. Dissent: skeptic would ship only the engine version, an upstream link and hardening notes (S); there is no reader yet; the skeptic calls the conditioned build acceptable.
-- **D5 — Adoption goal.** Recommendation (all seats): "one outside fleet uses the console", measured by the §5 adoption line. The date is a rule, 90 days after P-61 is posted; the owner accepts it and the fallback. #106 stays parked; #492 stays closed.
-- **D6 — Who opens the v0.15 candidates.** Recommendation: the owner, at most three, and none before the D5 signal.
+All six are decided. The text before each ruling is the panel's question as it was put.
+
+- **D1 — Overturn single-click for Retry job outside prod (P-12b)?** One click for tier-0 verbs is a recorded MUST-v1 decision; three of three testers fired an action they meant to preview, on DEV engines only. Recommendation (all five seats; the round-1 dissent is withdrawn): no amendment now — ship P-12, re-test on one dev and one prod-tagged engine. Trigger: if any tester again fires Retry job on a non-prod engine while meaning to preview, P-12b ships. Suspend/Activate stays single-click in every environment either way. **Ruling 2026-12-26:** recommendation accepted. Retry job stays one click outside prod; P-12b ships only on the written trigger.
+- **D2 — Mobile (P-43a/b).** Recommendation (all seats with a position): reflow only, measured as no page scroll at 720 CSS px; no phone design; no WCAG 1.4.10 claim. **Ruling 2026-12-26:** recommendation accepted. Reflow only, no phone layout.
+- **D3 — Helm (P-57) against production compose (P-56).** Recommendation: compose in v0.13, before the announcement; Helm waits for the first outside request (no issue has asked for one). No dissent (product withdrew in round 2). **Ruling 2026-12-26:** recommendation accepted. Production compose before Helm; Helm waits for the first outside request.
+- **D4 — Advisory notice (P-82).** A maintenance duty per release. Recommendation (product, operator, engineer): build it under the P-82 conditions, last in v0.14 so it cannot delay P-70/P-71; operator prefers R-L3-06 as registered. Dissent: skeptic would ship only the engine version, an upstream link and hardening notes (S); there is no reader yet; the skeptic calls the conditioned build acceptable. **Ruling 2026-12-26:** the advisory notice (P-82) is not built.
+- **D5 — Adoption goal.** Recommendation (all seats): "one outside fleet uses the console", measured by the §5 adoption line. The date is a rule, 90 days after P-61 is posted; the owner accepts it and the fallback. #106 stays parked; #492 stays closed. **Ruling 2026-12-26:** recommendation accepted. One outside fleet uses the console within 90 days after P-61 is posted.
+- **D6 — Who opens the v0.15 candidates.** Recommendation: the owner, at most three, and none before the D5 signal. **Ruling 2026-12-26:** recommendation accepted. The owner alone opens the candidates, at most three.
+
+Two more rulings of 2026-12-26:
+
+- **P-45e** is closed without a change: "episode" already means something else in the specification.
+- **Release:** v0.13.0 is cut from `main`; v0.12.1 is skipped.
 
 ## 7. Explicitly not in this package
 
