@@ -16,7 +16,7 @@ test('health strip shows both real engines with live job lanes', async ({ page }
   await expect(strip.getByText(/^v6\.8\.\d+$/)).toHaveCount(2)
   await expect(strip.getByTitle('dead-letter jobs')).toHaveCount(2)
   for (const lane of await strip.getByTitle('dead-letter jobs').all()) {
-    await expect(lane).toHaveText(/^DLQ \d+$/)
+    await expect(lane).toHaveText(/^dead-letter \d+$/)
   }
   await scanA11y(page, 'triage landing with the health strip')
 })
