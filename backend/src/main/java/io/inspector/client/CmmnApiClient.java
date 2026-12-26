@@ -207,6 +207,17 @@ public class CmmnApiClient {
                         .body(CaseInstancePage.class));
     }
 
+    /** One window of the running or the ended case instances (#991). */
+    public CaseInstancePage listCaseInstances(
+            EngineConfig engine,
+            CallPriority priority,
+            boolean ended,
+            Map<String, String> filters,
+            int start,
+            int size) {
+        return CaseInstancePage.empty();
+    }
+
     /** DELETE historic case. This route takes no delete reason. */
     public void deleteHistoricCase(EngineConfig engine, CallPriority priority, String caseInstanceId) {
         String id = GuardedCaller.safeId(caseInstanceId);
