@@ -257,10 +257,12 @@ public class ProcessApiClient {
             CallPriority priority,
             String definitionKey,
             String businessKey,
+            String businessKeyLike,
             String finishedBefore,
             int start,
             int size) {
-        return health.listFinishedProcesses(engine, priority, definitionKey, businessKey, finishedBefore, start, size);
+        return health.listFinishedProcesses(
+                engine, priority, definitionKey, businessKey, businessKeyLike, finishedBefore, start, size);
     }
 
     public void deleteHistoricProcessInstance(

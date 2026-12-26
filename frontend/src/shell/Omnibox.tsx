@@ -151,7 +151,7 @@ function NotFoundFallbacks({ query, onNavigate }: { query: string; onNavigate: (
             to={`/search?${encodeSearch({ businessKeyLike: text }).toString()}`}
             onClick={onNavigate}
           >
-            Search business keys containing “{text}”
+            <strong>Search business keys containing “{text}”</strong>
           </Link>
         </li>
         {shown.map((definition) => (
@@ -197,17 +197,18 @@ function ResolvePanel({
   return (
     <div className="omnibox-panel" role="region" aria-label="Resolve results">
       {matches.length === 0 ? (
-        <p className="zero-state">
-          “{response.query}” was not found on any reachable engine
-          {(reachability.unreachable.length > 0 ||
-            reachability.outOfScope.length > 0 ||
-            reachability.uncovered.length > 0) &&
-            ' — but some registered engines were not searched (below)'}
-          .
-        </p>
-      ) : null}
-      {matches.length === 0 ? (
-        <NotFoundFallbacks query={response.query ?? ''} onNavigate={onNavigate} />
+        // #998: the way on leads; that nothing matched as a whole is the note below it.
+        <>
+          <NotFoundFallbacks query={response.query ?? ''} onNavigate={onNavigate} />
+          <p className="omnibox-note">
+            No ID and no whole business key matches “{response.query}” on any reachable engine
+            {(reachability.unreachable.length > 0 ||
+              reachability.outOfScope.length > 0 ||
+              reachability.uncovered.length > 0) &&
+              ' — but some registered engines were not searched (below)'}
+            .
+          </p>
+        </>
       ) : (
         <ul className="omnibox-matches">
           {matches.map((match, index) => {

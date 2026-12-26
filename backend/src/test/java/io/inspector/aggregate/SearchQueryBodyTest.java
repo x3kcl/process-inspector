@@ -2,6 +2,7 @@ package io.inspector.aggregate;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -12,6 +13,8 @@ import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
@@ -52,7 +55,7 @@ import org.springframework.mock.env.MockEnvironment;
  * absent). It knows nothing about how the body is built, so it holds for the map bodies of
  * {@code main} and for the typed query alike. Covered: paging and sort keys, the variable filter
  * objects, the tenant filter, the definition pushdown, the one-sided {@code finished} narrowing,
- * the id-set legs, and the two 6.3 cliffs (the {@code processBusinessKeyLike} canary and the
+ * the id-set legs, and the cliffs (the {@code processBusinessKeyLike} canaries and the
  * runtime {@code processInstanceIds} fallback). No search body carries
  * {@code includeProcessVariables} — the BFF never asks the engine to inline variables.
  */
@@ -268,39 +271,98 @@ class SearchQueryBodyTest {
                         "/management/deadletter-jobs?start=2&size=200&tenantId=acme");
     }
 
-    /* ------------------------------ the businessKeyLike cliff ------------------------------ */
+    /* ------------------------------ the businessKeyLike cliffs ------------------------------ */
+
+    private static final String IGNORE_CASE_CANARY =
+            "{\"processBusinessKeyLikeIgnoreCase\":\"%__inspector_bkl_canary__%\",\"size\":1}";
+    private static final String LIKE_CANARY = "{\"processBusinessKeyLike\":\"%__inspector_bkl_canary__%\",\"size\":1}";
 
     @Test
     void businessKeyLikeIsProbedWithASizeOneCanaryThenSentWrappedOrVerbatimWhenItIsAPattern() {
+        // #997: the engine compares without regard to case; the canary proves it honours the field.
         fleet("acme");
 
-        service.search(req(List.of(InstanceStatus.ACTIVE, InstanceStatus.COMPLETED), null, null, null, "ORD", 50));
+        SearchResponse response = service.search(
+                req(List.of(InstanceStatus.ACTIVE, InstanceStatus.COMPLETED), null, null, null, "ORD", 50));
         service.search(req(List.of(InstanceStatus.ACTIVE, InstanceStatus.COMPLETED), null, null, null, "ORD-%", 50));
 
-        String canary = "{\"processBusinessKeyLike\":\"%__inspector_bkl_canary__%\",\"size\":1,\"tenantId\":\"acme\"}";
+        String canary = "{\"processBusinessKeyLikeIgnoreCase\":\"%__inspector_bkl_canary__%\",\"size\":1,"
+                + "\"tenantId\":\"acme\"}";
         assertThat(bodies(HISTORIC))
                 .containsExactly(
                         canary,
-                        "{\"order\":\"desc\",\"processBusinessKeyLike\":\"%ORD%\",\"size\":50,\"sort\":\"startTime\","
-                                + "\"tenantId\":\"acme\"}",
+                        "{\"order\":\"desc\",\"processBusinessKeyLikeIgnoreCase\":\"%ORD%\",\"size\":50,"
+                                + "\"sort\":\"startTime\",\"tenantId\":\"acme\"}",
                         canary,
-                        "{\"order\":\"desc\",\"processBusinessKeyLike\":\"ORD-%\",\"size\":50,\"sort\":\"startTime\","
-                                + "\"tenantId\":\"acme\"}");
+                        "{\"order\":\"desc\",\"processBusinessKeyLikeIgnoreCase\":\"ORD-%\",\"size\":50,"
+                                + "\"sort\":\"startTime\",\"tenantId\":\"acme\"}");
+        assertThat(envelope(response).has("businessKeyCaseSensitive")).isFalse();
     }
 
     @Test
-    void anEngineThatIgnoresBusinessKeyLikeGetsTheCanaryAndNoSearchBodyAtAll() {
-        // The 6.3 cliff: the canary cannot match, so any row back proves the filter was dropped.
+    void anEngineThatIgnoresOnlyTheIgnoreCaseFilterGetsTheExactCaseFilterAndIsNamed() {
+        // The 6.8 cliff (#997): the ignore-case field is dropped, the like field is honoured.
+        fleet(null);
+        wm.stubFor(post(urlPathEqualTo(HISTORIC))
+                .withRequestBody(equalToJson(IGNORE_CASE_CANARY))
+                .willReturn(okJson(page(3, ENDED_ROW))));
+
+        SearchResponse response = service.search(
+                req(List.of(InstanceStatus.ACTIVE, InstanceStatus.COMPLETED), null, null, null, "ORD", 50));
+
+        assertThat(bodies(HISTORIC))
+                .containsExactly(
+                        IGNORE_CASE_CANARY,
+                        LIKE_CANARY,
+                        "{\"order\":\"desc\",\"processBusinessKeyLike\":\"%ORD%\",\"size\":50,\"sort\":\"startTime\"}");
+        assertThat(response.rows()).isEmpty();
+        assertThat(envelope(response).path("ok").asBoolean()).isTrue();
+        assertThat(envelope(response).path("businessKeyCaseSensitive").asBoolean())
+                .isTrue();
+    }
+
+    @Test
+    void aDeepPageAlsoFallsBackToTheExactCaseFilterAndNamesTheEngine() {
+        fleet(null);
+        wm.stubFor(post(urlPathEqualTo(HISTORIC))
+                .withRequestBody(equalToJson(IGNORE_CASE_CANARY))
+                .willReturn(okJson(page(3, ENDED_ROW))));
+
+        SearchService.DeepPage page = service.deepPage(
+                req(List.of(InstanceStatus.ACTIVE, InstanceStatus.COMPLETED), null, null, null, "ORD", 50),
+                null,
+                1_800_000_000_000L);
+
+        assertThat(bodies(HISTORIC))
+                .containsExactly(
+                        IGNORE_CASE_CANARY,
+                        LIKE_CANARY,
+                        "{\"order\":\"desc\",\"processBusinessKeyLike\":\"%ORD%\",\"size\":50,\"sort\":\"startTime\"}");
+        assertThat(MAPPER.valueToTree(page.perEngine().get("eng"))
+                        .path("businessKeyCaseSensitive")
+                        .asBoolean())
+                .isTrue();
+    }
+
+    @Test
+    void anEngineThatIgnoresBusinessKeyLikeGetsTheCanariesAndNoSearchBodyAtAll() {
+        // The 6.3 cliff: neither canary can match, so any row back proves the filter was dropped.
         fleet(null);
         wm.stubFor(post(urlPathEqualTo(HISTORIC)).willReturn(okJson(page(3, ENDED_ROW))));
 
         SearchResponse response = service.search(
                 req(List.of(InstanceStatus.ACTIVE, InstanceStatus.COMPLETED), null, null, null, "ORD", 50));
 
-        assertThat(bodies(HISTORIC))
-                .containsExactly("{\"processBusinessKeyLike\":\"%__inspector_bkl_canary__%\",\"size\":1}");
+        assertThat(bodies(HISTORIC)).containsExactly(IGNORE_CASE_CANARY, LIKE_CANARY);
         assertThat(response.perEngine().get("eng").ok()).isFalse();
         assertThat(response.perEngine().get("eng").error()).contains("businessKeyLike is not supported");
+    }
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    /** This engine's envelope as the client reads it. */
+    private static JsonNode envelope(SearchResponse response) {
+        return MAPPER.valueToTree(response.perEngine().get("eng"));
     }
 
     /* ------------------------------ fixtures ------------------------------ */

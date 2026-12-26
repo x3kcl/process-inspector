@@ -56,7 +56,8 @@ how to read its numbers honestly (lower bounds, "as of" stamps, jobs vs. instanc
 9. **Try the omnibox.** Copy any Process ID from the grid, then paste it into the header
    omnibox ("Paste an ID or business key — ⌘K") and press Enter. One match navigates
    straight to the instance detail. Now paste something that does not exist: the result
-   panel says it was not found and ends with "resolved against N of M engines" — a
+   panel offers a search for business keys containing the text, says that no ID and no whole
+   business key matches, and ends with "resolved against N of M engines" — a
    not-found is only *confirmed* when every engine answered.
 
 ## What you learned

@@ -28,6 +28,7 @@ export const ROUTE_TABLE: readonly RouteTableEntry[] = [
   { path: 'inspect/:engineId/:instanceId', sample: '/inspect/eng1/inst-1' },
   { path: 'case/:engineId/:caseInstanceId', sample: '/case/eng1/case-1' },
   { path: 'cases', sample: '/cases' },
+  { path: 'cases/instances', sample: '/cases/instances' },
   { path: 'audit', sample: '/audit' },
   { path: 'admin/housekeeping', sample: '/admin/housekeeping' },
   { path: 'admin/engines', sample: '/admin/engines' },

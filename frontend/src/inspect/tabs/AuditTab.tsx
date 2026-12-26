@@ -9,6 +9,8 @@ import { AttributionCaveat } from '../../components/AttributionCaveat'
 import { Ts } from '../../lib/Ts'
 import { ticketHref } from '../../lib/ticket'
 import { auditOutcomeView } from '../../ops/outcome'
+import { RetryNow, RetryNowNote } from '../../ops/RetryNow'
+import { RetryCheckContext, useRefailedRetries } from '../../ops/refailedRetries'
 import { RawJsonExport } from '../RawJsonExport'
 
 interface Props {
@@ -49,6 +51,8 @@ function AuditLog({ engineId, instanceId }: Props) {
     queryKey: ['audit', engineId, instanceId],
     queryFn: () => fetchInstanceAudit(engineId, instanceId),
   })
+  // #1000: every row is of this instance, so this is at most one jobs read.
+  const retryCheck = useRefailedRetries(audit.data)
   if (audit.isPending) return <div className="zero-state">Loading action history…</div>
   if (audit.isError) {
     return (
@@ -66,8 +70,9 @@ function AuditLog({ engineId, instanceId }: Props) {
     )
   }
   return (
-    <>
+    <RetryCheckContext value={retryCheck}>
       <RawJsonExport data={audit.data} filename={`${engineId}-${instanceId}-audit.json`} />
+      <RetryNowNote />
       <table className="ledger-table audit-table">
         <thead>
           <tr>
@@ -101,6 +106,7 @@ function AuditLog({ engineId, instanceId }: Props) {
                   <span className={`outcome ${outcome.className}`} title={outcome.title}>
                     {outcome.label}
                   </span>
+                  <RetryNow entry={entry} />
                 </td>
                 <td className="audit-reason">
                   {entry.reason}
@@ -121,7 +127,7 @@ function AuditLog({ engineId, instanceId }: Props) {
           })}
         </tbody>
       </table>
-    </>
+    </RetryCheckContext>
   )
 }
 

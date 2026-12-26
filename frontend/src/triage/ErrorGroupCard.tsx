@@ -7,6 +7,7 @@ import { ActionHint } from '../components/ActionHint'
 import { AttentionBadge } from '../components/AttentionBadge'
 import { CopyButton } from '../components/CopyButton'
 import { EnvBadge } from '../components/EnvBadge'
+import { JobOutcomeLine } from '../bulk/JobOutcomeLine'
 import { formatCount } from '../lib/format'
 import { Ts } from '../lib/Ts'
 import { groupSummaryMarkdown } from '../incidents/summaryMarkdown'
@@ -59,6 +60,8 @@ export function ErrorGroupCard({ group, enginesById, lowerBound, asOf }: Props) 
     ),
   )
   const [ackMode, setAckMode] = useState<'acknowledge' | 'unacknowledge' | null>(null)
+  // #994: the retries started from this card, newest first, each until it is dismissed.
+  const [retryJobs, setRetryJobs] = useState<string[]>([])
   return (
     <article className="error-group">
       <header className="error-group-head">
@@ -182,6 +185,16 @@ export function ErrorGroupCard({ group, enginesById, lowerBound, asOf }: Props) 
           }}
         />
       )}
+      {retryJobs.map((jobId) => (
+        <JobOutcomeLine
+          key={jobId}
+          jobId={jobId}
+          stateHref={`/search?${groupDrillParams(group)}`}
+          onDismiss={() => {
+            setRetryJobs((jobs) => jobs.filter((id) => id !== jobId))
+          }}
+        />
+      ))}
       {/* Usability round 2 (Theme E2): the card total spans every engine/definition/version,
           but each "Retry group" button covers ONE slice — say so, and point at the grid
           drill (now class-scoped) as the one-action path for the whole class. #854: the drill
@@ -239,6 +252,9 @@ export function ErrorGroupCard({ group, enginesById, lowerBound, asOf }: Props) 
             byDefVersion={byDefVersion}
             prefix={prefix}
             lowerBound={lowerBound}
+            onRetried={(jobId) => {
+              setRetryJobs((jobs) => [jobId, ...jobs])
+            }}
           />
         ))}
       </ul>
@@ -253,6 +269,7 @@ function EngineRow({
   byDefVersion,
   prefix,
   lowerBound,
+  onRetried,
 }: {
   group: ErrorGroup
   engineId: string
@@ -260,6 +277,7 @@ function EngineRow({
   byDefVersion: Record<string, number>
   prefix: string
   lowerBound: boolean
+  onRetried: (jobId: string) => void
 }) {
   const definitions = groupDefinitionCounts(byDefVersion)
   const me = useMe()
@@ -433,6 +451,7 @@ function EngineRow({
           onClose={() => {
             setRetryScope(null)
           }}
+          onSubmitted={onRetried}
         />
       )}
     </li>

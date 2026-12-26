@@ -256,7 +256,8 @@ class BulkFilterIT {
                                 new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                             String line;
                             while ((line = in.readLine()) != null) {
-                                lines.add(line);
+                                // The SSE standard allows ONE space after the colon; the server may write it.
+                                lines.add(line.replaceFirst("^(event|data): ", "$1:"));
                             }
                         }
                     } catch (IOException e) {

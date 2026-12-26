@@ -244,7 +244,8 @@ public class SearchService {
                 totals.put(engine.id(), slice.total());
                 perEngine.put(
                         engine.id(),
-                        EngineResult.success(slice.rows().size(), slice.total(), slice.dlqScan(), slice.failingScan()));
+                        EngineResult.success(slice.rows().size(), slice.total(), slice.dlqScan(), slice.failingScan())
+                                .withBusinessKeyCaseSensitive(slice.businessKeyCaseSensitive()));
             } catch (TimeoutException te) {
                 e.getValue().cancel(true);
                 perEngine.put(engine.id(), EngineResult.failure("timeout after " + budgetMs + "ms"));
@@ -356,7 +357,8 @@ public class SearchService {
                 totalsByEngine.put(engine.id(), slice.total());
                 perEngine.put(
                         engine.id(),
-                        EngineResult.success(slice.rows().size(), slice.total(), slice.dlqScan(), slice.failingScan()));
+                        EngineResult.success(slice.rows().size(), slice.total(), slice.dlqScan(), slice.failingScan())
+                                .withBusinessKeyCaseSensitive(slice.businessKeyCaseSensitive()));
             } catch (TimeoutException te) {
                 e.getValue().cancel(true);
                 perEngine.put(engine.id(), EngineResult.failure("timeout after " + budgetMs + "ms"));
@@ -487,6 +489,8 @@ public class SearchService {
      * deep-paging window only — the sort-keys of EVERY raw engine row in the window (including
      * ones the BFF filtered out), so the cursor advances its offset over the engine's RAW result
      * set, not the filtered subset. {@code null}/empty on the normal (non-deep-paged) path.
+     * {@code businessKeyCaseSensitive}: the engine has no ignore-case filter, so the business-key
+     * substring matched the exact case (#997).
      */
     record EngineSlice(
             List<ProcessInstanceRow> rows,
@@ -494,7 +498,8 @@ public class SearchService {
             String dlqScan,
             String failingScan,
             Map<InstanceStatus, Long> counts,
-            List<String> rawWindowStartKeys) {}
+            List<String> rawWindowStartKeys,
+            boolean businessKeyCaseSensitive) {}
 
     /** One bounded page fetched from one engine at a given offset — the deep-paging fetch unit. */
     record PageWindow(int start, int size) {}

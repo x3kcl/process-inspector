@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface EngineRegistryRepository extends JpaRepository<EngineRegistryRow, String> {
 
-    /** Every non-tombstoned row (draft/probed/active/disabled), YAML order not guaranteed. */
+    /** Every non-tombstoned row (draft/probed/active/disabled), in no fixed order: the store sorts by id. */
     List<EngineRegistryRow> findByRemovedAtIsNull();
 
     /** A single live (non-tombstoned) row by its immutable id. */

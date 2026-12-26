@@ -23,7 +23,8 @@ import type { LogFilters } from './exportCsv'
 import { isoToParts, partsToIso, quickRangeIso, validateWindow } from './logWindow'
 import type { WindowParts } from './logWindow'
 import { auditOutcomeView } from './outcome'
-import { useRefailedRetries } from './refailedRetries'
+import { RetryNow, RetryNowNote } from './RetryNow'
+import { RetryCheckContext, useRefailedRetries } from './refailedRetries'
 import { buildShiftReport, shiftStartIso } from './shiftReport'
 import 'ag-grid-community/styles/ag-grid.css'
 import 'ag-grid-community/styles/ag-theme-quartz.css'
@@ -120,7 +121,7 @@ export function AuditLogPage() {
     queryFn: () => fetchOperationsLog(applied),
     enabled: appliedWindowOk,
   })
-  // #853: retries whose instance is in dead-letter again — report-only, the grid rows stay as audited.
+  // #853, #1000: retries whose instance is in dead-letter again — for the report and the Outcome cell.
   const retryCheck = useRefailedRetries(log.data)
 
   const columns = useMemo<ColDef<AuditEntryDto>[]>(
@@ -158,17 +159,18 @@ export function AuditLogPage() {
         colId: 'target',
         width: 260,
         cellRenderer: (p: CustomCellRendererProps<AuditEntryDto>) => {
-          const entry = p.data
-          if (entry === undefined) return null
-          // Bulk envelope rows carry no instanceId (wire null, typed undefined).
-          if (typeof entry.instanceId !== 'string' || entry.instanceId === '') {
-            return <code>{entry.engineId}</code>
+          // #995: the backend names the target, for a configuration action from its payload.
+          const target = p.data?.target
+          if (target === undefined) return null
+          // A target that is not one case (bulk, settings) has no coordinates to link (wire null).
+          if (typeof target.instanceId !== 'string' || target.instanceId === '') {
+            return <span>{target.label}</span>
           }
           return (
             <Link
-              to={`/inspect/${entry.engineId ?? ''}/${encodeURIComponent(entry.instanceId)}?tab=audit`}
+              to={`/inspect/${target.engineId ?? ''}/${encodeURIComponent(target.instanceId)}?tab=audit`}
             >
-              <code>{`${entry.engineId ?? '?'}:${entry.instanceId}`}</code>
+              <code>{target.label}</code>
             </Link>
           )
         },
@@ -176,16 +178,19 @@ export function AuditLogPage() {
       {
         headerName: 'Outcome',
         field: 'outcome',
-        width: 150,
+        width: 290,
         // Theme T8 / R-UXQ-05: a VERDICT WORD from the shared outcome vocabulary — never
         // raw store internals like "ok · null" (httpStatus arrives as a wire null).
         cellRenderer: (p: CustomCellRendererProps<AuditEntryDto>) => {
           if (p.data === undefined) return null
           const view = auditOutcomeView(p.data.action, p.data.outcome, p.data.httpStatus)
           return (
-            <span className={`outcome ${view.className}`} title={view.title}>
-              {view.label}
-            </span>
+            <>
+              <span className={`outcome ${view.className}`} title={view.title}>
+                {view.label}
+              </span>
+              <RetryNow entry={p.data} />
+            </>
           )
         },
       },
@@ -387,14 +392,17 @@ export function AuditLogPage() {
         (log.data.length === 0 ? (
           <div className="zero-state">No audited actions match these filters.</div>
         ) : (
-          <div className="ag-theme-quartz grid-host ops-log-grid">
-            <AgGridReact<AuditEntryDto>
-              rowData={log.data}
-              columnDefs={columns}
-              getRowId={(p) => p.data.id ?? `${p.data.ts ?? ''}${p.data.action ?? ''}`}
-              tooltipShowDelay={300}
-            />
-          </div>
+          <RetryCheckContext value={retryCheck}>
+            <RetryNowNote />
+            <div className="ag-theme-quartz grid-host ops-log-grid">
+              <AgGridReact<AuditEntryDto>
+                rowData={log.data}
+                columnDefs={columns}
+                getRowId={(p) => p.data.id ?? `${p.data.ts ?? ''}${p.data.action ?? ''}`}
+                tooltipShowDelay={300}
+              />
+            </div>
+          </RetryCheckContext>
         ))}
     </div>
   )

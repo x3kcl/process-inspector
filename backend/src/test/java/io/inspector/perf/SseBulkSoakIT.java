@@ -419,11 +419,11 @@ class SseBulkSoakIT {
         @Override
         public void onNext(String line) {
             if (line.startsWith("event:")) {
-                event = line.substring(6);
+                event = field(line, 6);
             } else if (line.startsWith("data:")) {
                 if ("bulk-job".equals(event)) {
                     bulkEvents
-                            .computeIfAbsent(line.substring(5), k -> new AtomicInteger())
+                            .computeIfAbsent(field(line, 5), k -> new AtomicInteger())
                             .incrementAndGet();
                 } else if ("ping".equals(event)) {
                     pings.incrementAndGet();
@@ -441,6 +441,11 @@ class SseBulkSoakIT {
         @Override
         public void onComplete() {
             ended.set(true);
+        }
+
+        /** The value after {@code name:}, without the ONE optional space the SSE standard allows. */
+        private static String field(String line, int from) {
+            return line.substring(line.startsWith(" ", from) ? from + 1 : from);
         }
 
         int count(String jobId) {

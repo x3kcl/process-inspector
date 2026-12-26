@@ -669,7 +669,7 @@ R-NFR-06 · R-AUD-06 · R-AUD-05 · R-SEM-24 · rubrics R-UXQ-05/06. Added 2026-
 the responder persona of the 2026-12 review, seven tasks (find, orient, diagnose, fix, outcome,
 handover, save view). Persona set and PASS RULE: see M17.
 STAGING: as M17. Mutating: runs alone, after M17. The runner seeds one sacrificial failing
-instance `uxrun-m18-1` of {{DEF_NAME}} on the dev engine (it fails again on retry), so the
+instance `uxrun-m18-order-1` of {{DEF_NAME}} on the dev engine (it fails again on retry), so the
 tester's fix has a known outcome; ground truth after the mission is the engine's job state
 for that instance and the audit rows of the tester's user.
 

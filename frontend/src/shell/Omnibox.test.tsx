@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// #236: the omnibox negative result ("was not found on any reachable engine" / "resolved
+// #236: the omnibox negative result ("No ID … matches … on any reachable engine" / "resolved
 // against N of N engines") must disclose — in the same panel text — the registered engines
 // the resolve never checked. A wrong "does not exist" answer closes a real customer's
 // ticket, so the reader must see from this sentence alone that the check was not exhaustive.
@@ -52,7 +52,7 @@ describe('Omnibox negative-result coverage disclosure (#236)', () => {
       },
     )
     // The negative sentence itself warns that the check was not exhaustive…
-    expect(panel.textContent).toContain('was not found on any reachable engine')
+    expect(panel.textContent).toContain('on any reachable engine')
     expect(panel.textContent).toContain('but some registered engines were not searched')
     // …and the honesty line counts AND names the excluded engines inline.
     expect(panel.textContent).toContain('resolved against 2 of 2 engines')

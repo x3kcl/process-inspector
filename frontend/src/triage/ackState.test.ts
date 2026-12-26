@@ -112,6 +112,12 @@ describe('ackGate (OPERATOR on EVERY group engine)', () => {
     expect(gate.reason).toContain('e2')
   })
 
+  it('names every engine the operator role is missing on, and no other (#996)', () => {
+    const gate = ackGate(me('VIEWER', { e2: 'OPERATOR' }), ['e3', 'e2', 'e1'])
+    expect(gate.enabled).toBe(false)
+    expect(gate.reason).toBe('Requires OPERATOR on every engine in this group — missing on e1, e3')
+  })
+
   it('disables below the OPERATOR floor and fails toward disabled with no identity', () => {
     expect(ackGate(me('RESPONDER'), ['e1']).enabled).toBe(false)
     expect(ackGate(undefined, ['e1']).enabled).toBe(false)

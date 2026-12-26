@@ -48,6 +48,9 @@ final class SearchEnginePlan {
 
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
+    /** No business key matches this; an engine that returns rows for it dropped the filter. */
+    private static final String KEY_CANARY = "%__inspector_bkl_canary__%";
+
     private final ProcessApiClient flowable;
     private final InspectorProperties props;
     private final ExecutorService fanout;
@@ -69,13 +72,7 @@ final class SearchEnginePlan {
             Integer exhaustCap,
             PageWindow window,
             CallPriority priority) {
-        if (notBlank(req.businessKeyLike()) && businessKeyLikeIgnored(engine)) {
-            // 6.3-era cliff (ARCH §2.5 family): the field is silently DROPPED, so trusting the
-            // result would return confidently unfiltered rows. Degrade this engine honestly.
-            throw new IllegalStateException(
-                    "businessKeyLike is not supported by this engine version (the filter is silently ignored)"
-                            + " — use exact businessKey");
-        }
+        boolean exactKeyCase = notBlank(req.businessKeyLike()) && keyCaseCounts(engine);
         int pageSize = Math.min(
                 req.pageSize() != null && req.pageSize() > 0 ? req.pageSize() : engine.maxPageSizeOrDefault(),
                 engine.maxPageSizeOrDefault());
@@ -87,14 +84,33 @@ final class SearchEnginePlan {
         if (notBlank(req.processDefinitionKey())) {
             definitionIds = resolveDefinitionIds(engine, req.processDefinitionKey(), req.definitionVersion(), priority);
             if (definitionIds.isEmpty()) {
-                return new EngineSlice(List.of(), 0, null, null, Map.of(), List.of());
+                return new EngineSlice(List.of(), 0, null, null, Map.of(), List.of(), exactKeyCase);
             }
         }
         List<String> defIds = definitionIds;
         return switch (StatusJoin.planFor(wanted)) {
-            case INVERTED -> invertedPlan(engine, req, wanted, pageSize, bff, defIds, exhaustCap, priority);
-            case MIXED -> mixedPlan(engine, req, wanted, pageSize, bff, defIds, exhaustCap, window, priority);
+            case INVERTED ->
+                invertedPlan(engine, req, wanted, pageSize, bff, defIds, exactKeyCase, exhaustCap, priority);
+            case MIXED ->
+                mixedPlan(engine, req, wanted, pageSize, bff, defIds, exactKeyCase, exhaustCap, window, priority);
         };
+    }
+
+    /**
+     * Which business-key substring filter this engine honours (#997): false = the ignore-case one
+     * (7.1, 8.0), true = only the exact-case one (6.8). An engine that drops both (6.3) is
+     * refused: trusting the result would return confidently unfiltered rows (ARCH §2.5 family).
+     */
+    private boolean keyCaseCounts(EngineConfig engine) {
+        if (!filterIgnored(engine, ProcessInstanceQuery.builder().processBusinessKeyLikeIgnoreCase(KEY_CANARY))) {
+            return false;
+        }
+        if (filterIgnored(engine, ProcessInstanceQuery.builder().processBusinessKeyLike(KEY_CANARY))) {
+            throw new IllegalStateException(
+                    "businessKeyLike is not supported by this engine version (the filter is silently ignored)"
+                            + " — use exact businessKey");
+        }
+        return true;
     }
 
     /**
@@ -104,13 +120,11 @@ final class SearchEnginePlan {
      * actually uses businessKeyLike. (An empty engine passes trivially — and trivially
      * returns no wrong rows either.)
      */
-    private boolean businessKeyLikeIgnored(EngineConfig engine) {
-        ProcessInstanceQuery canary = ProcessInstanceQuery.builder()
-                .processBusinessKeyLike("%__inspector_bkl_canary__%")
-                .size(1)
-                .tenantId(engine.tenantId())
-                .build();
-        return flowable.queryHistoricProcessInstances(engine, CallPriority.INTERACTIVE, canary)
+    private boolean filterIgnored(EngineConfig engine, ProcessInstanceQuery.Builder canary) {
+        return flowable.queryHistoricProcessInstances(
+                                engine,
+                                CallPriority.INTERACTIVE,
+                                canary.size(1).tenantId(engine.tenantId()).build())
                         .total()
                 > 0;
     }
@@ -124,6 +138,7 @@ final class SearchEnginePlan {
             int pageSize,
             BffFilters bff,
             List<String> definitionIds,
+            boolean exactKeyCase,
             Integer exhaustCap,
             CallPriority priority) {
         LaneScan dlq = wanted.contains(InstanceStatus.FAILED)
@@ -157,7 +172,7 @@ final class SearchEnginePlan {
         ids.addAll(rolledUpRoots);
         ids.addAll(failingByInstance.keySet());
         if (ids.isEmpty()) {
-            return new EngineSlice(List.of(), 0, dlq.marker(), failing.marker(), Map.of(), List.of());
+            return new EngineSlice(List.of(), 0, dlq.marker(), failing.marker(), Map.of(), List.of(), exactKeyCase);
         }
 
         // Hydration: the historic query carrying the id set plus the remaining filters —
@@ -169,8 +184,8 @@ final class SearchEnginePlan {
         long total = 0;
         int start = 0;
         while (true) {
-            ProcessInstanceQuery.Builder body =
-                    historicBody(engine, req, pageSize, definitionIds).processInstanceIds(List.copyOf(ids));
+            ProcessInstanceQuery.Builder body = historicBody(engine, req, pageSize, definitionIds, exactKeyCase)
+                    .processInstanceIds(List.copyOf(ids));
             if (start > 0) body.start(start);
             ProcessInstancePage page = flowable.queryHistoricProcessInstances(engine, priority, body.build());
             List<ProcessInstanceRecord> data = page.dataOrEmpty();
@@ -199,7 +214,7 @@ final class SearchEnginePlan {
             start += data.size();
             if (exhaustCap == null || data.isEmpty() || start >= total || rows.size() > exhaustCap) break;
         }
-        return new EngineSlice(rows, total, dlq.marker(), failing.marker(), counts, List.of());
+        return new EngineSlice(rows, total, dlq.marker(), failing.marker(), counts, List.of(), exactKeyCase);
     }
 
     /* ================= MIXED plan — historic first, enrich the page ================= */
@@ -211,6 +226,7 @@ final class SearchEnginePlan {
             int pageSize,
             BffFilters bff,
             List<String> definitionIds,
+            boolean exactKeyCase,
             Integer exhaustCap,
             PageWindow window,
             CallPriority priority) {
@@ -233,7 +249,7 @@ final class SearchEnginePlan {
         // Null = not read. Bulk resolution (exhaustCap) shows no column, so it never reads it.
         Map<String, String> openTasks = notBlank(req.processDefinitionKey()) && exhaustCap == null ? null : Map.of();
         while (true) {
-            ProcessInstanceQuery.Builder body = historicBody(engine, req, pageSize, definitionIds);
+            ProcessInstanceQuery.Builder body = historicBody(engine, req, pageSize, definitionIds, exactKeyCase);
             // Narrow finished when the status OR-set is one-sided (pure optimization).
             boolean wantsOpen = wanted.stream().anyMatch(s -> s != InstanceStatus.COMPLETED);
             boolean wantsCompleted = wanted.contains(InstanceStatus.COMPLETED);
@@ -292,7 +308,7 @@ final class SearchEnginePlan {
             // A deep-paging window is exactly ONE page (exhaustCap is null there → the same break).
             if (exhaustCap == null || data.isEmpty() || start >= total || rows.size() > exhaustCap) break;
         }
-        return new EngineSlice(rows, total, null, failing.marker(), counts, rawWindowStartKeys);
+        return new EngineSlice(rows, total, null, failing.marker(), counts, rawWindowStartKeys, exactKeyCase);
     }
 
     /**
@@ -607,7 +623,7 @@ final class SearchEnginePlan {
      * derived from processDefinitionId ({@code key:version:uuid}).
      */
     private ProcessInstanceQuery.Builder historicBody(
-            EngineConfig engine, SearchRequest req, int pageSize, List<String> definitionIds) {
+            EngineConfig engine, SearchRequest req, int pageSize, List<String> definitionIds, boolean exactKeyCase) {
         ProcessInstanceQuery.Builder body = ProcessInstanceQuery.builder();
         if (req.definitionVersion() != null && definitionIds != null && !definitionIds.isEmpty()) {
             // key+version resolve to exactly one deployed definition per engine — push the
@@ -618,8 +634,12 @@ final class SearchEnginePlan {
         }
         if (notBlank(req.businessKey())) body.processBusinessKey(req.businessKey());
         // Substring semantics: wrap unless the caller already sent a % pattern. Engines that
-        // silently drop this field were rejected earlier (businessKeyLikeIgnored canary).
-        if (notBlank(req.businessKeyLike())) body.processBusinessKeyLike(likePattern(req.businessKeyLike()));
+        // silently drop this field were rejected earlier (keyCaseCounts canaries).
+        if (notBlank(req.businessKeyLike())) {
+            String pattern = likePattern(req.businessKeyLike());
+            if (exactKeyCase) body.processBusinessKeyLike(pattern);
+            else body.processBusinessKeyLikeIgnoreCase(pattern);
+        }
         if (notBlank(req.startedAfter())) body.startedAfter(req.startedAfter());
         if (notBlank(req.startedBefore())) body.startedBefore(req.startedBefore());
         body.tenantId(engine.tenantId());

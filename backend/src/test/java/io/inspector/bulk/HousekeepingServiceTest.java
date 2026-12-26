@@ -51,7 +51,7 @@ class HousekeepingServiceTest {
         HousekeepingService service = service("");
         when(rbac.hasRoleOn(any(), eq(Role.ADMIN), eq("dev"))).thenReturn(true);
         when(flowable.listFinishedProcesses(
-                        any(), eq(CallPriority.HOUSEKEEPING), any(), any(), any(), anyInt(), anyInt()))
+                        any(), eq(CallPriority.HOUSEKEEPING), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new ProcessInstancePage(
                         ProcessInstanceRecords.instances(List.of(
                                 Map.of("id", "still", "businessKey", "bk"),
@@ -101,6 +101,6 @@ class HousekeepingServiceTest {
 
     private static BulkDtos.HistoryDeleteRequest request(String finishedBefore) {
         return new BulkDtos.HistoryDeleteRequest(
-                "bpmn", List.of("dev"), "order", null, null, finishedBefore, null, null, null);
+                "bpmn", List.of("dev"), "order", null, null, finishedBefore, null, null, null, null);
     }
 }

@@ -3,6 +3,7 @@ import type { LeakDefinitionCount, LeakWindows } from '../api/model'
 import { useEngines } from '../api/useEngines'
 import { uncoveredClause, uncoveredEngines } from '../lib/coverage'
 import { formatCount } from '../lib/format'
+import { Ts } from '../lib/Ts'
 import { LEAK_VIEWS, type LeakWindowId } from '../views/leakViews'
 import { useLeakViews } from './useTriage'
 
@@ -62,8 +63,9 @@ export function LeakViewsSection() {
       )}
       {definitions.length === 0 ? (
         <div className="zero-state">
-          No leaks — every reachable engine is clean of long-running and long-suspended instances in
-          these windows{uncoveredClause(uncovered, 'fully checked')}.
+          No leaks on any reachable engine, checked <Ts iso={data.asOf} relative />: no active
+          instance started more than 30 days ago, and no suspended instance started more than 7 days
+          ago{uncoveredClause(uncovered, 'fully checked')}.
         </div>
       ) : (
         <ul className="leak-definition-list">

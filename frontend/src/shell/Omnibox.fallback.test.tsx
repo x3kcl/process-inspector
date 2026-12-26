@@ -82,7 +82,9 @@ describe('Omnibox not-found fallbacks (#871)', () => {
       '/search?definitionKey=acmeOrderOrchestrator',
     ])
     // The honesty lines stay.
-    expect(panel.textContent).toContain('“order” was not found on any reachable engine')
+    expect(panel.textContent).toContain(
+      'No ID and no whole business key matches “order” on any reachable engine',
+    )
     expect(panel.textContent).toContain('resolved against 1 of 1 engines')
     expect(panel.textContent).not.toContain('first matches')
     // One catalog read, latest versions only.
@@ -90,6 +92,25 @@ describe('Omnibox not-found fallbacks (#871)', () => {
     expect(get).toHaveBeenCalledWith('/api/definitions', {
       params: { query: { latestOnly: true } },
     })
+  })
+
+  it('leads with the business-key search, the no-match line comes after it (#998)', async () => {
+    catalog = {
+      definitions: [def('orderFlow', 'Order flow')],
+      perEngine: { eng1: { ok: true, fetched: 1, total: 1 } },
+    }
+    const panel = await submit('order', notFound('order'))
+    await within(panel).findByRole('link', { name: /orderFlow/ })
+
+    const text = panel.textContent
+    expect(text.startsWith('Search business keys containing “order”')).toBe(true)
+    expect(text).not.toContain('not found')
+    // Then the other way on, then what was checked, engine by engine.
+    const at = ['orderFlow', 'No ID and no whole business key', 'resolved against'].map((part) =>
+      text.indexOf(part),
+    )
+    expect(at).not.toContain(-1)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
   })
 
   it('following a fallback link closes the panel and clears the box', async () => {

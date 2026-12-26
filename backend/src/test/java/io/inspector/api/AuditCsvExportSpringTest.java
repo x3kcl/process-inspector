@@ -87,10 +87,10 @@ class AuditCsvExportSpringTest {
         String[] lines = response.getBody().split("\n");
         assertThat(lines[0])
                 .isEqualTo("ts,actor,action,engineId,tenantId,instanceId,outcome,httpStatus,reason,ticketId,"
-                        + "correlationId,breakGlass");
+                        + "correlationId,breakGlass,target");
         assertThat(lines[1])
                 .isEqualTo("2026-07-10T06:30:00Z,k.meier,retry-job,engine-a,,pi-42,ok,204,"
-                        + "stuck after hotfix,OPS-7,corr-1,false");
+                        + "stuck after hotfix,OPS-7,corr-1,false,engine-a:pi-42");
         // The role-gated bodies never travel in the export (R-AUD-03).
         assertThat(response.getBody()).doesNotContain("jobId").doesNotContain("snippet");
     }

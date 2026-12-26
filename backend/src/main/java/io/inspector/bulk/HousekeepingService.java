@@ -18,7 +18,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -32,6 +34,7 @@ import org.springframework.stereotype.Service;
 public class HousekeepingService {
 
     private static final int PAGE = 50;
+    private static final int SAMPLE = 20;
 
     private final ProcessApiClient flowable;
     private final CmmnApiClient cmmn;
@@ -66,8 +69,28 @@ public class HousekeepingService {
 
     public BulkDtos.HistoryPreview preview(BulkDtos.HistoryDeleteRequest request, Authentication auth) {
         Resolved resolved = resolve(request, auth);
-        List<String> sample = resolved.hits().stream().limit(20).map(Hit::id).toList();
-        return new BulkDtos.HistoryPreview(resolved.hits().size(), resolved.capped(), resolved.prod(), sample);
+        Map<String, Long> counts =
+                resolved.hits().stream().collect(Collectors.groupingBy(Hit::engineId, Collectors.counting()));
+        List<BulkDtos.HistoryEngineCount> perEngine = resolved.engines().stream()
+                .map(engine -> new BulkDtos.HistoryEngineCount(
+                        engine.id(),
+                        engine.name(),
+                        engine.environment().name().toLowerCase(Locale.ROOT),
+                        counts.getOrDefault(engine.id(), 0L)))
+                .toList();
+        boolean prodMatched = resolved.engines().stream()
+                .anyMatch(engine -> engine.environment() == EngineEnvironment.PROD && counts.containsKey(engine.id()));
+        List<Hit> first = resolved.hits().stream().limit(SAMPLE).toList();
+        return new BulkDtos.HistoryPreview(
+                resolved.hits().size(),
+                resolved.capped(),
+                resolved.prod(),
+                first.stream().map(Hit::id).toList(),
+                prodMatched,
+                perEngine,
+                first.stream()
+                        .map(hit -> new BulkDtos.HistorySample(hit.engineId(), hit.id(), hit.businessKey()))
+                        .toList());
     }
 
     public BulkDtos.BulkJobDto submit(BulkDtos.HistoryDeleteRequest request, Authentication auth) {
@@ -78,16 +101,16 @@ public class HousekeepingService {
                     HttpStatus.BAD_REQUEST, "reason-too-short", "The reason must be at least 10 characters.");
         }
         Resolved resolved = resolve(request, auth);
-        if (resolved.hits().isEmpty()) {
-            throw BulkFilterResolution.refuse(
-                    HttpStatus.CONFLICT, "filter-drained", "No finished instances match. Nothing happened.");
-        }
         if (resolved.capped()) {
             throw BulkFilterResolution.refuse(
                     HttpStatus.BAD_REQUEST,
                     "history-capped",
                     "More than " + BulkJob.FILTER_ITEM_CAP
                             + " instances match. Narrow the definition or the end date. Nothing happened.");
+        }
+        if (resolved.hits().isEmpty()) {
+            throw BulkFilterResolution.refuse(
+                    HttpStatus.CONFLICT, "filter-drained", "No finished instances match. Nothing happened.");
         }
         if (resolved.prod()) {
             if (request.confirmedCount() == null) {
@@ -106,14 +129,18 @@ public class HousekeepingService {
         List<BulkDtos.BulkTarget> items = resolved.hits().stream()
                 .map(hit -> new BulkDtos.BulkTarget(hit.engineId(), hit.id(), null))
                 .toList();
+        String businessKey = blank(request.businessKey());
+        Map<String, Object> criteria = new LinkedHashMap<>();
+        criteria.put("finishedBefore", request.finishedBefore());
+        criteria.put("definitionKey", String.valueOf(request.definitionKey()));
+        if (businessKey != null) {
+            criteria.put("businessKey", businessKey);
+            criteria.put("businessKeyPrefix", Boolean.TRUE.equals(request.businessKeyPrefix()));
+        }
         return bulk.submitHousekeeping(
                 new BulkDtos.BulkSubmitRequest(verb.path(), request.reason().trim(), request.ticketId(), null, items),
                 auth,
-                Map.of(
-                        "finishedBefore",
-                        request.finishedBefore(),
-                        "definitionKey",
-                        String.valueOf(request.definitionKey())),
+                criteria,
                 "history " + request.definitionKey() + " before " + request.finishedBefore());
     }
 
@@ -150,6 +177,10 @@ public class HousekeepingService {
                 }
             }
         }
+        String businessKey = blank(request.businessKey());
+        boolean prefix = businessKey != null && Boolean.TRUE.equals(request.businessKeyPrefix());
+        String exactFilter = prefix ? null : businessKey;
+        String likeFilter = prefix ? businessKey + "%" : null;
         List<Hit> hits = new ArrayList<>();
         boolean capped = false;
         String before = finishedBefore
@@ -157,12 +188,14 @@ public class HousekeepingService {
                 .toString();
         for (EngineConfig engine : engines) {
             int start = 0;
-            while (hits.size() < BulkJob.FILTER_ITEM_CAP) {
+            boolean otherKeys = false;
+            // Goes on when the cap is full: the matches of a later engine must show as capped.
+            while (!capped) {
                 FinishedPage page = cases
                         ? FinishedPage.ofCases(cmmn.listFinishedCases(
-                                engine, CallPriority.HOUSEKEEPING, key, request.businessKey(), before, start, PAGE))
+                                engine, CallPriority.HOUSEKEEPING, key, exactFilter, likeFilter, before, start, PAGE))
                         : FinishedPage.ofProcesses(flowable.listFinishedProcesses(
-                                engine, CallPriority.HOUSEKEEPING, key, request.businessKey(), before, start, PAGE));
+                                engine, CallPriority.HOUSEKEEPING, key, exactFilter, likeFilter, before, start, PAGE));
                 List<Finished> rows = page.rows();
                 if (rows.isEmpty()) {
                     break;
@@ -174,26 +207,35 @@ public class HousekeepingService {
                     if (!versionMatches(row.definitionId(), key, request.definitionVersion())) {
                         continue;
                     }
-                    String businessKey = row.businessKey();
-                    if (heldBusiness(businessKey)) {
-                        refuseHeld(auth, key, businessKey);
+                    // Some engines ignore businessKeyLike in silence, and '_' is a wildcard there.
+                    if (!businessKeyMatches(row.businessKey(), businessKey, prefix)) {
+                        otherKeys = true;
+                        continue;
+                    }
+                    if (heldBusiness(row.businessKey())) {
+                        refuseHeld(auth, key, row.businessKey());
                     }
                     String id = row.id();
-                    if (id != null) {
-                        hits.add(new Hit(engine.id(), id));
+                    if (id == null) {
+                        continue;
                     }
                     if (hits.size() == BulkJob.FILTER_ITEM_CAP) {
-                        capped = page.total() > start + rows.size();
+                        capped = true;
                         break;
                     }
+                    hits.add(new Hit(engine.id(), id, row.businessKey()));
                 }
                 start += rows.size();
                 if (page.total() <= start) {
                     break;
                 }
+                // The engine did not narrow by the key: do not read its whole history.
+                if (otherKeys && start >= BulkJob.FILTER_ITEM_CAP) {
+                    capped = true;
+                }
             }
         }
-        return new Resolved(hits, capped, prod, cases);
+        return new Resolved(hits, engines, capped, prod, cases);
     }
 
     private void refuseHeld(Authentication auth, String key, String businessKey) {
@@ -271,6 +313,13 @@ public class HousekeepingService {
         }
     }
 
+    private static boolean businessKeyMatches(String actual, String wanted, boolean prefix) {
+        if (wanted == null) {
+            return true;
+        }
+        return actual != null && (prefix ? actual.startsWith(wanted) : actual.equals(wanted));
+    }
+
     private static boolean versionMatches(String id, String key, Integer version) {
         if (version == null) {
             return true;
@@ -299,7 +348,7 @@ public class HousekeepingService {
         return List.copyOf(out);
     }
 
-    private record Hit(String engineId, String id) {}
+    private record Hit(String engineId, String id, String businessKey) {}
 
-    private record Resolved(List<Hit> hits, boolean capped, boolean prod, boolean cases) {}
+    private record Resolved(List<Hit> hits, List<EngineConfig> engines, boolean capped, boolean prod, boolean cases) {}
 }

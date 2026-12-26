@@ -148,6 +148,22 @@ describe('LeakViewsSection (R-BAU-02, honest per R-SEM-05)', () => {
     expect(zero.textContent).not.toContain('more registered')
   })
 
+  // #996: "clean" alone does not say since when, or over which period.
+  it('the zero-state says which periods were checked, and when (#996)', async () => {
+    renderSection({
+      asOf: '2026-07-11T12:00:00Z',
+      windows: WINDOWS,
+      lowerBound: false,
+      unavailableEngines: [],
+      definitions: [],
+    })
+
+    const zero = await screen.findByText(/No leaks/i)
+    expect(zero.textContent).toContain('no active instance started more than 30 days ago')
+    expect(zero.textContent).toContain('no suspended instance started more than 7 days ago')
+    expect(zero.querySelector('time')?.getAttribute('datetime')).toBe('2026-07-11T12:00:00.000Z')
+  })
+
   // #236: "every reachable engine is clean" must name — in the same sentence — the
   // registered engines the leak scan never (fully) covered.
   it('the zero-state names unavailable and non-active registered engines inline (#236)', async () => {

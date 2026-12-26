@@ -1,7 +1,7 @@
 // Cases entry point (P-36, #905): the door to CMMN. Lists the case definitions of the engines
-// that offer CMMN (capabilities.scopeType), from the definition catalog; no new BFF call.
-// Known ceiling, said on the page: there is no case-instance list, one case opens through
-// the ID box. On the list kit (QueryState, DataTable, sort in the URL).
+// that offer CMMN (capabilities.scopeType), from the definition catalog. The running count counts
+// one version, so its link opens the case list (#991) narrowed to that version.
+// On the list kit (QueryState, DataTable, sort in the URL).
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
@@ -14,6 +14,21 @@ import './CasesPage.css'
 
 type Catalog = components['schemas']['DefinitionCatalogResponse']
 type Row = components['schemas']['CatalogDefinition']
+
+function runningText(row: Row): string {
+  if (row.runningCount == null) return 'unknown'
+  return `${row.countLowerBound === true ? '≥ ' : ''}${String(row.runningCount)}`
+}
+
+/** The list of the cases a running count counts. */
+function casesOf(row: Row): string {
+  const query = new URLSearchParams({
+    engine: row.engineId ?? '',
+    key: row.key ?? '',
+    definition: row.definitionId ?? '',
+  })
+  return `/cases/instances?${query.toString()}`
+}
 
 const COLUMNS: Column<Row>[] = [
   { id: 'key', header: 'Key', cell: (row) => <code>{row.key}</code>, sortValue: (row) => row.key },
@@ -28,10 +43,14 @@ const COLUMNS: Column<Row>[] = [
   {
     id: 'running',
     header: 'Running',
-    cell: (row) =>
-      row.runningCount == null
-        ? 'unknown'
-        : `${row.countLowerBound === true ? '≥ ' : ''}${String(row.runningCount)}`,
+    cell: (row) => (
+      <Link
+        to={casesOf(row)}
+        aria-label={`Running cases of ${row.key ?? row.definitionId ?? ''}: ${runningText(row)}`}
+      >
+        {runningText(row)}
+      </Link>
+    ),
     sortValue: (row) => row.runningCount,
     align: 'right',
   },
@@ -81,11 +100,16 @@ export function CasesPage() {
     <section>
       <h1>Cases</h1>
       <p className="muted">
-        This page lists case definitions, not case instances. To open one case, paste its id into
-        the ID box in the header.
+        This page lists case definitions. A running count opens the list of those cases. If you know
+        the id of a case, paste its id into the ID box in the header.
+      </p>
+      <p>
+        <Link className="cases-link" to="/cases/instances">
+          All case instances
+        </Link>
       </p>
       <p className="muted">
-        <Link className="cases-definitions-link" to="/definitions?kind=CMMN">
+        <Link className="cases-link" to="/definitions?kind=CMMN">
           Case definitions on the Definitions page
         </Link>
         : one row per key, with a link per engine.

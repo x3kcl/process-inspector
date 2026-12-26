@@ -10,10 +10,11 @@ interface Props {
 /**
  * Slim amber banner (SPEC §4 Stage 1): engine failures, truncated DLQ/failing scans and
  * page-cap overflow. Anything counted under one of these is labeled a LOWER BOUND — the
- * grid below shows what could be fetched, never a silent "everything".
+ * grid below shows what could be fetched, never a silent "everything". It also names the engines
+ * where the business-key filter matched the exact case (#997), which is no lower bound.
  */
 export function PartialResultsBanner({ summary, onRetry }: Props) {
-  if (!summary.lowerBound) return null
+  if (!summary.lowerBound && summary.caseSensitiveKey.length === 0) return null
   return (
     <div className="partial-banner" role="status">
       {summary.failed.length > 0 && (
@@ -58,6 +59,12 @@ export function PartialResultsBanner({ summary, onRetry }: Props) {
             more (below the grid) fetches the rest
           </span>
         ),
+      )}
+      {summary.caseSensitiveKey.length > 0 && (
+        <span>
+          Upper and lower case count on {summary.caseSensitiveKey.join(', ')}: “business key
+          contains” finds only the spelling you typed there.
+        </span>
       )}
     </div>
   )

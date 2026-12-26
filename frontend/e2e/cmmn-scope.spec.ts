@@ -1,4 +1,4 @@
-// Case Inspector Phase 1: the Stage-0 "≥N CMMN jobs not triaged here" note becomes a
+// Case Inspector Phase 1: the Stage-0 "≥N failed CMMN jobs" note becomes a
 // drillable list. These tests prove the whole loop (note → "View jobs" → drawer with the
 // enumerated CMMN dead-letters, ≥ lower-bound honesty preserved) against the real rendered
 // UI with a mocked BFF.
@@ -111,7 +111,7 @@ test('the out-of-scope note drills into the enumerated CMMN dead-letters', async
   await page.goto('/')
 
   const note = page.getByRole('note', { name: 'Out-of-scope dead-letters' })
-  await expect(note).toContainText('2 CMMN jobs not triaged here')
+  await expect(note).toContainText('2 failed CMMN jobs')
   await scanA11y(page, 'landing with out-of-scope dead-letter note')
 
   await note.getByRole('button', { name: 'View jobs' }).click()
@@ -171,7 +171,7 @@ test('a truncated scan is a labeled lower bound in both the note and the drawer'
   await page.goto('/')
 
   const note = page.getByRole('note', { name: 'Out-of-scope dead-letters' })
-  await expect(note).toContainText('≥3 CMMN jobs not triaged here')
+  await expect(note).toContainText('≥3 failed CMMN jobs')
   await scanA11y(page, 'landing note showing truncated lower bound')
 
   await note.getByRole('button', { name: 'View jobs' }).click()

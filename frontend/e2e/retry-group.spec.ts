@@ -155,6 +155,11 @@ test('retry group: Tier-3 modal, coordinates-only submit, drawer opens focused o
   await expect(drawer.getByText('eng1:p-1')).toBeVisible()
   await expect(drawer.getByText('eng1:p-2')).toBeVisible()
   await scanA11y(page, 'operations drawer after retry group dispatch')
+
+  // #994: the card keeps the result too, with the state of the persisted job.
+  const card = page.getByRole('article')
+  await expect(card.getByText('Running: 0 of 2 done.')).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Dismiss' })).toBeVisible()
 })
 
 test('retry group is greyed for a VIEWER with the gate named', async ({ page }) => {

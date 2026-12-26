@@ -7,7 +7,7 @@ import { ModalShell } from '../components/ModalShell'
 
 /**
  * Case Inspector Phase 1 (R-SEM-20): the scope-typed view of the co-deployed CMMN engine behind
- * the Stage-0 "≥N CMMN jobs not triaged here" note. It shows the CMMN case lane counts
+ * the Stage-0 "≥N failed CMMN jobs" note. It shows the CMMN case lane counts
  * (ACTIVE / FAILED / COMPLETED / TERMINATED — no SUSPENDED, cases can't suspend) so an operator
  * sees the shape of what's running on the other engine, then drills the FAILED lane into the
  * specific dead-letter jobs (the same ones the BPMN join excludes). Read-only — CMMN corrective

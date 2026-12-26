@@ -15,6 +15,7 @@ import { ActionError } from '../api/actions'
 import { Ts } from '../lib/Ts'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { useUrlFilters } from '../lib/useUrlFilters'
+import { TaskCandidatesToggle } from './TaskCandidates'
 
 type TaskBrowsePageDto = components['schemas']['TaskBrowsePage']
 type TaskRow = components['schemas']['TaskRow']
@@ -186,7 +187,18 @@ export function TaskBrowsePage() {
     {
       id: 'assignee',
       header: 'Assignee',
-      cell: (row) => row.assignee ?? '(unassigned)',
+      cell: (row) =>
+        row.assignee ?? (
+          <>
+            (unassigned){' '}
+            <TaskCandidatesToggle
+              engineId={row.engineId ?? ''}
+              taskId={row.taskId ?? ''}
+              taskName={row.name}
+              scope={['task-browse']}
+            />
+          </>
+        ),
       sortValue: (row) => row.assignee,
     },
     {

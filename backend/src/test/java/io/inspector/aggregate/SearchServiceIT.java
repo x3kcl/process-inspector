@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.inspector.support.EngineSeed;
 import io.inspector.support.NoDbTestSupport;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -236,6 +237,26 @@ class SearchServiceIT {
         assertThat(ids(body.get("rows")))
                 .containsExactlyInAnyOrder(
                         parentId, childId, directFailedId, extraFailedId, retryingId, suspendedId, varTaggedId);
+    }
+
+    /**
+     * #997: 6.8 drops the ignore-case filter without a word (every instance would come back). The
+     * exact-case search stays, and the envelope says that upper and lower case count here.
+     */
+    @Test
+    void businessKeyContainsStaysExactCaseOn68AndTheEngineIsNamed() throws Exception {
+        String shouted = businessKey.toUpperCase(Locale.ROOT);
+
+        JsonNode typed = search(Map.of("engineIds", List.of("engine-a"), "businessKeyLike", businessKey));
+        JsonNode upper = search(Map.of("engineIds", List.of("engine-a"), "businessKeyLike", shouted));
+
+        assertThat(typed.get("rows")).isNotEmpty();
+        assertThat(upper.get("rows")).isEmpty();
+        for (JsonNode body : List.of(typed, upper)) {
+            JsonNode result = body.get("perEngine").get("engine-a");
+            assertThat(result.get("ok").asBoolean()).isTrue();
+            assertThat(result.path("businessKeyCaseSensitive").asBoolean()).isTrue();
+        }
     }
 
     @Test

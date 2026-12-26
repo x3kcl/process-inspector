@@ -372,7 +372,7 @@ FIXTURE: **F-G1 (new)** — a multi-instance call-activity parent spawning 60+ c
 
 PRIO SHOULD-v1.x · CLASS UI · BUILT yes
 GOAL: An engineer reconciling the health strip's dead-letter lane with the FAILED chip
-must understand the "≥N CMMN jobs not triaged here" note and drill it to the scope-typed
+must understand the "not listed here: ≥N failed CMMN jobs" note and drill it to the scope-typed
 CMMN view instead of concluding numbers don't add up.
 ENTRY: `/` health strip on engine-a · user `viewer`.
 SUCCESS: tester explains the gap and reaches the CMMN drawer (lanes + FAILED drill).

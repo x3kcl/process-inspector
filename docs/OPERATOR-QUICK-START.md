@@ -66,7 +66,7 @@ activity), read-only BPMN diagram with token/error markers, then lazy tabs:
 **Variables · Errors & Jobs · Tasks · Hierarchy · Timeline · Audit & Notes**.
 
 Use **"Copy for ticket"** (composite ID, definition+version, status, exception, failure
-time, deep link — one click) instead of hand-assembling ticket text.
+time, latest note, last three actions, deep link — one click) instead of hand-assembling ticket text.
 
 ## Reading the attention ranking
 
