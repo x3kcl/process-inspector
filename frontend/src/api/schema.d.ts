@@ -2131,6 +2131,12 @@ export interface components {
         };
         AdminEngineDto: {
             accentColor?: string;
+            /** Format: int32 */
+            alarmOldestCritMin?: number;
+            /** Format: int32 */
+            alarmOldestWarnMin?: number;
+            /** Format: int32 */
+            alarmOverdueGraceS?: number;
             authType?: string;
             authUsername?: string;
             baseUrl?: string;
