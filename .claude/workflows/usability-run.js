@@ -50,7 +50,7 @@ const PERSONA_STAGE = MISSIONS.some((m) => MISSION_SETS.persona.includes(m)) ? `
 7. PERSONA SET (M17-M20), same dedupe-by-business-key rule as step 5. First GET ${BFF}/api/engines (curl -su viewer:dev): the registry must hold at least one engine tagged dev and one tagged prod; if not, return ok:false with the note "persona set needs a dev and a prod-tagged engine (MISSIONS.md M17 STAGING)". Then seed over engine REST:
    - uxrun-m18-order-1: one demoFailingPayment instance on the dev engine (amount 100, divisor 0); the business key must hold the word "order", the only clue the brief gives. Verify it is dead-lettered.
    - uxrun-m19-1..4: four demoFailingPayment instances on the dev engine and uxrun-m19-p1..p2 on the prod-tagged engine; make sure demoFailingPayment has two deployed versions (as for uxrun-m4).
-   - one demoTimerWait instance (businessKey uxrun-m19-timer), one demoUserTask instance with an unassigned task (uxrun-m19-task) and one CMMN case on engine-a (uxrun-m19-case; note it in degraded if no case definition is deployed).
+   - one demoTimerWait instance (businessKey uxrun-m19-timer), one demoUserTask instance with an unassigned task that has candidate group support-team (uxrun-m19-task; clear the assignee and add the identity link over engine REST if the definition sets neither) and one CMMN case on engine-a (uxrun-m19-case; note it in degraded if no case definition is deployed).
    - uxrun-m20-old-1..3 and uxrun-m20-keep: four instances of a definition that completes at once (demoOrder), verified ended.
    - MIGRATE_ID must be on the OLD version of its definition; if an earlier mission moved it, start a fresh old-version instance and return that id instead.` : ''
 const TESTER_MODEL = ARGS?.testerModel ?? 'sonnet'
