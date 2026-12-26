@@ -228,7 +228,7 @@ the health strip's dead-letter count reconciles with FAILED rather than silently
 it; the count is unknown (null, shown as nothing) on engines that cannot discriminate scope
 (pre-6.8, no `scopeType` capability — never a misleading zero), and is shown as a lower bound
 (`≥N`) when the dead-letter scan hit its cap. The note is deliberately job-scoped, lower-bound
-phrasing ("≥N CMMN jobs not triaged here") — never an exact "N of M" that invites unsound
+phrasing ("not listed here: ≥N failed CMMN jobs", with the reason: this page lists BPMN failures only) — never an exact "N of M" that invites unsound
 subtraction against the instance-scoped FAILED chip. The note is **drillable** (Case Inspector
 Phase 1): "View jobs" opens a read-only **scope-typed view** of the co-deployed CMMN engine.
 It leads with the CMMN case **lane counts** — `ACTIVE / FAILED / COMPLETED / TERMINATED` (there
@@ -299,7 +299,7 @@ Answers "what is broken, how much, where" in zero keystrokes:
   with two derived alarms:
   *oldest executable job age* and *overdue timers* (executor-starvation signals). Throughput
   reads `<current> (typical <reference>)`; typical is the median of the previous seven windows
-  of the same length. The card's **health** link opens `/admin/engines/{id}/system`, which
+  of the same length, and without one the tile says "(no typical value yet)" (#996). The card's **health** link opens `/admin/engines/{id}/system`, which
   shows the whole probe result to every role that may list engines (#879): the advisor's
   OK / WARN / CRIT verdict and text, the five job lanes, the two oldest-job ages, overdue
   timers, the probe duration and the last successful probe (kept while the engine is
@@ -355,7 +355,8 @@ Answers "what is broken, how much, where" in zero keystrokes:
   annotation implies a data fix first (R-SEM-13; the demotion activates with group
   annotations, R-BAU-01 — until then the offer is un-demoted). This is the triage
   centerpiece.
-- **Acknowledge** (R-BAU-01): OPERATOR+ (on EVERY engine the group is failing on) can
+- **Acknowledge** (R-BAU-01): OPERATOR+ (on EVERY engine the group is failing on; the lock
+  names every engine where it is missing) can
   acknowledge a group — who + required reason ≥10 + optional ticketId + optional expiry,
   persisted keyed signature × engine × definition KEY with the member-count /
   max-failing-version baselines resolved server-side, audited fail-closed as a config
@@ -458,7 +459,8 @@ Answers "what is broken, how much, where" in zero keystrokes:
   evaluate faithfully** — Flowable records no suspension timestamp, so the suspended view
   is defined against **start time** ("currently suspended AND started > 7d ago", the same
   honest scoping as the *Suspended > 24h (by start time)* saved view) and its label says
-  exactly that, never implying time-since-suspension.
+  exactly that, never implying time-since-suspension. The zero state names both periods and
+  the time of the check (#996).
 - **Alarm thresholds** (R-NFR-04, per-engine overridable): oldest executable job >5 min
   warn / >15 min crit; overdue timer = past due >60 s, any = warn, >100 = crit; probe 30 s
   with 2-fail/1-success flap damping.
@@ -528,6 +530,10 @@ gap here: [link]" is the ticket-handover primitive.
   below RESPONDER or a read-only engine; two-step on prod), which opens that tab so its
   outcome line shows; several jobs → **Retry failed jobs (n)…**, which only opens the tab —
   it never picks a job.
+  When suspended (#996): who suspended it and when, from this tool's audit log; without a row it
+  says that this tool has no record of it and that the engine does not record who did it. When a
+  confirmed activate is the newest row, it names that activate and says that this tool has no
+  record of the present suspension; an unconfirmed activate does not lift a suspend.
   When waiting: **what it waits for** (message/signal subscription name, timer due date).
   An ACTIVE instance folds current activity and waits into one **"Waiting on"** line, one
   entry per thing: `user task 'Income verification' · held by kermit · since …` (assignee or
@@ -598,7 +604,9 @@ gap here: [link]" is the ticket-handover primitive.
     never trusted from history), live assignee/owner, created / due / completed times with
     duration. Historic-first (an open task is a historic row without an end time) unioned
     with the runtime rows, so an engine with dialed-down task history still shows its open
-    tasks; list truncation carries the engine-exact total. Complete/reassign verbs per §5.
+    tasks; list truncation carries the engine-exact total. An open unassigned task names its
+    candidate users and groups, or says "No candidate user or group is set on this task."; a
+    failed read of them says "Candidates unavailable: …" (#992). Complete/reassign verbs per §5.
   - **Hierarchy** — call-activity parent/child tree (both directions); child failures
     surface here and on the parent's status. Tree resolution has a **max-depth limit**
     (default 10) with an explicit "depth limit reached — expand further" affordance —
@@ -629,7 +637,12 @@ gap here: [link]" is the ticket-handover primitive.
     fix ETA 9am"). The handover surface.
 - **"Copy for ticket"** button: composite ID, definition+version, status, error class,
   exception first line, deepest cause (when it says more than that line), failing activity,
-  failure time, deep link — one click, plain text.
+  failure time, latest note, last actions, deep link — one click, plain text. The note (first
+  300 characters, author, time) and one line with the last three actions (name, outcome, actor,
+  time) are read on the click, and a failed read is said in the text (R-AUD-06, #999). Payloads,
+  engine answers and typed reasons stay out, and so does the reveal of a masked value. The text
+  is then shown under the buttons; when the browser refuses the clipboard, it can be selected
+  there.
 - **External telemetry links**: workflow state is half the incident picture; APM/logs are
   the other half. Each engine's registry entry may configure a **telemetry URL template** for
   logs (Kibana/Datadog/Splunk/Grafana) and a second **trace URL template** (Tempo/Jaeger/APM),
@@ -785,11 +798,12 @@ from a log") gets one box. **Resolution semantics** (R-SEM-04): exactly one matc
 to detail; more than one (any mix of kinds/engines — IDs are only engine-unique) →
 disambiguation list (kind, engine badge, status chip), never auto-navigate; business key →
 always a pre-filtered search (hierarchy-aware; root vs child rows marked); any engine
-unreachable → "resolved against N of M engines" banner; zero hits → explicit "not found on
-any reachable engine" naming the engines, followed by two ways on (#871): a link to the
-search with the text as **business key contains**, and up to five links to the search for a
-process definition whose key or name contains the text (case ignored; an exact key is offered
-alone). The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
+unreachable → "resolved against N of M engines" banner; zero hits → two ways on
+first (#871, #998): as the main action a link to the search with the text as **business key
+contains**, and up to five links to the search for a process definition whose key or name
+contains the text (case ignored; an exact key is offered alone); below them the explicit
+"No ID and no whole business key matches “…” on any reachable engine" and the line naming the
+engines. The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
 only for this not-found state and matched in the browser, so it works the same on every
 engine version; when that list was capped or an engine did not answer, the panel says these
 are the first matches only. When no BPMN kind matches on a scope-capable engine
@@ -941,7 +955,8 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
   The page's filters and the table sort live in the URL query, so a reload or a pasted link
   shows the same list; a typed filter reaches the request after a 400 ms pause or at once on Enter or the Apply filters button.
   A bulk action holds only tasks that are ticked and in the current list; the task name links to
-  the Tasks tab of its process instance.
+  the Tasks tab of its process instance. An unassigned row has a *Candidates* button that reads
+  and shows the task's candidate users and groups on demand, in the words of the Tasks tab (#992).
   **Scope-filtered reads (R-SAFE-17, issue #747):** under `inspector.security.scope-reads-enforced`
   the browse (and the jobs explorer, `GET /api/jobs`) covers only the engines the caller may read,
   narrowed silently like an implicit all-engines search; a task's identity links on any other
@@ -1071,7 +1086,8 @@ first, and the Failed cell links to the filtered search. Filters and sort live i
 `?tab=`, #911) — read-only diagram and BPMN
 XML, start and instance event subscriptions, the four job lanes filtered by definition
 (lower bound when a lane fails), and a version selector. Compare renders an element diff
-on bpmn-js (added `+`, changed `~`, removed listed). It is a BFF structural diff, not an
+on bpmn-js (added `+`, changed `~`, removed listed); no difference is said in words, with what
+was and was not compared (#996). It is a BFF structural diff, not an
 engine migration check. `/deployments` lists deployments: the name filter and the sort
 (`?name=…&sort=name:asc`) live in the URL, typing is sent 400 ms after the last key or at
 once on Enter, and every column sorts in the browser; an ADMIN deletes one through the
@@ -1081,8 +1097,17 @@ diagram and BPMN job lanes say so instead of pretending to be process definition
 `/cases` ("Cases" in the navigation, #905) is the CMMN entry point: the latest case
 definitions from the same catalog, on the engines with the `scopeType` capability, each with
 links to the definition and to its versions; an engine without CMMN is named, and with no
-such engine the page says so and asks for nothing. It lists case definitions, not case
-instances: one case opens through the ID box.
+such engine the page says so and asks for nothing. The running count of a definition opens
+`/cases/instances`, the list of the cases it counts (#991); one known case opens through the ID box.
+`/cases/instances` (`GET /api/cases`, VIEWER, read scope respected) lists case instances across
+engines, newest start first, 20 per page with "Load more cases": id (opens the case page), business
+key, state, start, definition, engine, and the end time of ended cases. The filters live in the URL:
+`state` (`running` default, `ended`), `engine`, `key` (case definition key, all versions),
+`definition` (one version, what the running count sets; "Show all versions" drops it),
+`businessKey` and `sort`; both keys match exactly, because Flowable 6.8 has no "contains" there. An
+engine without CMMN, one that was not read (with its error) and one that did not apply a filter are
+named and their cases left out, never counted as empty. An empty list says which filters and which
+engines it stands for.
 Uploading a deployment stays out (§11, decision #505).
 
 **Definition heat (#784 API, #785 Heat tab).** `GET
@@ -1338,7 +1363,7 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
   earlier §7↔ARCH §4 ambiguity: one machinery, restart-safe), with per-item result report
   (successful IDs vs id→error table, Conductor `BulkResponse` style) and an **aggregate
   readout** "N of M dispatched · ok/failed/skipped/unknown" (R-SEM-11).
-- **Delete completed history** (`delete-history` / `delete-case-history`, ADMIN): finished instances only, an ended-before bound is mandatory, a definition key is mandatory on prod, a run over 5,000 matches is refused, a prod run types the count (the page never fills it in; the delete is offered only for a preview of the filter on screen, and a filter edit discards the preview), and a protected definition key or an `inspector.housekeeping.held-*` hold refuses. Per-id DELETE on the housekeeping lane. Stop leaves the rest `not_run`. The CMMN delete route takes no delete reason. The id-list bulk POST is not the dispatcher (no per-id body). See `docs/reviews/HOUSEKEEPING-WIRE-SHAPE-2026-10-22.md`.
+- **Delete completed history** (`delete-history` / `delete-case-history`, ADMIN): finished instances only, an ended-before bound is mandatory, a definition key is mandatory on prod, a run over 5,000 matches is refused, a prod run types the count (the page never fills it in; the delete is offered only for a preview of the filter on screen, and a filter edit discards the preview), and a protected definition key or an `inspector.housekeeping.held-*` hold refuses. Per-id DELETE on the housekeeping lane. Stop leaves the rest `not_run`. The CMMN delete route takes no delete reason. The id-list bulk POST is not the dispatcher (no per-id body). The preview counts the matches per engine with its environment and lists the first 20 with business key, id and engine; the page says PRODUCTION only when a production case matches, while the typed count and the definition key follow the engines in scope (#993). Over the cap the counts per engine are lower bounds ("at least"), and the page says that production can have matches when it is in scope and none was seen. The business key is compared in full or, with the "starts with" choice, by its start; the BFF checks every row itself, because some engines ignore the like filter. After the submit the page keeps a line that follows the job (running, then deleted, skipped, skipped: protected and failed) until it is dismissed (#994). See `docs/reviews/HOUSEKEEPING-WIRE-SHAPE-2026-10-22.md`.
 - **Job state machine** (normative): job `PENDING → RUNNING → (COMPLETED | CANCELLED |
   INTERRUPTED)`; item `pending → dispatched → (ok | failed | skipped | skipped (protected) |
   unknown | not_run)`. On BFF startup a reconciliation sweep marks RUNNING → INTERRUPTED;
@@ -1395,7 +1420,10 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
   reason); PROD typed token = the **definition key** — deliberately not the count: the
   member list is re-resolved server-side at dispatch, so a typed count would attest a
   stale number. The envelope audit row records the group provenance
-  (`errorClass`: signature, algoVersion, defKey:vN, resolvedCount, scanTruncated).
+  (`errorClass`: signature, algoVersion, defKey:vN, resolvedCount, scanTruncated). The dialog says
+  that protected cases are skipped, and the card keeps a line with the result of each retry started
+  from it until it is dismissed: re-queued, skipped: protected, failed, and that re-queued is not
+  yet repaired (#994).
   **`definitionVersion` is optional (#105 remainder):** each deployed version on the card
   keeps its own single-version "Retry group" button, and a definition with more than one
   deployed version additionally gets a "Retry group (all versions)" button that omits
@@ -1497,7 +1525,7 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
 | Status | flag predicates: Active, Completed, Suspended, **Failed**, **Failing (retries left)** — with facet counts |
 | Process definition | key or name; **definition version**; deployment time. The engine filter is the exact key. A typed **Definition key** may be part of a key or name (#871): on Search it is matched in the browser against the cached definition catalog — an exact key or no match is sent as typed, one match is replaced by its key, several are offered as a pick list and nothing is sent until one is picked. When the catalog is incomplete (an engine's list was capped or an engine did not answer), one match is offered as a pick list too instead of replacing the value, because the typed value may be a real key outside the list; every pick list also has a button that sends the value as typed. The request and the URL always carry an exact key; the Search click does not wait for the catalog |
 | Timeframe | `startedAfter/Before` AND **failure time** (DLQ job `createTime`) — "failed in the last hour" must not depend on when the instance started |
-| Business data | `businessKey` (exact + `businessKeyLike`), variables (name/operator/value, `like` supported). ⚠ Variable-value search hits typically-unindexed engine tables (`ACT_RU/HI_VARINST`): the form warns and nudges "narrow by definition"; a per-engine flag can require it. A filter on a **secret-named** variable (R-AUD-11) is refused with `secret-variable-filter` before any engine call, whatever the operation — each guess would reveal the value one row-count at a time, and the engine query has no existence-only operation to offer instead. On engines that silently drop the like-filter (6.3-era), `businessKeyLike` degrades to a per-engine error in the envelope — never silently unfiltered rows (ARCH §2.3) |
+| Business data | `businessKey` (exact, case counts) + `businessKeyLike` (contains; upper and lower case are the same where the engine can do that: measured on 7.1 and 8.0. 6.8 has no such filter: the exact case counts there and the result names the engine, `perEngine.businessKeyCaseSensitive`, #997), variables (name/operator/value, `like` supported). ⚠ Variable-value search hits typically-unindexed engine tables (`ACT_RU/HI_VARINST`): the form warns and nudges "narrow by definition"; a per-engine flag can require it. A filter on a **secret-named** variable (R-AUD-11) is refused with `secret-variable-filter` before any engine call, whatever the operation — each guess would reveal the value one row-count at a time, and the engine query has no existence-only operation to offer instead. On engines that silently drop the like-filter (6.3-era), `businessKeyLike` degrades to a per-engine error in the envelope — never silently unfiltered rows (ARCH §2.3) |
 | Current activity | activity id/name contains |
 | Error text | substring over exception snippets (BFF-side) |
 | Error signature | `signatureHash` (+ `signatureAlgoVersion`) — the normalized-signature hash (R-SEM-03), the triage card's drill-down; BFF-side over the failure-lane scans as an EXACT match on the job row's own snippet hash. Since algo v2 a card's identity is always its snippet hash (#270), so the drill needs no stacktrace fetch and no sample budget, and can no longer return zero rows for a card that is currently failing. **`signatureAlgoVersion` binds the hash to the normalizer generation that minted it** (#279): a non-current generation matches nothing by construction, so the search short-circuits to zero-with-reason (`signatureGeneration` response field) without touching an engine; an absent stamp (legacy link) is assumed-unknown — still run, still advised (see §4) |
@@ -1613,11 +1641,19 @@ tree rows stay distinguishable (R-UXQ-12 half, usability W2 #7).
   dead-letter job now)" — a signal from the instance jobs read, not proof the same job failed.
   At most 20 distinct instances are checked per page load; retries beyond the cap, or whose
   read failed or has not answered, are stated as a count ("N re-queued retries not checked
-  for a new failure — verify by hand"). Audit rows are not rewritten. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
+  for a new failure — verify by hand"). The same answer stands next to "re-queued" in the Outcome
+  column of the operations log and of the per-instance tab (#1000): "failed again", "no dead-letter
+  job now", "could not check" (the read failed) or "not checked" (beyond the 20), with the time of
+  the check and a "Check again" button; there is no polling. Audit rows are not rewritten. **Scope-filtered reads (S2, R-SAFE-17, issue #296):** the global
   operations log and its CSV export were the last fleet-wide reads at the VIEWER floor — under
   `inspector.security.scope-reads-enforced` they narrow to the caller's readable engines (an
   `_inspector` config-event row then requires fleet ADMIN); off ⇒ legacy fleet-wide reads
-  (ARCHITECTURE §4/§5).
+  (ARCHITECTURE §4/§5). **The target of a configuration action (#995)** is read from its stored
+  payload, for display only — the row and the integrity chain stay as written: the protected case
+  (`engine:instance`, linked), the protected definition, the registry engine, the access group (to
+  an ADMIN only, like the payload), else "Inspector settings"; the page, the `target` column of the
+  CSV and the shift report use the same words, never the raw `_inspector`. For an engine the caller
+  may not read, the target says only that, and the payload stays hidden from an ADMIN too.
 - **Notes** per composite ID (BFF-owned; author + timestamp; "has notes" grid marker).
   Copy-for-ticket includes the latest note + a one-line actions-taken summary (R-AUD-06);
   a group-level copy-for-ticket exists on Stage 0 (v1.x). Reasons carry an optional

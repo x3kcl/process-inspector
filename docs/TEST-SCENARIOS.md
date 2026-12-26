@@ -229,7 +229,7 @@ All TS-STAT L4 rows run on **all three compose profiles** (R-TEST-01).
 |---|---|---|---|
 | TS-SRCH-01 | AND-between-categories / OR-within proven against a seeded distribution; compiled-criteria echo matches the executed plan | S1/L1 + S2/L4 | SPEC §8 |
 | TS-SRCH-02 | failure-time predicate operates on DLQ job `createTime`, independent of instance `startTime` (L1 matrix proves independence; L4 proves the wire mapping) | S1/L1 + S2/L4 | SPEC §8 |
-| TS-SRCH-03 | businessKey exact + `businessKeyLike`; hierarchy-aware: tree found from the child's key, root-vs-child markers | S2/L4 | SPEC §8, R-UXQ-12 |
+| TS-SRCH-03 | businessKey exact + `businessKeyLike` (ignores case on 7.1/8.0, exact case and named engine on 6.8); hierarchy-aware: tree found from the child's key, root-vs-child markers | S2/L4 | SPEC §8, R-UXQ-12 |
 | TS-SRCH-04 | variable search (name/op/value, `like`); unindexed warning rendered; per-engine require-definition flag enforced (rejected without definition filter) | S2/L4 + L3 | SPEC §8 |
 | TS-SRCH-05 | error-text search only combined with a failed/retrying predicate — refused otherwise; applied pre-hydration to the scanned job set, truncation-labeled | S1/L1 + L3 | R-SEM-06 |
 | TS-SRCH-06 | URL state round-trip: search → copy URL → fresh session reproduces filters, sort, and result identity | E2E | SPEC §4 Stage 1 |
@@ -319,7 +319,7 @@ docker engine as `dev` AND `prod` manufactures the prod gates (R-TEST-07).
 | TS-AUD-04 | `audit-payload: full/redacted/metadata-only` honored per engine; denylisted names → `«redacted»`; payload bodies role-gated OPERATOR+ | S1/L3 | R-AUD-03 |
 | TS-AUD-05 | DB role cannot UPDATE/DELETE audit rows; tamper-evidence hash chain verifies over a seeded sequence | S1/L3 (Testcontainers) | R-AUD-03 |
 | TS-AUD-06 | notes: author+timestamp, "has notes" grid marker; per-instance Audit tab shows the engine-side attribution caveat text | S2/L4 + E2E | SPEC §9, R-AUD-09 |
-| TS-AUD-07 | shift report: "my activity, this shift" filter; UNKNOWNs grouped first as NEEDS VERIFICATION; an ok retry whose instance has a dead-letter job now is listed there as "re-queued, failed again", one read per distinct instance; a retry over the 20-instance cap or with a failed read is counted as "not checked"; copyable | E2E | R-AUD-05 |
+| TS-AUD-07 | shift report: "my activity, this shift" filter; UNKNOWNs grouped first as NEEDS VERIFICATION; an ok retry whose instance has a dead-letter job now is listed there as "re-queued, failed again", one read per distinct instance; a retry over the 20-instance cap or with a failed read is counted as "not checked"; copyable; the Outcome cell of the ops log and of the instance Audit tab shows the same answer per row, "Check again" re-reads it | E2E | R-AUD-05 |
 | TS-AUD-08 | streaming CSV export with formula-escaping (FIX-DATA-03 content exported harmlessly) | S1/L3 | R-AUD-08, R-OPS-08 |
 
 ## 10. Capability matrix — TS-CAP

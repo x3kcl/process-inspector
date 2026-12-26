@@ -15,6 +15,7 @@ public record ProcessInstanceQuery(
         String processDefinitionKey,
         String processBusinessKey,
         String processBusinessKeyLike,
+        String processBusinessKeyLikeIgnoreCase,
         String superProcessInstanceId,
         List<String> processInstanceIds,
         Boolean finished,
@@ -49,6 +50,7 @@ public record ProcessInstanceQuery(
         private String processDefinitionKey;
         private String processBusinessKey;
         private String processBusinessKeyLike;
+        private String processBusinessKeyLikeIgnoreCase;
         private String superProcessInstanceId;
         private List<String> processInstanceIds;
         private Boolean finished;
@@ -81,6 +83,12 @@ public record ProcessInstanceQuery(
 
         public Builder processBusinessKeyLike(String v) {
             processBusinessKeyLike = v;
+            return this;
+        }
+
+        /** Honoured by 7.1 and 8.0; 6.3 and 6.8 drop the key without a word, so probe before you trust it. */
+        public Builder processBusinessKeyLikeIgnoreCase(String v) {
+            processBusinessKeyLikeIgnoreCase = v;
             return this;
         }
 
@@ -147,6 +155,7 @@ public record ProcessInstanceQuery(
                     processDefinitionKey,
                     processBusinessKey,
                     processBusinessKeyLike,
+                    processBusinessKeyLikeIgnoreCase,
                     superProcessInstanceId,
                     processInstanceIds,
                     finished,

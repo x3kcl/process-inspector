@@ -78,7 +78,9 @@ for (const theme of ['light', 'dark'] as const) {
     await box.press('Enter')
 
     const panel = page.getByRole('region', { name: 'Resolve results' })
-    await expect(panel).toContainText('“ment” was not found on any reachable engine')
+    await expect(panel).toHaveText(
+      /^Search business keys containing “ment”.*No ID and no whole business key matches “ment” on any reachable engine/,
+    )
     await expect(
       panel.getByRole('link', { name: 'Search business keys containing “ment”' }),
     ).toHaveAttribute('href', '/search?businessKeyLike=ment')

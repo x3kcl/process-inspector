@@ -84,7 +84,7 @@ exhaustive scenario→class index.
 | R-AUD-02 normative schema | TS-AUD-02 | `AuditServiceTest`, `CorrectiveActionIT` | L1·L4 | ✅ |
 | R-AUD-03 redaction / role-gate / hash chain | TS-AUD-03/04/05 | `AuditServiceTest` (redact, hash-chain, truncation), `AuditChainVerifierTest` + `AuditIntegrityIT` (chain-walk verifier — see closed-this-pass entry below), `AuditPayloadGoldenCorpusTest` + `AuditGoldenCorpusJsonbIT` (frozen payload bytes, jsonb text and chain hashes, #881; four known-divergent cases pinned) | L1·L4 | 🟡 (DB REVOKE + reconciler-sweep = §C-5; tamper read-path CLOSED, see §C below) |
 | R-AUD-05 shift report | TS-AUD-07 | FE `shiftReport.test` (UNKNOWNs-first, UTC ISO), `AuditLogPage.test` (My-shift preset + copy) | UNIT-FE | 🟡 (rendered E2E leg = usability nightly re-run) |
-| R-AUD-06 copy-for-ticket | TS-DET-11 | FE `ticket.test` | UNIT-FE | 🟡 (E2E leg pending — §C-9) |
+| R-AUD-06 copy-for-ticket | TS-DET-11 | FE `ticket.test`, `ticket.history.test`, e2e `ticket-copy.spec` | UNIT-FE, E2E | 🟡 (group copy pending — §C-9) |
 | R-AUD-08 CSV export + formula-escape | TS-AUD-08 | `CsvTest` (escape rules), `AuditCsvExportSpringTest` (streaming endpoint, hostile cells, filter parity, RBAC) | L1·L3 | ✅ |
 
 ### NFR — service levels

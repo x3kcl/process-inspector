@@ -359,6 +359,13 @@ a {
 :where(.ag-theme-quartz) a {
   color: #2569ad;
 }
+/* Same reason for the outcome words of the operations log (#1000): the light theme's values. */
+.ops-log-grid {
+  --color-success: #1d6f42;
+  --color-danger-mid: #a94438;
+  --color-warning-text: #6b4a03;
+  --color-text-secondary: #57606f;
+}
 /* WCAG 2.2 SC 2.5.8, target size (#955): a button, select or text field is never under 24 px
    tall. :where() adds no specificity, so a class rule can still ask for more. Checkboxes and
    radio buttons keep the browser's own size, which the criterion exempts. */
@@ -916,11 +923,11 @@ button.primary:disabled {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: #fff3cd;
+  background: var(--color-warning-bg);
   color: var(--color-warning-text);
   padding: 6px 10px;
   font-size: 13px;
-  border-bottom: 1px solid #e6d29a;
+  border-bottom: 1px solid var(--color-warning-border);
 }
 .partial-banner button {
   margin-left: 4px;

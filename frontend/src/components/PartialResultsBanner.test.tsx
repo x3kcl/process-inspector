@@ -17,6 +17,7 @@ function summary(overrides: Partial<PartialSummary>): PartialSummary {
     failed: [],
     truncated: [],
     overflowing: [],
+    caseSensitiveKey: [],
     lowerBound: true,
     ...overrides,
   }

@@ -152,6 +152,7 @@ IT_LEGS=(
   "migration-findings|flowable-6,flowable-7,postgres|TaskAdminVerbsIT"
   "migration-findings|flowable-6,flowable-7,postgres|HeatIT"
   "migration-findings|flowable-6,flowable-7,postgres|JobsExplorerPagingIT"
+  "migration-findings|flowable-6,flowable-7,postgres|CaseInstanceListIT"
   "legacy|legacy,postgres|HeatLegacyIT"
   "flowable-72|flowable-72,postgres|MigrationValidateWireIT"
   "flowable-80|flowable-80,postgres|MigrationValidateWireIT"

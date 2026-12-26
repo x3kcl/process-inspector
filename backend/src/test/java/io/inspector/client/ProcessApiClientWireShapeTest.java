@@ -415,9 +415,25 @@ class ProcessApiClientWireShapeTest {
                         "GET",
                         "/history/historic-process-instances",
                         "query-historic-process-instances",
-                        c -> c.listFinishedProcesses(e, p, "demoOrder", null, "2026-01-01T00:00:00Z", 0, 50),
+                        c -> c.listFinishedProcesses(e, p, "demoOrder", null, null, "2026-01-01T00:00:00Z", 0, 50),
                         r -> r.withQueryParam("finished", equalTo("true"))
                                 .withQueryParam("processDefinitionKey", equalTo("demoOrder"))
+                                .withoutQueryParam("businessKey")
+                                .withoutQueryParam("businessKeyLike")),
+                new Read(
+                        "listFinishedProcesses by business key",
+                        "GET",
+                        "/history/historic-process-instances",
+                        "query-historic-process-instances",
+                        c -> c.listFinishedProcesses(e, p, null, "a&b+c d", null, "2026-01-01T00:00:00Z", 0, 50),
+                        r -> r.withQueryParam("businessKey", equalTo("a&b+c d")).withoutQueryParam("businessKeyLike")),
+                new Read(
+                        "listFinishedProcesses by business key start",
+                        "GET",
+                        "/history/historic-process-instances",
+                        "query-historic-process-instances",
+                        c -> c.listFinishedProcesses(e, p, null, null, "old&1%", "2026-01-01T00:00:00Z", 0, 50),
+                        r -> r.withQueryParam("businessKeyLike", equalTo("old&1%"))
                                 .withoutQueryParam("businessKey")));
     }
 

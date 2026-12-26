@@ -5,6 +5,7 @@ import io.inspector.client.GuardedCaller.CallPriority;
 import io.inspector.config.EngineApiContexts;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.core.ParameterizedTypeReference;
@@ -183,28 +184,63 @@ public class CmmnApiClient {
             CallPriority priority,
             String definitionKey,
             String businessKey,
+            String businessKeyLike,
             String finishedBefore,
             int start,
             int size) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(
+                        cmmnApiBase(engine) + "/cmmn-history/historic-case-instances")
+                .queryParam("finished", "true")
+                .queryParam("finishedBefore", finishedBefore)
+                .queryParam("size", size)
+                .queryParam("start", start);
+        Map<String, Object> vars = new HashMap<>();
+        addFilter(builder, vars, "caseDefinitionKey", definitionKey);
+        addFilter(builder, vars, "businessKey", businessKey);
+        addFilter(builder, vars, "businessKeyLike", businessKeyLike);
+        java.net.URI uri = builder.encode().buildAndExpand(vars).toUri();
         return guarded.call(
                 engine,
                 priority,
-                () -> guarded.readClient(engine)
-                        .get()
-                        .uri(UriComponentsBuilder.fromUriString(
-                                        cmmnApiBase(engine) + "/cmmn-history/historic-case-instances")
-                                .queryParam("finished", "true")
-                                .queryParam("finishedBefore", finishedBefore)
-                                .queryParam("size", size)
-                                .queryParam("start", start)
-                                .queryParamIfPresent(
-                                        "caseDefinitionKey", java.util.Optional.ofNullable(blankToNull(definitionKey)))
-                                .queryParamIfPresent(
-                                        "businessKey", java.util.Optional.ofNullable(blankToNull(businessKey)))
-                                .build(true)
-                                .toUri())
-                        .retrieve()
-                        .body(CaseInstancePage.class));
+                () -> guarded.readClient(engine).get().uri(uri).retrieve().body(CaseInstancePage.class));
+    }
+
+    /** A template variable, so a '&' or '+' in the value cannot split or change the filter. */
+    private static void addFilter(UriComponentsBuilder builder, Map<String, Object> vars, String name, String value) {
+        if (value != null && !value.isBlank()) {
+            builder.queryParam(name, "{" + name + "}");
+            vars.put(name, value);
+        }
+    }
+
+    /**
+     * One window of the case instances, newest start first (#991): the runtime route for running
+     * cases, the history route with {@code finished=true} for ended ones. The engine drops a
+     * parameter it does not know in silence, so the caller checks the rows against {@code filters}.
+     * Callers capability-gate (≥ 6.8) first.
+     */
+    public CaseInstancePage listCaseInstances(
+            EngineConfig engine,
+            CallPriority priority,
+            boolean ended,
+            Map<String, String> filters,
+            int start,
+            int size) {
+        UriComponentsBuilder b = UriComponentsBuilder.fromUriString(cmmnApiBase(engine)
+                        + (ended ? "/cmmn-history/historic-case-instances" : "/cmmn-runtime/case-instances"))
+                .queryParam("sort", "startTime")
+                .queryParam("order", "desc")
+                .queryParam("start", start)
+                .queryParam("size", size);
+        if (ended) {
+            b.queryParam("finished", "true");
+        }
+        filters.keySet().forEach(name -> b.queryParam(name, "{" + name + "}"));
+        java.net.URI uri = b.encode().buildAndExpand(filters).toUri();
+        return guarded.call(
+                engine,
+                priority,
+                () -> guarded.readClient(engine).get().uri(uri).retrieve().body(CaseInstancePage.class));
     }
 
     /** DELETE historic case. This route takes no delete reason. */
@@ -219,10 +255,6 @@ public class CmmnApiClient {
                         .uri(cmmnApiBase(engine) + "/cmmn-history/historic-case-instances/{id}", id)
                         .retrieve()
                         .toBodilessEntity());
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
     }
 
     public void planItemAction(EngineConfig engine, CallPriority priority, String planItemInstanceId, String action) {

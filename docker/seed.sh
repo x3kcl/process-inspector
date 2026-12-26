@@ -360,7 +360,7 @@ seed_engine() { # base-url
   # via the query API (the business key itself is the hostile payload).
   local hostile
   hostile=$(curl -sfu "$CRED" -H 'Content-Type: application/json' -X POST \
-    -d '{"processDefinitionKey":"demoUserTask","businessKey":"<img src=x onerror=alert(1)>"}' \
+    -d '{"processDefinitionKey":"demoUserTask","processBusinessKey":"<img src=x onerror=alert(1)>"}' \
     "$E/query/process-instances?size=1" \
     | python3 -c 'import sys,json;print(json.load(sys.stdin)["total"])')
   if [ "$hostile" = "0" ]; then

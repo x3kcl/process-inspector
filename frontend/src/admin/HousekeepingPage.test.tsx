@@ -4,14 +4,23 @@
 // (PROD band + typed count on a production scope, no count at all otherwise).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { OpsDrawerProvider } from '../ops/drawerState'
 import { HousekeepingPage } from './HousekeepingPage'
 
 const post = vi.fn()
+const get = vi.fn()
 const toast = vi.fn()
 vi.mock('../api/client', async () => {
   const actual = await vi.importActual<typeof import('../api/client')>('../api/client')
-  return { ...actual, api: { POST: (...args: unknown[]) => post(...args) as unknown } }
+  return {
+    ...actual,
+    api: {
+      POST: (...args: unknown[]) => post(...args) as unknown,
+      GET: (...args: unknown[]) => get(...args) as unknown,
+    },
+  }
 })
 vi.mock('../components/toast', () => ({ useToast: () => toast }))
 vi.mock('../api/me', async () => {
@@ -26,6 +35,7 @@ const REASON = 'retention run, ticket OPS-42'
 afterEach(() => {
   cleanup()
   post.mockReset()
+  get.mockReset()
   toast.mockReset()
 })
 
@@ -37,6 +47,18 @@ interface Answers {
 /** Preview answers are served in order (the last one repeats); submit answers once configured. */
 function answer({ previews, submit }: Answers) {
   let previewCalls = 0
+  get.mockResolvedValue({
+    data: {
+      id: 'job-1',
+      verb: 'delete-history',
+      state: 'COMPLETED',
+      submittedAt: '2026-12-26T10:00:00Z',
+      totalItems: 7,
+      tallies: { ok: 5, skipped_protected: 1, failed: 1 },
+    },
+    error: undefined,
+    response: { status: 200 },
+  })
   post.mockImplementation((path: string) => {
     if (path === PREVIEW) {
       const page = previews[Math.min(previewCalls, previews.length - 1)]
@@ -55,9 +77,13 @@ function answer({ previews, submit }: Answers) {
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={client}>
-      <HousekeepingPage />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <OpsDrawerProvider>
+          <HousekeepingPage />
+        </OpsDrawerProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -194,6 +220,27 @@ describe('HousekeepingPage (P-10, #858)', () => {
     const body = callsTo(SUBMIT)[0][1].body
     expect(body.confirmedCount).toBeUndefined()
     expect(body.reason).toBe(REASON)
+  })
+
+  it('keeps the result of the delete on the page until it is dismissed (#994)', async () => {
+    answer({ previews: [{ count: 7, prodInScope: false }] })
+    renderPage()
+    await previewFor('payment', /7 match/)
+    const dialog = await openConfirm()
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: REASON } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Delete 7 / }))
+
+    await waitFor(() => {
+      expect(document.body.textContent).toContain(
+        'Finished: 5 deleted, 1 skipped: protected, 1 failed.',
+      )
+    })
+    expect(get).toHaveBeenCalledWith('/api/bulk/{id}', { params: { path: { id: 'job-1' } } })
+
+    await previewFor('payment', /7 match/) // the next preview does not take the result away
+    expect(document.body.textContent).toContain('5 deleted')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(document.body.textContent).not.toContain('5 deleted')
   })
 
   it('a preview with zero matches cannot be deleted', async () => {

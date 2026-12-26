@@ -1,0 +1,16 @@
+/* The text "copy for ticket" put on the clipboard, on its own line under the header buttons (#999). */
+.ticket-preview {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.ticket-preview pre {
+  background: var(--color-surface-code);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px;
+  max-height: 200px;
+  overflow: auto;
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

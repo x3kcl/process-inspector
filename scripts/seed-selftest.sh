@@ -124,7 +124,9 @@ if method == "GET" and rest == "runtime/process-instances":
 if method == "POST" and rest == "query/process-instances":
     want = json.loads(body)
     done(total(sum(1 for x in instances
-                   if x["key"] == want["processDefinitionKey"] and x["bk"] == want["businessKey"])))
+                   if x["key"] == want["processDefinitionKey"]
+                   # like the engine: an unknown filter field is ignored, not refused
+                   and x["bk"] == want.get("processBusinessKey", x["bk"]))))
 if method == "GET" and rest == "runtime/tasks":
     done({"data": []})
 if method == "GET" and rest == "runtime/executions":
@@ -167,6 +169,7 @@ want_new_items() { # scenario cmmn-base
   want "$1" "demoCaseDetail case started on $2" 1 "^CASE-START $2/cmmn-runtime/case-instances demoCaseDetail\$"
   want "$1" "call the fake engine does not know" 0 '^UNKNOWN'
 }
+hostile() { python3 -c 'import json,sys; print(sum(1 for x in json.load(open(sys.argv[1]))["instances"] if (x["bk"] or "").startswith("<img")))' "$tmp/$1.json"; }
 finished_heat() { python3 -c 'import json,sys; print(sum(1 for x in json.load(open(sys.argv[1]))["instances"] if x["key"] == "heatProbe" and x["status"] == "finished"))' "$tmp/$1.json"; }
 
 # 1. A 6.8 engine: the first run adds every item; the five heat runs are driven to their end.
@@ -176,11 +179,13 @@ want_new_items a "$A/cmmn-api"
 [ "$(finished_heat a)" = 5 ] || no "a: want 5 finished heatProbe runs, got $(finished_heat a)"
 # the per-run arcs still start (the seed header: instance starts repeat by design)
 want a "demoOrder started" 1 '^START demoOrder$'
+[ "$(hostile a)" = 1 ] || no "a: want 1 hostile-text fixture next to other demoUserTask instances, got $(hostile a)"
 
 # 2. The second run on the same engine adds none of the new items again.
 seed a 6.8.0 "$A/service"
 want_new_items a "$A/cmmn-api"
 want a "demoOrder started after two runs" 2 '^START demoOrder$'
+[ "$(hostile a)" = 1 ] || no "a: want 1 hostile-text fixture after two runs, got $(hostile a)"
 
 # 3. An embedded engine (Boot layout): the CMMN API sits next to /process-api. Three heat runs are
 #    already finished there, so only the two missing ones are started.

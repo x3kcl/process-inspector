@@ -384,6 +384,8 @@ function Compare({
 }) {
   if (versions.every((version) => version.definitionId === current))
     return <p>Only one version deployed — nothing to compare.</p>
+  const versionLabel = (id: string) =>
+    `v${String(versions.find((version) => version.definitionId === id)?.version ?? '?')}`
   return (
     <>
       <label>
@@ -410,6 +412,14 @@ function Compare({
       {error != null && <p role="alert">{error.message}</p>}
       {diff != null && (
         <>
+          {[diff.added, diff.removed, diff.changed].every((rows) => (rows ?? []).length === 0) && (
+            <p role="status">
+              No difference found between {versionLabel(current)} and {versionLabel(against)}.
+              Compared: which BPMN elements exist, their type and name, and where each sequence flow
+              starts and ends. Not compared: the settings inside an element, such as scripts,
+              conditions and timers — read those in the xml tab of each version.
+            </p>
+          )}
           <ChangeList title="Added on the compared version" rows={diff.added ?? []} />
           <ChangeList title="Removed from this version" rows={diff.removed ?? []} />
           <ChangeList title="Changed" rows={diff.changed ?? []} />

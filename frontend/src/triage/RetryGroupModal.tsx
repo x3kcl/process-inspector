@@ -36,6 +36,8 @@ interface Props {
   count: number
   lowerBound: boolean
   onClose: () => void
+  /** The accepted job, so the opener can keep its result in view (#994). */
+  onSubmitted?: (jobId: string) => void
 }
 
 export function RetryGroupModal({
@@ -47,6 +49,7 @@ export function RetryGroupModal({
   count,
   lowerBound,
   onClose,
+  onSubmitted,
 }: Props) {
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -92,7 +95,10 @@ export function RetryGroupModal({
           })
           // The handoff: drawer open, focused on the fresh job. Counts refresh again
           // when the job settles (OpsDrawer watches the transition) — no optimistic state.
-          if (job.id !== undefined) drawer.focusJob(job.id)
+          if (job.id !== undefined) {
+            drawer.focusJob(job.id)
+            onSubmitted?.(job.id)
+          }
           void queryClient.invalidateQueries({ queryKey: ['triage'] })
           onClose()
         },
@@ -171,7 +177,7 @@ export function RetryGroupModal({
           {count} failing instance{count === 1 ? '' : 's'} in this scope. The retry targets the ones{' '}
           <strong>currently dead-lettered</strong> — the member list is resolved server-side at
           dispatch (instances that drained or still hold retries are left alone), and the job
-          reports the exact resolved count.
+          reports the exact resolved count. Protected cases in this group are skipped.
           {version === undefined && (
             <>
               {' '}

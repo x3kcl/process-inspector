@@ -59,13 +59,14 @@ export interface AckGate {
  */
 export function ackGate(me: MeDto | undefined, engineIds: string[]): AckGate {
   if (engineIds.length === 0) return { enabled: false, reason: 'Group has no engine scope' }
-  for (const engineId of [...engineIds].sort()) {
+  const missing = [...engineIds].sort().filter((engineId) => {
     const role = roleOn(me, engineId)
-    if (role === null || !roleAtLeast(role, 'OPERATOR')) {
-      return {
-        enabled: false,
-        reason: `Requires OPERATOR on every engine in this group — missing on ${engineId}`,
-      }
+    return role === null || !roleAtLeast(role, 'OPERATOR')
+  })
+  if (missing.length > 0) {
+    return {
+      enabled: false,
+      reason: `Requires OPERATOR on every engine in this group — missing on ${missing.join(', ')}`,
     }
   }
   return { enabled: true }

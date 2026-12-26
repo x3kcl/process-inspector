@@ -21,6 +21,8 @@ function needsVerification(entry: AuditEntryDto): boolean {
 }
 
 function target(entry: AuditEntryDto): string {
+  // #995: the same words as the Target column (a configuration action has no engine of its own).
+  if (entry.target?.label !== undefined) return entry.target.label
   const engine = entry.engineId ?? '?'
   return typeof entry.instanceId === 'string' && entry.instanceId !== ''
     ? `${engine}:${entry.instanceId}`
