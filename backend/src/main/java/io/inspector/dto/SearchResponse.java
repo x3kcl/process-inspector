@@ -129,22 +129,31 @@ public record SearchResponse(
             // an engine that simply has more pages left to fetch via ordinary "Load more". Only when
             // `capped` is true will fetched<total persist forever on THIS engine; every other
             // fetched<total engine will close the gap as paging continues.
-            boolean capped) {
+            boolean capped,
+            // #997: true = this engine has no ignore-case filter (6.8), so "business
+            // key contains" matched upper and lower case exactly here; null = nothing to say.
+            Boolean businessKeyCaseSensitive) {
         public static EngineResult success(long fetched, long total) {
-            return new EngineResult(true, fetched, total, null, null, null, false);
+            return new EngineResult(true, fetched, total, null, null, null, false, null);
         }
 
         public static EngineResult success(long fetched, long total, String dlqScan, String failingScan) {
-            return new EngineResult(true, fetched, total, null, dlqScan, failingScan, false);
+            return new EngineResult(true, fetched, total, null, dlqScan, failingScan, false, null);
         }
 
         public static EngineResult failure(String error) {
-            return new EngineResult(false, 0, 0, error, null, null, false);
+            return new EngineResult(false, 0, 0, error, null, null, false, null);
         }
 
         /** Copy with {@code capped} set — the deep-paging merge decorates this AFTER the fan-out. */
         public EngineResult withCapped(boolean capped) {
-            return new EngineResult(ok, fetched, total, error, dlqScan, failingScan, capped);
+            return new EngineResult(ok, fetched, total, error, dlqScan, failingScan, capped, businessKeyCaseSensitive);
+        }
+
+        /** Copy that says whether the business-key substring matched upper and lower case exactly (#997). */
+        public EngineResult withBusinessKeyCaseSensitive(boolean exactCase) {
+            return new EngineResult(
+                    ok, fetched, total, error, dlqScan, failingScan, capped, exactCase ? Boolean.TRUE : null);
         }
     }
 }

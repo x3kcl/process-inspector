@@ -629,7 +629,12 @@ gap here: [link]" is the ticket-handover primitive.
     fix ETA 9am"). The handover surface.
 - **"Copy for ticket"** button: composite ID, definition+version, status, error class,
   exception first line, deepest cause (when it says more than that line), failing activity,
-  failure time, deep link — one click, plain text.
+  failure time, latest note, last actions, deep link — one click, plain text. The note (first
+  300 characters, author, time) and one line with the last three actions (name, outcome, actor,
+  time) are read on the click, and a failed read is said in the text (R-AUD-06, #999). Payloads,
+  engine answers and typed reasons stay out, and so does the reveal of a masked value. The text
+  is then shown under the buttons; when the browser refuses the clipboard, it can be selected
+  there.
 - **External telemetry links**: workflow state is half the incident picture; APM/logs are
   the other half. Each engine's registry entry may configure a **telemetry URL template** for
   logs (Kibana/Datadog/Splunk/Grafana) and a second **trace URL template** (Tempo/Jaeger/APM),
@@ -785,11 +790,12 @@ from a log") gets one box. **Resolution semantics** (R-SEM-04): exactly one matc
 to detail; more than one (any mix of kinds/engines — IDs are only engine-unique) →
 disambiguation list (kind, engine badge, status chip), never auto-navigate; business key →
 always a pre-filtered search (hierarchy-aware; root vs child rows marked); any engine
-unreachable → "resolved against N of M engines" banner; zero hits → explicit "not found on
-any reachable engine" naming the engines, followed by two ways on (#871): a link to the
-search with the text as **business key contains**, and up to five links to the search for a
-process definition whose key or name contains the text (case ignored; an exact key is offered
-alone). The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
+unreachable → "resolved against N of M engines" banner; zero hits → two ways on
+first (#871, #998): as the main action a link to the search with the text as **business key
+contains**, and up to five links to the search for a process definition whose key or name
+contains the text (case ignored; an exact key is offered alone); below them the explicit
+"No ID and no whole business key matches “…” on any reachable engine" and the line naming the
+engines. The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
 only for this not-found state and matched in the browser, so it works the same on every
 engine version; when that list was capped or an engine did not answer, the panel says these
 are the first matches only. When no BPMN kind matches on a scope-capable engine
@@ -1497,7 +1503,7 @@ copy is never identical to an RBAC denial (R-GOV-04, R-SEM-17).
 | Status | flag predicates: Active, Completed, Suspended, **Failed**, **Failing (retries left)** — with facet counts |
 | Process definition | key or name; **definition version**; deployment time. The engine filter is the exact key. A typed **Definition key** may be part of a key or name (#871): on Search it is matched in the browser against the cached definition catalog — an exact key or no match is sent as typed, one match is replaced by its key, several are offered as a pick list and nothing is sent until one is picked. When the catalog is incomplete (an engine's list was capped or an engine did not answer), one match is offered as a pick list too instead of replacing the value, because the typed value may be a real key outside the list; every pick list also has a button that sends the value as typed. The request and the URL always carry an exact key; the Search click does not wait for the catalog |
 | Timeframe | `startedAfter/Before` AND **failure time** (DLQ job `createTime`) — "failed in the last hour" must not depend on when the instance started |
-| Business data | `businessKey` (exact + `businessKeyLike`), variables (name/operator/value, `like` supported). ⚠ Variable-value search hits typically-unindexed engine tables (`ACT_RU/HI_VARINST`): the form warns and nudges "narrow by definition"; a per-engine flag can require it. A filter on a **secret-named** variable (R-AUD-11) is refused with `secret-variable-filter` before any engine call, whatever the operation — each guess would reveal the value one row-count at a time, and the engine query has no existence-only operation to offer instead. On engines that silently drop the like-filter (6.3-era), `businessKeyLike` degrades to a per-engine error in the envelope — never silently unfiltered rows (ARCH §2.3) |
+| Business data | `businessKey` (exact, case counts) + `businessKeyLike` (contains; upper and lower case are the same where the engine can do that: measured on 7.1 and 8.0. 6.8 has no such filter: the exact case counts there and the result names the engine, `perEngine.businessKeyCaseSensitive`, #997), variables (name/operator/value, `like` supported). ⚠ Variable-value search hits typically-unindexed engine tables (`ACT_RU/HI_VARINST`): the form warns and nudges "narrow by definition"; a per-engine flag can require it. A filter on a **secret-named** variable (R-AUD-11) is refused with `secret-variable-filter` before any engine call, whatever the operation — each guess would reveal the value one row-count at a time, and the engine query has no existence-only operation to offer instead. On engines that silently drop the like-filter (6.3-era), `businessKeyLike` degrades to a per-engine error in the envelope — never silently unfiltered rows (ARCH §2.3) |
 | Current activity | activity id/name contains |
 | Error text | substring over exception snippets (BFF-side) |
 | Error signature | `signatureHash` (+ `signatureAlgoVersion`) — the normalized-signature hash (R-SEM-03), the triage card's drill-down; BFF-side over the failure-lane scans as an EXACT match on the job row's own snippet hash. Since algo v2 a card's identity is always its snippet hash (#270), so the drill needs no stacktrace fetch and no sample budget, and can no longer return zero rows for a card that is currently failing. **`signatureAlgoVersion` binds the hash to the normalizer generation that minted it** (#279): a non-current generation matches nothing by construction, so the search short-circuits to zero-with-reason (`signatureGeneration` response field) without touching an engine; an absent stamp (legacy link) is assumed-unknown — still run, still advised (see §4) |

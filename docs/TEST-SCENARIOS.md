@@ -229,7 +229,7 @@ All TS-STAT L4 rows run on **all three compose profiles** (R-TEST-01).
 |---|---|---|---|
 | TS-SRCH-01 | AND-between-categories / OR-within proven against a seeded distribution; compiled-criteria echo matches the executed plan | S1/L1 + S2/L4 | SPEC §8 |
 | TS-SRCH-02 | failure-time predicate operates on DLQ job `createTime`, independent of instance `startTime` (L1 matrix proves independence; L4 proves the wire mapping) | S1/L1 + S2/L4 | SPEC §8 |
-| TS-SRCH-03 | businessKey exact + `businessKeyLike`; hierarchy-aware: tree found from the child's key, root-vs-child markers | S2/L4 | SPEC §8, R-UXQ-12 |
+| TS-SRCH-03 | businessKey exact + `businessKeyLike` (ignores case on 7.1/8.0, exact case and named engine on 6.8); hierarchy-aware: tree found from the child's key, root-vs-child markers | S2/L4 | SPEC §8, R-UXQ-12 |
 | TS-SRCH-04 | variable search (name/op/value, `like`); unindexed warning rendered; per-engine require-definition flag enforced (rejected without definition filter) | S2/L4 + L3 | SPEC §8 |
 | TS-SRCH-05 | error-text search only combined with a failed/retrying predicate — refused otherwise; applied pre-hydration to the scanned job set, truncation-labeled | S1/L1 + L3 | R-SEM-06 |
 | TS-SRCH-06 | URL state round-trip: search → copy URL → fresh session reproduces filters, sort, and result identity | E2E | SPEC §4 Stage 1 |

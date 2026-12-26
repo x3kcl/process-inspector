@@ -3,12 +3,15 @@
 // lazy-mounted — a segment is fetched the first time its tab is opened, never before.
 // staleTime keeps tab-switching snappy without hammering the engines mid-incident.
 import { useQuery } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import {
+  fetchInstanceAudit,
   fetchInstanceDiagram,
   fetchInstanceStatusEvidence,
   fetchInstanceExternalWorkerJobs,
   fetchInstanceHierarchy,
   fetchInstanceJobs,
+  fetchInstanceNotes,
   fetchInstanceTasks,
   fetchInstanceTimeline,
   fetchInstanceVariables,
@@ -16,6 +19,7 @@ import {
   fetchNearestSibling,
   fetchSiblingDiff,
 } from '../api/queries'
+import type { TicketHistory } from './ticket'
 
 const STALE_MS = 15_000
 
@@ -129,6 +133,34 @@ export function useNearestSibling(engineId: string, instanceId: string) {
     queryFn: () => fetchNearestSibling({ engineId, instanceId }),
     staleTime: 60_000,
   })
+}
+
+/**
+ * Notes and action history for "copy for ticket" (#999), read on the click and always fresh. Same
+ * query keys as the Audit & Notes tab. A read that fails is undefined, and the ticket says so.
+ */
+export async function readTicketHistory(
+  client: QueryClient,
+  engineId: string,
+  instanceId: string,
+): Promise<TicketHistory> {
+  const [notes, actions] = await Promise.all([
+    client
+      .query({
+        queryKey: ['notes', engineId, instanceId],
+        queryFn: () => fetchInstanceNotes(engineId, instanceId),
+        staleTime: 0,
+      })
+      .catch(() => undefined),
+    client
+      .query({
+        queryKey: ['audit', engineId, instanceId],
+        queryFn: () => fetchInstanceAudit(engineId, instanceId),
+        staleTime: 0,
+      })
+      .catch(() => undefined),
+  ])
+  return { notes, actions }
 }
 
 /** The three-way diff against {@code siblingId}; disabled until a sibling is chosen. */

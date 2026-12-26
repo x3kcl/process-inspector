@@ -916,11 +916,11 @@ button.primary:disabled {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: #fff3cd;
+  background: var(--color-warning-bg);
   color: var(--color-warning-text);
   padding: 6px 10px;
   font-size: 13px;
-  border-bottom: 1px solid #e6d29a;
+  border-bottom: 1px solid var(--color-warning-border);
 }
 .partial-banner button {
   margin-left: 4px;

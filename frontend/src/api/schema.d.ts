@@ -2967,6 +2967,7 @@ export interface components {
             summary?: string;
         };
         EngineResult: {
+            businessKeyCaseSensitive?: boolean;
             capped?: boolean;
             dlqScan?: string;
             error?: string;

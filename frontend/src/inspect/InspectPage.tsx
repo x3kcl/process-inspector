@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ComponentType, LazyExoticComponent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import type { InstanceDetail } from '../api/model'
@@ -10,6 +11,7 @@ import { EnvBadge } from '../components/EnvBadge'
 import { StatusChip } from '../components/StatusChip'
 import { formatSeconds } from '../lib/format'
 import { Ts } from '../lib/Ts'
+import { CopyForTicket } from './CopyForTicket'
 import { DetailTabBar } from './DetailTabBar'
 import { DiagramCanvas } from './DiagramCanvas'
 import { Breadcrumbs } from '../shell/Breadcrumbs'
@@ -28,6 +30,7 @@ import {
   useInstanceTasks,
   useInstanceVitals,
   useNearestSibling,
+  readTicketHistory,
 } from './useInstanceQueries'
 import { describeWaits } from './waitingOn'
 import { useExecutionOverlay } from './diagram/useExecutionOverlay'
@@ -81,6 +84,7 @@ export function InspectPage() {
   const [params, setParams] = useSearchParams()
   const engines = useEngines()
   const vitals = useInstanceVitals(engineId, instanceId)
+  const queryClient = useQueryClient()
 
   const rawTab = params.get('tab') ?? ''
   const tab: TabId = isTabId(rawTab) ? rawTab : DEFAULT_TAB
@@ -184,17 +188,24 @@ export function InspectPage() {
           <CopyButton text={compositeId} label="copy ID" />
           <CopyButton text={deepLink} label="copy link" />
           {vitals.data !== undefined && (
-            <CopyButton
-              text={buildTicketText(vitals.data, compositeId, deepLink)}
-              label="copy for ticket"
+            <CopyForTicket
+              key={compositeId}
+              build={async () =>
+                buildTicketText(
+                  vitals.data,
+                  compositeId,
+                  deepLink,
+                  await readTicketHistory(queryClient, engineId, instanceId),
+                )
+              }
             />
           )}
           {vitals.isError && (
             // W1#6 (R-AUD-04): the errored page still yields a support-ready ticket — the
             // error sentence carries the quotable request ID (appended by ApiError).
-            <CopyButton
-              text={buildErrorTicketText(compositeId, vitals.error.message, deepLink)}
-              label="copy for ticket"
+            <CopyForTicket
+              key={compositeId}
+              build={() => buildErrorTicketText(compositeId, vitals.error.message, deepLink)}
             />
           )}
           {vitals.data?.telemetryUrl !== undefined && (
