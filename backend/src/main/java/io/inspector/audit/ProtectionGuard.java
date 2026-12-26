@@ -52,7 +52,7 @@ public class ProtectionGuard {
                 throw new GuardRefusedException(
                         HttpStatus.FORBIDDEN,
                         "instance-protected",
-                        "Instance " + engineId + ":" + instanceId + " is protected (R-SAFE-05): \""
+                        "Instance " + engineId + ":" + instanceId + " is protected: \""
                                 + protection.get().getReason() + "\" — L3 (ADMIN) action required for '" + actionLabel
                                 + "'.");
             }
@@ -68,7 +68,7 @@ public class ProtectionGuard {
                 throw new GuardRefusedException(
                         HttpStatus.FORBIDDEN,
                         "definition-protected",
-                        "Definition '" + definitionKey + "' on " + engineId + " is protected (R-SAFE-05): \""
+                        "Definition '" + definitionKey + "' on " + engineId + " is protected: \""
                                 + protection.get().getReason() + "\" — L3 (ADMIN) action required for '" + actionLabel
                                 + "'.");
             }

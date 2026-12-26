@@ -59,8 +59,7 @@ public class EngineRegistryStore {
     private static final String ACTION_DISABLE = "registry-disable";
     private static final String ACTION_REMOVE = "registry-remove";
     private static final String ACTION_PURGE = "registry-purge";
-    private static final String SEED_REASON =
-            "Registry seed: imported inspector.engines YAML into an empty registry (R-OPS-15)";
+    private static final String SEED_REASON = "Registry seed: imported inspector.engines YAML into an empty registry";
     private static final Pattern ID_PATTERN = Pattern.compile(InspectorProperties.ENGINE_ID_PATTERN);
     private static final Duration PROPOSAL_TTL = Duration.ofHours(24);
 

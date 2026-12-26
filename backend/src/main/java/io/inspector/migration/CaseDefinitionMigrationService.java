@@ -500,7 +500,7 @@ public class CaseDefinitionMigrationService {
             throw new GuardRefusedException(
                     HttpStatus.FORBIDDEN,
                     "engine-read-only",
-                    "Engine '" + engine.id() + "' is registered read-only (R-GOV-04) — '" + action + "' is rejected.");
+                    "Engine '" + engine.id() + "' is registered read-only — '" + action + "' is rejected.");
         }
     }
 

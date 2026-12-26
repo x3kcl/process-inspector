@@ -447,8 +447,7 @@ public class MigrationService {
             throw new GuardRefusedException(
                     HttpStatus.FORBIDDEN,
                     "engine-read-only",
-                    "Engine '" + engine.id() + "' is registered read-only (R-GOV-04) — '" + MIGRATE_ACTION
-                            + "' is rejected.");
+                    "Engine '" + engine.id() + "' is registered read-only — '" + MIGRATE_ACTION + "' is rejected.");
         }
     }
 

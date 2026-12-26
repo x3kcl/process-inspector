@@ -388,7 +388,7 @@ public class CorrectiveActionService {
             throw new GuardRefusedException(
                     HttpStatus.FORBIDDEN,
                     "engine-read-only",
-                    "Engine '" + engine.id() + "' is registered read-only (R-GOV-04) — '" + verb.path()
+                    "Engine '" + engine.id() + "' is registered read-only — '" + verb.path()
                             + "' is rejected. Mutation rights are enabled per engine on the owning team's sign-off.");
         }
     }
