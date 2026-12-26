@@ -261,6 +261,7 @@ Without the `oidc` profile the BFF signs users in against its built-in ladder (`
 | `inspector.security.dev-password` (`INSPECTOR_DEV_PASSWORD`, or `INSPECTOR_SECURITY_DEVPASSWORD` which wins) | The private password. Unset = `dev`, acceptable only on a loopback-bound local stack. |
 | `inspector.security.public-password` (`INSPECTOR_SECURITY_PUBLICPASSWORD`) | Optional public password. |
 | `inspector.security.public-users` (`INSPECTOR_SECURITY_PUBLICUSERS`, comma list) | The users that sign in with the public password. |
+| `inspector.security.public-login-hint` (`INSPECTOR_SECURITY_PUBLICLOGINHINT`) | `true`: the sign-in page names the public users to everyone (`GET /api/signin-hint`, open before sign-in). It never shows a password. Default `false`: the endpoint is a 404. |
 
 Both public settings unset: every user has the private password. Both set: a listed user signs
 in with the public password ONLY, every other user with the private one ONLY. Startup fails when

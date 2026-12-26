@@ -14,6 +14,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *     then be set too.
  * @param publicUsers Sign-in names that use public-password. Every other built-in user keeps dev-
  *     password.
+ * @param publicLoginHint true makes the sign-in page name the public-users to everyone, before
+ *     sign-in. It never shows a password. Off by default.
  */
 @ConfigurationProperties(prefix = "inspector.security")
-public record PublicLoginProperties(String publicPassword, List<String> publicUsers) {}
+public record PublicLoginProperties(String publicPassword, List<String> publicUsers, boolean publicLoginHint) {}

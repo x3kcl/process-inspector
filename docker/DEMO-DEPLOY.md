@@ -85,6 +85,8 @@ the BFF as `inspector.security.public-users` / `inspector.security.public-passwo
 §5). A public user signs in with the public password only and every other user with the private
 one only. The BFF refuses to start when only one of the two is set, a listed name is not a ladder
 user, or the public password equals the private one. Both empty means no public logins.
+The compose file also sets `inspector.security.public-login-hint`: the sign-in page names the
+public users and points to the README for the password.
 
 The public values live in git because they are public by design: the committed file and the
 docs that advertise them cannot drift apart. The secrets file is passed second, so a value

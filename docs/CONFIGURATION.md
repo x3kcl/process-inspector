@@ -118,6 +118,7 @@ entry are not listed: the metadata holds the whole list as one key.
 | `inspector.security.dev-password` | `String` | `dev` | Password of the built-in users of the non-OIDC sign-in. For development and demos only. |
 | `inspector.security.groups-claim` | `String` | `groups` | Token claim that lists the groups of the user. |
 | `inspector.security.metrics-group` | `String` | | Group whose members may read the metrics. Blank: no group grants it. |
+| `inspector.security.public-login-hint` | `Boolean` | `false` | true makes the sign-in page name the public-users to everyone, before sign-in. It never shows a password. Off by default. |
 | `inspector.security.public-password` | `String` | | Password of the public demo users named in public-users, on the non-OIDC sign-in. Set it together with public-users; it must differ from dev-password, which must then be set too. |
 | `inspector.security.public-users` | `List<String>` | | Sign-in names that use public-password. Every other built-in user keeps dev- password. |
 | `inspector.security.registry-admin-group` | `String` | `registry-admin` | Group whose members may register and edit engines. |

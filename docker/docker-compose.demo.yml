@@ -344,6 +344,8 @@ services:
       # password equal to the private one, stops the BFF at startup.
       - INSPECTOR_SECURITY_PUBLICPASSWORD=${PI_DEMO_PUBLIC_PASSWORD:-}
       - INSPECTOR_SECURITY_PUBLICUSERS=${PI_DEMO_PUBLIC_USERS:-}
+      # The sign-in page names these users to a visitor (names only; the password is in the README).
+      - INSPECTOR_SECURITY_PUBLICLOGINHINT=true
       # Tracing stays off on a normal up. Compose cannot set these only when the
       # observability profile is active — pass them with that profile (OPERATIONS §2).
       # The published demo digest does not contain engine.corrective until the next image.
