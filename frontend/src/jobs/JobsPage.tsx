@@ -74,11 +74,17 @@ function searchOf(filters: Record<string, string>): string {
   ).toString()
 }
 
-/** The pages as one: every job once, the rest as the last page says. */
+/**
+ * The pages as one: every job once, each engine's position from the last page it answered (its rows
+ * stay when it drops out later), the rest as the last page says.
+ */
 function joined(data: InfiniteData<JobsPageDto>): JobsPageDto {
   const rows = new Map<string, Row>()
   for (const page of data.pages) for (const row of page.rows ?? []) rows.set(rowKey(row), row)
-  return { ...data.pages.at(-1), rows: [...rows.values()] }
+  const positions = new Map(
+    data.pages.flatMap((page) => page.positions ?? []).map((p) => [p.engineId, p]),
+  )
+  return { ...data.pages.at(-1), rows: [...rows.values()], positions: [...positions.values()] }
 }
 
 const NOTHING: ReadonlySet<string> = new Set()

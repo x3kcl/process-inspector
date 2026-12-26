@@ -51,6 +51,9 @@ public class JobsExplorerController {
 
     private static final long CURSOR_TTL_MILLIS = Duration.ofMinutes(10).toMillis();
 
+    /** R-NFR-01: registered engines. Nothing enforces it, so a larger registry raises the bound. */
+    private static final int MAX_REGISTERED_ENGINES = 20;
+
     private final EngineRegistry registry;
     private final ProcessApiClient flowable;
     private final ReadScopeGate readScope;
@@ -172,7 +175,9 @@ public class JobsExplorerController {
         Map<String, Integer> depthCaps = new HashMap<>();
         registry.all().forEach(engine -> depthCaps.put(engine.id(), engine.deepPagingMaxDepthOrDefault()));
         PagingCursor decoded = PagingCursor.decode(cursor);
-        decoded.validateInbound(listKey, sortBy, depthCaps, CURSOR_TTL_MILLIS, now);
+        // This list reads the whole registry, so its cursor names more engines than a search may.
+        int maxEngines = Math.max(MAX_REGISTERED_ENGINES, depthCaps.size());
+        decoded.validateInbound(listKey, sortBy, depthCaps, CURSOR_TTL_MILLIS, now, maxEngines);
         return decoded.offsets();
     }
 
