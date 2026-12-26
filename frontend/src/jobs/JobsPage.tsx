@@ -9,7 +9,14 @@
 // and Fire timer now (timer lane) per row, through the instance action door.
 // #979: "With exception" and "Element id" go to the engine (URL keys exception, element). An
 // engine that ignored a filter is named and its jobs are left out.
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+// #980: the list is read page by page across the engines, earliest due date first (the BFF's
+// order; a header click sorts the jobs shown). Capped engines come from the last page read.
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+} from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError } from '../api/client'
@@ -51,6 +58,13 @@ function epoch(iso: string | undefined): number | null {
 /** The value, or a dash when the engine sent none. */
 function orDash(value: string | number | undefined) {
   return value == null || value === '' ? '—' : value
+}
+
+/** The pages as one: every job once, the rest as the last page says. */
+function joined(data: InfiniteData<JobsPageDto>): JobsPageDto {
+  const rows = new Map<string, Row>()
+  for (const page of data.pages) for (const row of page.rows ?? []) rows.set(rowKey(row), row)
+  return { ...data.pages.at(-1), rows: [...rows.values()] }
 }
 
 const VIEWS = [
@@ -161,9 +175,12 @@ export function JobsPage() {
   const dueWithin = minutes(filters.dueWithin)
   const { lane, engine, definition, element } = filters
   const exception = filters.exception === 'true'
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['jobs', lane, older, engine, dueWithin, definition, exception, element],
-    queryFn: async (): Promise<JobsPageDto> => {
+    initialPageParam: '',
+    getNextPageParam: (last: JobsPageDto) => last.nextCursor,
+    select: joined,
+    queryFn: async ({ pageParam }): Promise<JobsPageDto> => {
       const { data, error, response } = await api.GET('/api/jobs', {
         params: {
           query: {
@@ -174,6 +191,7 @@ export function JobsPage() {
             ...(definition === '' ? {} : { definitionId: definition }),
             ...(exception ? { withException: true } : {}),
             ...(element === '' ? {} : { elementId: element }),
+            ...(pageParam === '' ? {} : { cursor: pageParam }),
           },
         },
       })
@@ -235,6 +253,10 @@ export function JobsPage() {
   )
   const capped = query.data?.cappedEngines ?? []
   const filterIgnored = query.data?.filterIgnoredEngines ?? []
+  const positions = query.data?.positions ?? []
+  const read = positions.reduce((sum, position) => sum + (position.read ?? 0), 0)
+  const total = positions.reduce((sum, position) => sum + (position.total ?? 0), 0)
+  const shown = query.data?.rows?.length ?? 0
   const invalid = draft.older.trim() !== '' && minutes(draft.older) === undefined
   const engineIds = (engines.data ?? []).flatMap((dto) => (dto.id == null ? [] : [dto.id]))
   // Due window and definition have no field: they come from a view or a link. Name them.
@@ -378,6 +400,24 @@ export function JobsPage() {
           />
         )}
       </QueryState>
+      {positions.length > 0 && (
+        <p className="muted">
+          {older === undefined
+            ? `Showing ${String(shown)} of ${String(total)} jobs.`
+            : `Checked ${String(read)} of ${String(total)} jobs, ${String(shown)} of them match the age filter.`}{' '}
+          {query.hasNextPage && (
+            <button
+              type="button"
+              disabled={query.isFetching}
+              onClick={() => {
+                void query.fetchNextPage()
+              }}
+            >
+              {query.isFetchingNextPage ? 'Loading more jobs…' : 'Load more jobs'}
+            </button>
+          )}
+        </p>
+      )}
       {traced !== undefined && (
         <section aria-label={`Stack trace of job ${traced.jobId ?? ''}`}>
           <h2>

@@ -904,8 +904,13 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
 - **Non-goal (still unscheduled):** group-membership-aware candidate resolution beyond what the
   engine's own `candidateUser` query answers, and a saved/pinned "my team" roster — this ships as
   a plain one-person-at-a-time lookup.
-- **Jobs** (`/jobs`, `GET /api/jobs`, #515) lists jobs across engines, one page per engine (a
-  capped or unread engine is named as a lower bound). The filters live in the URL:
+- **Jobs** (`/jobs`, `GET /api/jobs`, #515) lists jobs across engines, earliest due
+  date first, 20 per page. "Load more jobs" goes on behind the last job taken from each engine; the
+  page says how many of the jobs it shows, and names a capped or unread engine as a lower bound
+  until every job is read (#980). A job without a due date counts as due now. The history lane has
+  no due dates and is ordered by job id. The engines give jobs with equal due dates no fixed order
+  and jobs move while the list is open, so a job can be missing between two pages: then the page
+  shows fewer jobs than it counts. One engine is paged to its `deep-paging-max-depth`. The filters live in the URL:
   `lane` (`executable` default, `timer`, `suspended`, `deadletter`, `history`), `older`
   (created more than N minutes ago), `engine` (one engine id), `dueWithin` (due within N
   minutes), `definition` (a process definition id), `exception` (`true`: only jobs with an
