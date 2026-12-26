@@ -23,10 +23,10 @@ outcomes — and why "dispatched ok" is not the same claim as "fixed".
      *coordinates*; the BFF re-resolves the members itself at dispatch, so a stale grid can
      never make you act on the wrong set.
 
-   > **Prod difference:** on a prod-tagged engine you would additionally type the
+   > **Prod difference:** on a prod-tagged engine (Engine B here) you additionally type the
    > **definition key** as a confirmation token — deliberately the key, not the count,
    > because the member list is re-resolved server-side and a typed count would attest a
-   > stale number. The demo engines are dev, so no token is demanded.
+   > stale number. On the dev-tagged engines no token is demanded.
 
 4. Enter a reason (e.g. `tutorial 02 — retrying seeded divide-by-zero class`) and click
    **"Retry group — demoFailingPayment v1"**. The modal dispatches and the **Operations

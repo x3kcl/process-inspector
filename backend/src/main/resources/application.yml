@@ -420,7 +420,10 @@ inspector:
     - id: engine-b
       name: "Engine B (demo)"
       base-url: "${INSPECTOR_ENGINE_B_BASE_URL:http://localhost:8082/flowable-rest/service}"
-      environment: dev
+      # Tagged prod on purpose (#984): the dev stack and the demo then show the production
+      # confirmations. Your own engine B is not production? Set dev or test here. Read only while
+      # the registry is empty: a seeded row keeps its tag (registry.source above).
+      environment: ${INSPECTOR_ENGINE_B_ENVIRONMENT:prod}
       accent-color: "#10ac84"
       enabled: true
       mode: read-write

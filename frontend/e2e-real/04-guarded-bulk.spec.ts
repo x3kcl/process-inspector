@@ -25,6 +25,9 @@ test('guarded bulk suspend on the FIX-ACME-06 fixtures, verified through search'
   await expect(confirm).toBeDisabled()
   await scanA11y(page, 'bulk suspend modal')
   await modal.getByLabel(/^Why are you doing this/).fill(`e2e-real ${runPrefix()}: bulk smoke`)
+  // engine-b is tagged prod (#984): the scope includes it, so the definition key is typed too.
+  await expect(confirm).toBeDisabled()
+  await modal.getByLabel(/to confirm acting on production/).fill('acmeApiOutage')
   await expect(confirm).toBeEnabled()
   await confirm.click()
 

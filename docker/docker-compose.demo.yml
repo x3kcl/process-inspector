@@ -296,6 +296,9 @@ services:
       - INSPECTOR_ENGINE_A_BASE_URL=http://engine-a:8080/flowable-rest/service
       - INSPECTOR_ENGINE_B_BASE_URL=http://engine-b:8080/flowable-rest/service
       - INSPECTOR_ENGINE_7_BASE_URL=http://engine-7:8080/flowable-rest/service
+      # #984: engine-b carries the prod tag, so visitors see the production confirmations. Read
+      # only while the registry is empty; for a seeded stack see DEMO-DEPLOY.md "Production tag".
+      - INSPECTOR_ENGINE_B_ENVIRONMENT=prod
       # #629: the YAML default is enabled=false; the demo runs engine-7, so agree with the DB row.
       - INSPECTOR_ENGINE_7_ENABLED=true
       # SSRF egress boundary (application.yml `inspector.registry.egress-allowlist`, default

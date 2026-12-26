@@ -9,7 +9,7 @@ suspend/activate, and what the migration pre-check honestly is (and isn't).
 
 ## Steps
 
-1. **Find a broken instance.** On the triage landing, open the `demoFailingPayment`
+1. **Find a broken instance**, on Engine A (dev; Engine B is tagged prod and asks for more). On the triage landing, open the `demoFailingPayment`
    error-class card and click a per-version count — or search Status = "Failed
    (dead-letter)", Definition key = `demoFailingPayment`. Open a row (Enter or
    double-click) to land on `/inspect/engine-…/…`.
@@ -50,7 +50,7 @@ suspend/activate, and what the migration pre-check honestly is (and isn't).
    *without* fixing the data boomeranged: same verb, opposite outcome, and only the
    data fix distinguished them.
 7. **Suspend / activate (tier 0).** Find an ACTIVE instance (search Status = Active,
-   definition `demoUserTask`) and open it. The **Suspend** button wears its `REVERSIBLE`
+   definition `demoUserTask`, Engine A) and open it. The **Suspend** button wears its `REVERSIBLE`
    badge on the button itself. On this dev engine it acts on a single click (on prod,
    irreversible-side-effect tier-0 verbs get a two-step inline confirm) — click it and read
    the outcome line under the buttons: it names the delta *and the compensating verb* ("… suspended — reversible;

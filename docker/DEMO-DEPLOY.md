@@ -260,3 +260,17 @@ sign in with the private password only: a registry admin can retarget engines. R
 between `application.yml` and the DB is therefore not fixed in-app by visitors; the boot drift
 warning names the differing fields instead (e.g. `engine-7[enabled: yaml=false db=true]`). The
 demo compose sets `INSPECTOR_ENGINE_7_ENABLED=true` so the YAML side agrees with the DB row.
+
+## Production tag on engine-b (#984)
+
+`engine-b` is tagged `prod`, so visitors meet the production confirmations. The tag is read only
+while the engine registry is empty. A stack seeded earlier keeps `dev` and reports the drift
+`engine-b[environment: yaml=prod db=dev]` at boot. The registry API refuses `prod` on plain http,
+so change the inspector's own row (not an engine database) and restart the BFF. This update is not
+in the registry audit trail:
+
+```bash
+docker exec process-inspector-demo-postgres-1 psql -U inspector -d inspector \
+  -c "UPDATE engine_registry SET environment='prod', updated_at=now() WHERE id='engine-b'"
+docker restart process-inspector-demo-backend-1
+```

@@ -38,6 +38,7 @@ INSPECTOR_DEV_PASSWORD=pick-one \
   INSPECTOR_ENGINE_A_BASE_URL=http://engine.example:8080/flowable-rest/service ENGINE_A_PASSWORD=... \
   docker compose -f docker-compose.release.yml up -d
 # Engine B: INSPECTOR_ENGINE_B_BASE_URL + ENGINE_B_PASSWORD. An engine that is not set shows as unreachable.
+# Engine B is tagged as production; set INSPECTOR_ENGINE_B_ENVIRONMENT=dev (or test) before the first start to change it.
 # Pulls from Docker Hub by default, PI_REGISTRY=ghcr.io/x3kcl to use GHCR.
 ```
 

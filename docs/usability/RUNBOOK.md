@@ -62,9 +62,9 @@ not GitHub Actions:
   must name it.
 - **F-G2 prod-flip is impossible via the registry API on a localhost stack** — the SSRF
   rails themselves refuse it (prod⇒https + address denylist; correct product behavior).
-  Prod-friction arcs (R-SAFE-03, typed prod tokens) need either a `registry.source:
-  config` bootstrap with a prod-tagged engine or an https-fronted engine; until then they
-  score blocked-by-environment.
+  Since #984 `engine-b` is tagged `prod` in the shipped registry, so prod-friction arcs
+  (R-SAFE-03, typed prod tokens) run on any stack whose Postgres was seeded after that; an
+  older one still says `dev`: reset its Postgres, or the arcs score blocked-by-environment.
 - **M8 placeholders** drifted (unresolved `{{...}}` ⇒ mission skipped): the briefs agent
   must receive every placeholder the stager could not produce as an explicit degraded
   entry, and per-mission placeholder subsets should be validated before the wave starts.

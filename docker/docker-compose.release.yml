@@ -59,6 +59,8 @@ services:
       - INSPECTOR_DB_PASSWORD=${POSTGRES_PASSWORD:-inspector}
       - INSPECTOR_ENGINE_A_BASE_URL=${INSPECTOR_ENGINE_A_BASE_URL:-http://engine-a:8080/flowable-rest/service}
       - INSPECTOR_ENGINE_B_BASE_URL=${INSPECTOR_ENGINE_B_BASE_URL:-http://engine-b:8080/flowable-rest/service}
+      # Engine B is tagged prod, so the demo shows the production confirmations (dev | test | prod).
+      - INSPECTOR_ENGINE_B_ENVIRONMENT=${INSPECTOR_ENGINE_B_ENVIRONMENT:-prod}
       - ENGINE_A_PASSWORD=${ENGINE_A_PASSWORD:-test}
       - ENGINE_B_PASSWORD=${ENGINE_B_PASSWORD:-test}
       # Sign-in password for the dev-auth ladder users — no default on purpose. The BFF reads

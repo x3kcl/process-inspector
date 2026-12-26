@@ -33,8 +33,8 @@ submission and why, and how far the destructive tier makes you walk before it le
    fetched — two different measurements, labeled as two. The modal restates the
    *criteria*, not an ID list: at execution the BFF re-runs your search server-side, paged
    to exhaustion, and acts on what it finds *then*. The snapshot count is context, not a
-   contract — which is also why prod confirmation types the **definition key**, never the
-   raceable count. COMPLETED may not be in the status chips (nothing actionable is done to
+   contract — which is also why prod confirmation (your filter includes Engine B, tagged
+   prod) types the **definition key**, never the raceable count. COMPLETED may not be in the status chips (nothing actionable is done to
    completed instances), and a truncated failure-lane scan **refuses** rather than acting
    on a silent subset. Submit or cancel as you like.
 5. **Circuit-pause behavior — know it before you meet it.** If an engine's breaker opens

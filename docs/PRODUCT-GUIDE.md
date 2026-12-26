@@ -559,7 +559,7 @@ Inspector itself is Apache-2.0 (see the repo README / NOTICE).
 
 ## 16. The two playgrounds & the tutorials
 
-- **The demo** — <https://pi.naumann.cloud>: three seeded dev engines — `engine-a` and
+- **The demo** — <https://pi.naumann.cloud>: three seeded engines — `engine-a` and
   `engine-b` on Flowable 6.8.0, `engine-7` on 7.1.0 — with the ACME demo catalog, including
   deliberately-failing definitions. The split majors are deliberate: capability gating and
   version-divergent behaviour are only visible on a mixed fleet, which is the situation the
@@ -567,8 +567,8 @@ Inspector itself is Apache-2.0 (see the repo README / NOTICE).
   The administrative personas (`admin`, the fleet accounts `registry-admin` /
   `registry-admin-2` / `access-admin`, and `metrics`) are not public on the demo — they
   change the system itself rather than the demo's data; use the local stack for them.
-  All three engines are `dev`-tagged, so prod-only guards (typed tokens, mandatory tier-1
-  reasons) won't fire there — each tutorial flags what prod adds. It is shared: expect
+  `engine-b` is tagged `prod`, so the prod-only guards (typed tokens, mandatory tier-1 reasons)
+  show there; the other two are `dev`. Each tutorial flags what prod adds. It is shared: expect
   other people's fingerprints in the ops log.
 - **The local stack** — the repo's dev compose (`docker compose -f
   docker/docker-compose.dev.yml up -d`, then `bash docker/seed.sh`; README "Quick start"):

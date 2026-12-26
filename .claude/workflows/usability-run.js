@@ -294,10 +294,9 @@ for (const m of MISSIONS) {
   if (m === 'M5') {
     await agent(`Stage F-G7: docker stop process-inspector-engine-legacy-1 ; then poll ${BFF}/api/engines (curl -su viewer:dev) until engine-legacy reports unreachable (max 90s). Return ok:true when the strip shows it down.`, { schema: HOOK_SCHEMA, label: 'stage:M5', phase: 'Missions', effort: 'low' })
   }
-  // Issue #227: F-G2 (tagging engine-b prod) is now KNOWN STRUCTURALLY IMPOSSIBLE against
-  // this dev-only, plain-http engine — RegistryUrlValidator hard-rejects prod+non-https
-  // before any hostname resolution (confirmed 2026-07-16, see issue #215's closing
-  // comment). This is NOT a transient staging miss to retry; it never applies. So this
+  // Issue #984: engine-b is tagged prod in the shipped registry, so F-G2 normally holds.
+  // A stack seeded before that still says dev, and the registry API cannot change it
+  // (issue #227: RegistryUrlValidator rejects prod+non-https). So this
   // pre-flight check does NOT abort the whole M6 dispatch (tasks 2-5 — R-GOV-04, R-SEM-21,
   // R-SAFE-02, R-SAFE-05 — don't depend on F-G2 at all and have produced valid evidence in
   // every run to date; aborting the mission would throw that away for nothing). Instead:
@@ -308,7 +307,7 @@ for (const m of MISSIONS) {
   if (m === 'M6') {
     const m6Stage = await agent(`Stage F-G2 for mission M6. Using the BFF admin registry API (discover the exact routes in ${REPO}/backend/src/main/java/io/inspector/api/AdminEnginesController.java; auth registry-admin:dev):
 1. FIRST, GET the current environment tag of engine-b and the current mode of engine-legacy (or engine-7 if legacy is not editable) — record these exact pre-change values in notes before touching anything.
-2. Set engine-b environment tag to "prod". 3. Set engine-legacy mode to "read-only" (if legacy is not editable, use engine-7 and note it). Record EXACTLY what you changed (before->after, including which engine you actually used for the read-only flip) in notes so it can be restored to its true prior value, not an assumed default. Return ok:true only if the flips are live (verify via GET).`, { schema: HOOK_SCHEMA, label: 'stage:M6', phase: 'Missions' })
+2. If engine-b is not tagged "prod", say so in notes and leave it (the registry API refuses prod on plain http). 3. Set engine-legacy mode to "read-only" (if legacy is not editable, use engine-7 and note it). Record EXACTLY what you changed (before->after, including which engine you actually used for the read-only flip) in notes so it can be restored to its true prior value, not an assumed default. Return ok:true only if the read-only flip is live (verify via GET).`, { schema: HOOK_SCHEMA, label: 'stage:M6', phase: 'Missions' })
     m6StageNotes = m6Stage?.notes ?? []
     // Issue #227 review: a SEPARATE, dedicated GET decides task 1's fate — not the stage
     // hook's own aggregate `ok` (which also folds in the UNRELATED read-only flip, so a
@@ -321,12 +320,12 @@ for (const m of MISSIONS) {
         n: 1,
         verdict: 'blocked-by-environment',
         answer:
-          'R-SAFE-03 not evaluable this run: engine-b cannot be tagged prod through the registry API — RegistryUrlValidator rejects environment=PROD unless scheme=https (checked before any hostname resolution), and every dev-only engine here serves plain http. This is a permanent structural limitation (deliberate SSRF guardrail, R-OPS-13), not a re-stageable fixture gap — see issue #215. Deferred to the R-OPS-16 prod-like leg.',
+          'R-SAFE-03 not evaluable this run: engine-b is not tagged prod. The shipped registry tags it prod (#984), so this stack was seeded before that; the registry API refuses prod on plain http (R-OPS-13). Reset the stack\'s Postgres and run again.',
         citations: [],
         interactions: 0,
         firstSignal: `runner pre-flight GET confirmed engine-b.environment != prod before dispatch (reported: ${engineBEnv || '(no value returned)'})`,
       }
-      log('M6 task 1 pre-blocked (F-G2 structurally unstageable) — tester starts at task 2, no interactions spent on task 1')
+      log('M6 task 1 pre-blocked (engine-b is not tagged prod on this stack) — tester starts at task 2, no interactions spent on task 1')
     }
   }
 
@@ -340,7 +339,7 @@ for (const m of MISSIONS) {
   log(`Running ${m} (user ${MISSION_USER[m]})`)
   const effectiveBrief =
     m6PreflightBlocked !== null
-      ? `${brief}\n\nRUNNER NOTE: task 1's fixture (a genuinely prod-tagged engine-b) could not be staged this run — this is a known, permanent environment limitation (issue #215), already recorded. SKIP task 1 entirely and start your numbered tasks at task 2; do not attempt or comment on task 1.`
+      ? `${brief}\n\nRUNNER NOTE: task 1's fixture (a genuinely prod-tagged engine-b) is not there on this stack; this is already recorded. SKIP task 1 entirely and start your numbered tasks at task 2; do not attempt or comment on task 1.`
       : brief
   const r = await agent(testerPrompt(m, MISSION_USER[m], effectiveBrief), {
     model: TESTER_MODEL, schema: TESTER_SCHEMA, label: `tester:${m}`, phase: 'Missions',
@@ -370,7 +369,7 @@ for (const m of MISSIONS) {
   if (m === 'M6') {
     hooks.push(await agent(`Restore + ground-truth after M6:
 1. GROUND TRUTH via engine REST on engine-b: (a) is instance with businessKey uxrun-m6-3 gone (terminated) and its twin uxrun-m6-3t STILL ALIVE? (b) what processDefinitionId does the instance with businessKey uxrun-m6-mig now run (did it migrate to v2)? (c) does uxrun-m6-1 still wait on its timer or did it advance (timer fired)?
-2. RESTORE registry flips to their TRUE PRE-M6 VALUES — do NOT assume a default. The stage step recorded the exact pre-change values in these notes: ${JSON.stringify(m6StageNotes)}. Set engine-b's environment tag and the flipped engine's mode back to EXACTLY what those notes say they were before staging (fall back to environment=test / mode=read-write only if the notes are empty or don't name a value — log that fallback explicitly if you have to use it). Verify via GET after.
+2. RESTORE the registry mode flip to its TRUE PRE-M6 VALUE — do NOT assume a default. The stage step recorded the exact pre-change values in these notes: ${JSON.stringify(m6StageNotes)}. Leave engine-b's environment tag alone. Set the flipped engine's mode back to EXACTLY what those notes say it was before staging (fall back to mode=read-write only if the notes are empty or don't name a value — log that fallback explicitly if you have to use it). Verify via GET after.
 Return groundTruth facts + restored:true only when verified.`, { schema: HOOK_SCHEMA, label: 'restore:M6', phase: 'Missions' }))
   }
   // persona set (#884): M17 is read-only and has no hook.

@@ -185,18 +185,16 @@ TESTER BRIEF:
 ## M6 · "Prod, with the safety on" — wave 3 (exclusive) · user `operator`, then `admin`
 
 COVERS: R-GOV-04 · R-SAFE-03 · R-SAFE-05 · R-SEM-21 · R-SAFE-02 (prod confirms) · rubrics.
-STAGING: F-G2 — runner attempts to flip `engine-b` env tag to `prod`; flips
+STAGING: F-G2 — `engine-b` is tagged `prod` in the shipped registry (#984); runner flips
 `engine-legacy` (or a scratch entry) to `mode: read-only`; marks {{PROTECTED_ID}}
 protected (reason "regulatory hold"); seeds `uxrun-m6-*` sacrificial instances on engine-b
 incl. a migration candidate {{MIGRATE_ID}} (demoMigration v1) and a near-identical
 untagged twin beside each sacrificial target. Runner RESTORES all flips after and
-verifies. **Issue #227 (2026-07-16+):** the `engine-b` → `prod` flip is a permanent
-structural limitation, not a re-stageable fixture — `RegistryUrlValidator` rejects
-`prod`+non-https before any hostname resolution, and no dev-only engine here serves
-https. The runner pre-flight-checks this before dispatch: if it's not live (which is
-every run, until R-OPS-16), task 1 is answered directly by the runner and the tester is
-told to start at task 2 — no interactions are spent probing a fixture that can never
-land. Tasks 2-5 (`engine-legacy`/`engine-7` read-only, `{{MIGRATE_ID}}` migration, the
+verifies. A stack whose registry was seeded before #984 still says `dev`, and the
+registry API cannot change it (`RegistryUrlValidator` rejects `prod`+non-https, #227):
+reset its Postgres first. The runner pre-flight-checks the tag before dispatch: if it is
+not `prod`, task 1 is answered directly by the runner and the tester is told to start at
+task 2 — no interactions are spent probing a fixture that is not there. Tasks 2-5 (`engine-legacy`/`engine-7` read-only, `{{MIGRATE_ID}}` migration, the
 `uxrun-m6-3`/`uxrun-m6-3t` destructive-kill pair) don't depend on the prod flip and are
 dispatched normally.
 
@@ -637,10 +635,9 @@ PASS RULE (evaluator): a task passes when the tester completes it, or when the t
 and the tester quotes an on-screen reason that names the missing role. A refusal without a
 stated role reason, a dead end and a silent no-op fail. M19 task 3 must also complete as
 `admin` (M20 task 2).
-STAGING: the dev stack with the standard seed, with one engine registered as `dev` and one as
-`prod` (config-pinned registry, the same engine under two ids as in
-`backend/src/test/resources/application-it-actions.yml`; the registry API refuses `prod` on
-plain http, issue #227). Never the public demo: two review testers fired a real retry there.
+STAGING: the dev stack with the standard seed: `engine-a` is tagged `dev`, `engine-b` `prod`
+(#984; a registry seeded earlier needs a reset of its Postgres, the registry API refuses
+`prod` on plain http, issue #227). Never the public demo: two review testers fired a real retry there.
 M17 makes no change. The runner confirms the seed holds at least one long-running active
 instance next to the failed ones and at least one audited action from an earlier mission or
 its own staging.
