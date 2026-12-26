@@ -225,6 +225,19 @@ function prodMatchedIn(preview: Preview): boolean {
   return preview.prodMatched ?? preview.prodInScope === true
 }
 
+/** A capped preview stopped counting: its counts are lower bounds, and a zero proves nothing. */
+function CappedNote({ preview }: { preview: Preview }) {
+  if (preview.capped !== true) return null
+  return (
+    <p className="strip-note">
+      Counting stopped at the limit, so an engine can have more matches than shown.
+      {preview.prodInScope === true &&
+        !prodMatchedIn(preview) &&
+        ' Production can have matches too.'}
+    </p>
+  )
+}
+
 /** The preview answer: matches per engine, and the first of them by name (#993). */
 function PreviewScope({ preview }: { preview: Preview }) {
   const count = preview.count ?? 0
@@ -245,11 +258,13 @@ function PreviewScope({ preview }: { preview: Preview }) {
         <ul aria-label="Matches per engine">
           {engines.map((engine) => (
             <li key={engine.engineId}>
-              {engine.engineName} ({engine.environment}): {engine.count ?? 0}
+              {engine.engineName} ({engine.environment}): {atLeast ? 'at least ' : ''}
+              {engine.count ?? 0}
             </li>
           ))}
         </ul>
       )}
+      <CappedNote preview={preview} />
       {sample.length > 0 && (
         <>
           <p>{sampleTitle}:</p>
@@ -292,7 +307,9 @@ function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: Confir
   const environment = prod ? 'prod' : undefined
   const prodMatched = prodMatchedIn(preview)
   const engines = preview.perEngine ?? []
-  const losing = engines.filter((engine) => (engine.count ?? 0) > 0)
+  // Reached by a refresh after a count drift: the counts per engine prove nothing then.
+  const capped = preview.capped === true
+  const losing = capped ? [] : engines.filter((engine) => (engine.count ?? 0) > 0)
   const idleProd = engines.filter(
     (engine) => engine.environment === 'prod' && (engine.count ?? 0) === 0,
   )
@@ -329,7 +346,7 @@ function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: Confir
 
   // A refresh after a count drift can come back empty or over the cap: nothing to confirm then.
   const hint =
-    count === 0 || preview.capped === true
+    count === 0 || capped
       ? 'Nothing to delete with this count — cancel and narrow the filter'
       : !guard.reasonOk
         ? 'Reason too short — 10+ characters'
@@ -370,12 +387,14 @@ function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: Confir
     >
       <p className="modal-verb-badges">
         <span className="reversibility rev-irreversible">IRREVERSIBLE</span> the history of{' '}
+        {capped ? 'at least ' : ''}
         <strong>{count}</strong> finished instance{count === 1 ? '' : 's'} is deleted
         {losing.length > 0 &&
           ` on ${nameList(losing.map((e) => `${e.engineName ?? e.engineId ?? '?'} (${String(e.count)})`))}`}
         {prodMatched && ' — including PRODUCTION'}. The count is resolved again at submit.
       </p>
-      {prod && !prodMatched && idleProd.length > 0 && (
+      <CappedNote preview={preview} />
+      {prod && !capped && !prodMatched && idleProd.length > 0 && (
         <p className="strip-note">
           {nameList(idleProd.map((e) => e.engineName ?? e.engineId ?? '?'))}{' '}
           {idleProd.length === 1 ? 'is in scope and has' : 'are in scope and have'} no match now.

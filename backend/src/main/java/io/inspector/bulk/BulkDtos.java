@@ -81,7 +81,9 @@ public final class BulkDtos {
      * What a history delete would remove (#993). {@code prodInScope} drives the guards (typed count,
      * definition key) and stays true with zero production matches, because the scope is resolved again
      * at submit; {@code prodMatched} says whether a production engine loses data now. {@code perEngine}
-     * lists every engine in scope, also those without a match. {@code sample} is the first rows only.
+     * lists every engine in scope, also those without a match. With {@code capped} the read stopped
+     * early: {@code count} and {@code perEngine} are lower bounds, and a zero or a false
+     * {@code prodMatched} does not prove that there is no match. {@code sample} is the first rows only.
      */
     public record HistoryPreview(
             long count,
