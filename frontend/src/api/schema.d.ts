@@ -3436,6 +3436,7 @@ export interface components {
         };
         JobsPage: {
             cappedEngines?: string[];
+            filterIgnoredEngines?: string[];
             lane?: string;
             rows?: components["schemas"]["JobRow"][];
         };
@@ -6880,6 +6881,8 @@ export interface operations {
                 engineId?: string;
                 dueWithinMinutes?: number;
                 definitionId?: string;
+                withException?: boolean;
+                elementId?: string;
             };
             header?: never;
             path?: never;
