@@ -37,7 +37,7 @@ test('registry admin sees both engines active and reachable, then their system p
   await open(page, '/')
   await page
     .getByRole('group', { name: 'Engine health' })
-    .getByRole('link', { name: 'system' })
+    .getByRole('link', { name: 'health', exact: true })
     .first()
     .click()
   await expect(page.getByRole('heading', { name: /^System info engine-/ })).toBeVisible()
