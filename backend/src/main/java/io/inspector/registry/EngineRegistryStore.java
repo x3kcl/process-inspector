@@ -17,6 +17,7 @@ import io.inspector.security.mapping.FleetGrant;
 import io.inspector.security.mapping.MappingSource;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -126,6 +127,7 @@ public class EngineRegistryStore {
     /** Every live (non-tombstoned) engine as an {@link EngineConfig} — the S3 registry source. */
     public List<EngineConfig> findLive() {
         return repository.findByRemovedAtIsNull().stream()
+                .sorted(BY_ID)
                 .map(EngineRegistryMapper::toEngineConfig)
                 .toList();
     }
@@ -200,6 +202,9 @@ public class EngineRegistryStore {
      * or write (nothing happened; the rule-named 400 is safe copy), logged loudly.
      */
 
+    /** PostgreSQL moves an updated row; an edit must not reorder a list people click in (#1001). */
+    private static final Comparator<EngineRegistryRow> BY_ID = Comparator.comparing(EngineRegistryRow::getId);
+
     private static final String LIFECYCLE_DRAFT = "draft";
     private static final String LIFECYCLE_PROBED = "probed";
     private static final String LIFECYCLE_PROBE_FAILED = "probe_failed";
@@ -207,7 +212,7 @@ public class EngineRegistryStore {
 
     /** Every row incl. draft/disabled/tombstoned — the admin list (the enabled-only view is findLive). */
     public List<EngineRegistryRow> findAllForAdmin() {
-        return repository.findAll();
+        return repository.findAll().stream().sorted(BY_ID).toList();
     }
 
     /** A live (non-tombstoned) row, or 404. */
