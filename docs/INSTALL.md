@@ -36,7 +36,7 @@ register yours after the first sign-in (step 6).
 
 You need three paths of the repository, in the same layout: `docker/docker-compose.prod.yml`,
 `docker/prod/` and `deploy/sql/audit-roles.sql`. Take them from the release you install. They
-exist from the release after v0.12.0 on.
+exist from v0.13.0 on.
 
 **Download the bundle.** Every release carries them as one asset, `process-inspector-prod.tar.gz`:
 

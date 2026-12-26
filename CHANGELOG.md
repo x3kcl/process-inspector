@@ -8,29 +8,65 @@ what an operator has to do or will see change; "none" means a plain image swap.
 Database schema changes are applied by the BFF at start (Flyway); take a backup of the
 `inspector` database before any upgrade (docs/RUNBOOK.md).
 
-## Unreleased / v0.12.1
+## v0.13.0 — 2026-12-26
 
-Patch release: dependency fixes, release tooling and docs; no feature change.
+v0.12.1 was not released; its fixes are part of this version.
 
 ### Highlights
 
-- **Security fixes in the images.** Spring Boot 4.1.4 (Tomcat 11.0.30: CVE-2026-118028;
-  spring-boot-security: CVE-2026-59414) and parse5 8.1.1 (GHSA-wp8c-jm64-5g84) (#827). The
-  published v0.12.0 images still carry these.
-- **The release quick-start command works as published.** It now sets
-  `INSPECTOR_DEV_PASSWORD`; the release workflow runs every `docker compose` command of the
-  release text through `docker compose config` before publishing (#843).
-- **Release notes are grouped** (Security, Fixes, Features, Operations, Dependencies, Docs,
-  Internal) and each release links its upgrade notes in this file (#844).
-- **README for evaluators**: demo link, released-image quick start and the tested Flowable
-  versions first; fork pull requests are described in CONTRIBUTING (#845).
-- **Vulnerability reports** go through GitHub's private "Report a vulnerability" form (#846).
-- Build and CI: Keycloak integration-test start timeout (#840), Dependabot coverage (#841),
-  the supply-chain scan runs as its own scheduled workflow (#847).
+- **Production install**: `process-inspector-prod.tar.gz` holds a compose file with a TLS proxy,
+  OIDC sign-in, an optional Keycloak example and separate database roles; steps in
+  docs/INSTALL.md (#888, #889, #890, #919). The quick-start compose has a `demo` profile with two
+  seeded engines (#885). Images carry build provenance and an SBOM attestation (#887).
+- **Jobs page** (`/jobs`): all lanes across the engines, sorted by due date with honest paging
+  (#980), filters for engine, due window, definition, exception and element (#901, #979), stack
+  trace, retry and fire per row (#922), retry of selected jobs (#981), saved and shared views
+  (#982).
+- **Cases page** (`/cases`) (#905), a Definitions page that shows which definitions fail most
+  (#912, #913), and filters in the URL on every list page (#865 to #917).
+- **Outbound**: a signed incident webhook, off unless configured (#949, #950, #951), with a
+  digest in a storm; a resolve is always sent on its own (#978), and an acknowledged error group
+  that grows again is reported (#977). Fleet and incident gauges with alert rules (#946, #947).
+- **Links to your logs and traces** per engine, editable in the engine form, with the instance
+  id and a time window around the failure (#948, #976).
+- **Why an instance waits or fails**: a waiting line in the header (#872), the exception class
+  and the deepest cause in the error banner (#960, #961), current activity in search results
+  when you filter by definition (#891).
+- **Retry tells the truth**: the outcome stays visible, and a retry that fails again is shown
+  (#849).
+- **Migration**: on Flowable 8.0 the engine's own validation is shown next to the static check
+  (#967, #968, #969); a changed multi-instance setup is a finding (#970).
+- **Usability and accessibility**: grouped navigation that folds on narrow screens (#870, #932,
+  #957), Help and "Your access" (#933, #934), WCAG 2.2 AA target sizes, focus and contrast (#955,
+  #956), dark theme fixes (#927, #928, #983, #988), no internal ids in texts (#958, #975).
+- **Security**: scripts only from the same origin (CSP) in nginx and the BFF (#941, #974); CVE
+  fixes through Spring Boot 4.2.1 (#827, #925). The published v0.12.0 images still carry
+  CVE-2026-118028 and CVE-2026-59414.
+- **Fix**: editing an engine in the admin form no longer deletes its tenant pin, timeouts,
+  limits and alarm thresholds (#987).
+- `docs/CONFIGURATION.md` lists every setting (#939, #940).
 
 ### Upgrade notes
 
-- None for a running deployment.
+- **Check engines you edited in the admin form before this version.** Each save deleted the
+  tenant pin, timeouts, limits, alarm thresholds and log link of that engine (#987, #976). Set
+  them again where they are missing. Without its tenant pin an engine shows all tenants.
+- **Log link templates need https on engines tagged `prod`** (#948). A configured `http` template
+  on such an engine stops the start with the engine's name in the message; one already stored
+  loads without the link and logs a warning.
+- **CSP is enforced by default** (#880). Set
+  `inspector.security.http.csp-report-only=true` to observe first; details in
+  docs/IDP-SECURITY.md.
+- **Engine B of the shipped configuration is tagged `prod`** (#984). Set
+  `INSPECTOR_ENGINE_B_ENVIRONMENT=dev` before the first start to change it. An installation with
+  a stored engine registry keeps its tags.
+- **Error texts changed, problem codes did not** (#975). A search in the audit log for an id such
+  as `R-SAFE-05` finds only entries from before the upgrade.
+- **Saved views belong to a page** (#982). Existing views stay views of the search page. API
+  clients of `/api/views` and `/api/team-views` should read the new `page` field.
+- **Database roles**: if you use `deploy/sql/audit-roles.sql`, run it again after the upgrade; it
+  now covers every operational table (#918).
+- Schema: V30 to V33, applied at start.
 
 ## v0.12.0 — 2026-12-17
 

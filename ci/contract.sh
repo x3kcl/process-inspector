@@ -151,6 +151,7 @@ IT_LEGS=(
   "migration-findings|flowable-6,flowable-7,postgres|TimerReschedule7IT"
   "migration-findings|flowable-6,flowable-7,postgres|TaskAdminVerbsIT"
   "migration-findings|flowable-6,flowable-7,postgres|HeatIT"
+  "migration-findings|flowable-6,flowable-7,postgres|JobsExplorerPagingIT"
   "legacy|legacy,postgres|HeatLegacyIT"
   "flowable-72|flowable-72,postgres|MigrationValidateWireIT"
   "flowable-80|flowable-80,postgres|MigrationValidateWireIT"
@@ -239,7 +240,7 @@ nightly_container_its() {
   part container-its
   nightly_docker container-its || return 0
   nightly_ryuk
-  nightly_its -Dit.test=AuditRoleGrantsIT,AuditPartitionCarveIT,AuditPartitionMaintainerIT,AuditRetentionPurgeIT,AuditRetentionPurgerIT,AuditIntegrityIT,SharedViewIT,SharedViewFailClosedIT,SharedViewGovernanceIT,ViewStoreIT,AccessMappingAdminDbIT,MappingStoreDbIT,EngineRegistryStoreIT,EngineRegistryReloadIT,OidcKeycloakIT,IncidentLedgerIT,LedgerNativeQueriesIT,IncidentWebhookMarkerIT,AuditEntryRepositoryScopeIT,AuditEntryRepositoryAttributionIT,ThroughputWindowQueryIT,AuditGoldenCorpusJsonbIT
+  nightly_its -Dit.test=AuditRoleGrantsIT,AuditPartitionCarveIT,AuditPartitionMaintainerIT,AuditRetentionPurgeIT,AuditRetentionPurgerIT,AuditIntegrityIT,SharedViewIT,SharedViewFailClosedIT,SharedViewGovernanceIT,JobsViewsIT,ViewStoreIT,AccessMappingAdminDbIT,MappingStoreDbIT,EngineRegistryStoreIT,EngineRegistryReloadIT,OidcKeycloakIT,IncidentLedgerIT,LedgerNativeQueriesIT,IncidentWebhookMarkerIT,AuditEntryRepositoryScopeIT,AuditEntryRepositoryAttributionIT,ThroughputWindowQueryIT,AuditGoldenCorpusJsonbIT
 }
 nightly_dlq_scan_cap_p2() { part dlq-scan-cap-p2; nightly_its -Dit.test=DlqScanCapVolumeIT; }
 nightly_fanout_partial_failure_p1() { part fanout-partial-failure-p1; nightly_its -Dit.test=FanoutPartialFailureIT; }

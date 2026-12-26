@@ -5,7 +5,7 @@ import { useSavedViews } from './useViewStores'
 
 /**
  * "Save current view" (Stage 1 rail and the Jobs page): names the CURRENT URL search state, nothing else —
- * saving is a pure localStorage write, the search itself is untouched. Hidden while the
+ * saving stores the view for the user (PUT /api/views), the search itself is untouched. Hidden while the
  * URL carries no search. Saving under an existing name replaces that view (the button
  * says so before it happens).
  */

@@ -263,6 +263,10 @@ jobs:
           - profile: migration-findings
             composeProfiles: "flowable-6,flowable-7,postgres"
             itClass: HeatIT
+          # Jobs page (#980): paging by due date and the element filter on 6.8 and 7.1.
+          - profile: migration-findings
+            composeProfiles: "flowable-6,flowable-7,postgres"
+            itClass: JobsExplorerPagingIT
           # The same on 6.3.1 (no route history: timing inference), its own leg so the legacy job
           # name above stays as the ruleset has it.
           - profile: legacy
