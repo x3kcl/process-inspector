@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.inspector.support.EngineSeed;
 import io.inspector.support.NoDbTestSupport;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -131,6 +132,23 @@ class Search7IT {
         assertThat(rowOf(body, childId).get("flags").get("hasDeadLetterJobs").asBoolean())
                 .isTrue();
         assertThat(body.get("statusCounts").get("FAILED").asLong()).isEqualTo(2);
+    }
+
+    /** #997: 7.x and 8.0 honour the ignore-case filter, so any spelling of the key finds the case. */
+    @Test
+    void businessKeyContainsIgnoresCaseOnFlowable7And8() throws Exception {
+        for (String typed : List.of(businessKey, businessKey.toUpperCase(Locale.ROOT))) {
+            JsonNode body = search(Map.of("engineIds", List.of("engine-7"), "businessKeyLike", typed));
+
+            JsonNode result = body.get("perEngine").get("engine-7");
+            assertThat(result.get("ok").asBoolean()).isTrue();
+            assertThat(result.has("businessKeyCaseSensitive")).isFalse();
+            assertThat(body.get("rows")).hasSize(3);
+            assertThat(rowOf(body, parentId).get("businessKey").asText()).isEqualTo(businessKey);
+        }
+        assertThat(search(Map.of("engineIds", List.of("engine-7"), "businessKeyLike", "NO-SUCH-" + businessKey))
+                        .get("rows"))
+                .isEmpty();
     }
 
     private JsonNode search(Map<String, Object> request) throws Exception {
