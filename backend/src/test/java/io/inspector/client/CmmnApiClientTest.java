@@ -9,6 +9,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -96,6 +97,39 @@ class CmmnApiClientTest {
                         engine("trav"), CallPriority.INTERACTIVE, "../../cmmn-repository/deployments"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(wm.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void finishedCasesSendTheBusinessKeyFilterEncoded() {
+        wm.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(
+                        com.github.tomakehurst.wiremock.client.WireMock.anyUrl())
+                .willReturn(com.github.tomakehurst.wiremock.client.WireMock.okJson(
+                        "{\"data\":[],\"total\":0,\"start\":0,\"size\":0}")));
+
+        assertThatNoException()
+                .isThrownBy(() -> client.listFinishedCases(
+                        engine("fin"),
+                        CallPriority.INTERACTIVE,
+                        "order",
+                        "a&b c",
+                        null,
+                        "2026-01-01T00:00:00Z",
+                        0,
+                        50));
+        client.listFinishedCases(
+                engine("fin"), CallPriority.INTERACTIVE, null, null, "old&1%", "2026-01-01T00:00:00Z", 0, 50);
+
+        var requests = wm.findAll(com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor(
+                com.github.tomakehurst.wiremock.client.WireMock.anyUrl()));
+        assertThat(requests).hasSize(2);
+        assertThat(requests.get(0).queryParameter("businessKey").firstValue()).isEqualTo("a&b c");
+        assertThat(requests.get(0).queryParameter("caseDefinitionKey").firstValue())
+                .isEqualTo("order");
+        assertThat(requests.get(0).queryParameter("businessKeyLike").isPresent())
+                .isFalse();
+        assertThat(requests.get(1).queryParameter("businessKeyLike").firstValue())
+                .isEqualTo("old&1%");
+        assertThat(requests.get(1).queryParameter("businessKey").isPresent()).isFalse();
     }
 
     @Test

@@ -3282,6 +3282,7 @@ export interface components {
         };
         HistoryDeleteRequest: {
             businessKey?: string;
+            businessKeyPrefix?: boolean;
             /** Format: int32 */
             confirmedCount?: number;
             definitionKey?: string;
@@ -3293,12 +3294,27 @@ export interface components {
             scope?: string;
             ticketId?: string;
         };
+        HistoryEngineCount: {
+            /** Format: int64 */
+            count?: number;
+            engineId?: string;
+            engineName?: string;
+            environment?: string;
+        };
         HistoryPreview: {
             capped?: boolean;
             /** Format: int64 */
             count?: number;
+            perEngine?: components["schemas"]["HistoryEngineCount"][];
             prodInScope?: boolean;
+            prodMatched?: boolean;
+            sample?: components["schemas"]["HistorySample"][];
             sampleIds?: string[];
+        };
+        HistorySample: {
+            businessKey?: string;
+            engineId?: string;
+            instanceId?: string;
         };
         IdentityLink: {
             family?: string;

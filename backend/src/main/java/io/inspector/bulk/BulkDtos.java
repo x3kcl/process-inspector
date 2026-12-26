@@ -74,9 +74,30 @@ public final class BulkDtos {
             String finishedBefore,
             String reason,
             String ticketId,
-            Integer confirmedCount) {}
+            Integer confirmedCount,
+            Boolean businessKeyPrefix) {}
 
-    public record HistoryPreview(long count, boolean capped, boolean prodInScope, List<String> sampleIds) {}
+    /**
+     * What a history delete would remove (#993). {@code prodInScope} drives the guards (typed count,
+     * definition key) and stays true with zero production matches, because the scope is resolved again
+     * at submit; {@code prodMatched} says whether a production engine loses data now. {@code perEngine}
+     * lists every engine in scope, also those without a match. With {@code capped} the read stopped
+     * early: {@code count} and {@code perEngine} are lower bounds, and a zero or a false
+     * {@code prodMatched} does not prove that there is no match. {@code sample} is the first rows only.
+     */
+    public record HistoryPreview(
+            long count,
+            boolean capped,
+            boolean prodInScope,
+            List<String> sampleIds,
+            boolean prodMatched,
+            List<HistoryEngineCount> perEngine,
+            List<HistorySample> sample) {}
+
+    /** {@code environment} is {@code dev}, {@code test} or {@code prod}. */
+    public record HistoryEngineCount(String engineId, String engineName, String environment, long count) {}
+
+    public record HistorySample(String engineId, String instanceId, String businessKey) {}
 
     /**
      * Cohort migration (#496): COMPLETED analyses, never an instance list — the BFF takes each
