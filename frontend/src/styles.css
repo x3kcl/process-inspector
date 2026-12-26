@@ -3520,7 +3520,7 @@ button.skip-link {
 }
 .view-chip.active {
   border-color: var(--color-info);
-  background: #eaf2fd;
+  background: var(--color-info-bg-alt);
   font-weight: 600;
 }
 .view-chip.user-view a {
@@ -3532,6 +3532,7 @@ button.skip-link {
   background: none;
   cursor: pointer;
   color: var(--color-text-muted);
+  min-width: 24px;
   padding: 0;
   font-size: 12px;
   line-height: 1;

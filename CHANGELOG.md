@@ -43,7 +43,8 @@ v0.12.1 was not released; its fixes are part of this version.
 - **Housekeeping** names the engines that lose history, lists the first matches, offers "starts
   with" for the business key, and mentions production only when a production case matches (#993).
 - **Audit log** names the target of configuration actions, such as the protected instance (#995);
-  "Copy for ticket" includes the latest note and actions (#999).
+  "Copy for ticket" includes the latest note and actions (#999). Copy buttons say when the browser
+  refused, and saved views can be removed on the search page (#1004).
 - **Migration**: on Flowable 8.0 the engine's own validation is shown next to the static check
   (#967, #968, #969); a changed multi-instance setup is a finding (#970).
 - **Usability and accessibility**: grouped navigation that folds on narrow screens (#870, #932,

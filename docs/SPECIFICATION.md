@@ -471,7 +471,7 @@ Answers "what is broken, how much, where" in zero keystrokes:
   and the name says so), *Started in the last hour*. A view is a named URL search string —
   clicking replays the exact Stage 1 state; relative windows materialize minute-floored at
   render. User-named views render beside them (saved from the Stage 1 rail, same-name
-  replace, deletable here). **Recent searches**: the last 10 uniquely-parameterized searches
+  replace, deletable here and on the search page). **Recent searches**: the last 10 uniquely-parameterized searches
   that executed successfully, newest first, with a generated criteria label — shown here and
   in the Stage 1 zero state. Both persist **per user in the BFF** (v2/M4, `saved_view` /
   `recent_search`, keyed to the authenticated user so they follow the user across browsers); a
