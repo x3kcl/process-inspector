@@ -1741,7 +1741,7 @@ button.primary:disabled {
   margin-top: 8px;
   padding: 8px 10px;
   border-left: 3px solid var(--color-danger);
-  background: #fdf3f2;
+  background: var(--color-danger-bg);
   border-radius: 0 6px 6px 0;
 }
 .why-stuck-headline {
@@ -1768,7 +1768,7 @@ button.primary:disabled {
   border-radius: 10px;
   padding: 1px 8px;
   margin: 0 4px 2px 0;
-  background: #f5f8fa;
+  background: var(--color-badge-bg-subtle);
 }
 .diagram-slot {
   min-height: 220px;
@@ -4003,7 +4003,7 @@ button.skip-link {
   gap: 0.5rem;
 }
 .case-why-stuck {
-  background: #fdedec;
+  background: var(--color-danger-bg);
   border: 1px solid #f5b7b1;
   border-radius: 6px;
   padding: 0.5rem 0.75rem;
