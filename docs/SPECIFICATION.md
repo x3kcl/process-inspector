@@ -785,11 +785,12 @@ from a log") gets one box. **Resolution semantics** (R-SEM-04): exactly one matc
 to detail; more than one (any mix of kinds/engines — IDs are only engine-unique) →
 disambiguation list (kind, engine badge, status chip), never auto-navigate; business key →
 always a pre-filtered search (hierarchy-aware; root vs child rows marked); any engine
-unreachable → "resolved against N of M engines" banner; zero hits → explicit "not found on
-any reachable engine" naming the engines, followed by two ways on (#871): a link to the
-search with the text as **business key contains**, and up to five links to the search for a
-process definition whose key or name contains the text (case ignored; an exact key is offered
-alone). The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
+unreachable → "resolved against N of M engines" banner; zero hits → two ways on
+first (#871, #998): as the main action a link to the search with the text as **business key
+contains**, and up to five links to the search for a process definition whose key or name
+contains the text (case ignored; an exact key is offered alone); below them the explicit
+"No ID and no whole business key matches “…” on any reachable engine" and the line naming the
+engines. The definitions come from one cached `GET /api/definitions?latestOnly=true`, read
 only for this not-found state and matched in the browser, so it works the same on every
 engine version; when that list was capped or an engine did not answer, the panel says these
 are the first matches only. When no BPMN kind matches on a scope-capable engine
