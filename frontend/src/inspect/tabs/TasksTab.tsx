@@ -16,6 +16,7 @@ import type { TaskVerbMode } from '../../actions/TaskVerbModal'
 import type { ActionProblem } from '../../actions/problem'
 import { ActionHint } from '../../components/ActionHint'
 import { useToast } from '../../components/toast'
+import { TaskCandidates } from '../../tasks/TaskCandidates'
 
 interface Props {
   engineId: string
@@ -121,6 +122,8 @@ export default function TasksTab({ engineId, instanceId }: Props) {
           {tasks.map((task, index) => (
             <TaskRow
               key={task.id ?? `row-${String(index)}`}
+              engineId={engineId}
+              instanceId={instanceId}
               task={task}
               gate={gate}
               onReassign={() => {
@@ -175,7 +178,7 @@ export default function TasksTab({ engineId, instanceId }: Props) {
   )
 }
 
-interface RowProps {
+interface RowProps extends Props {
   task: TaskDto
   gate: ReturnType<typeof actionGate>
   deleteGate: ReturnType<typeof actionGate>
@@ -184,7 +187,16 @@ interface RowProps {
   onVerb: (mode: TaskVerbMode) => void
 }
 
-function TaskRow({ task, gate, deleteGate, onReassign, onReturn, onVerb }: RowProps) {
+function TaskRow({
+  engineId,
+  instanceId,
+  task,
+  gate,
+  deleteGate,
+  onReassign,
+  onReturn,
+  onVerb,
+}: RowProps) {
   const active = (task.state ?? 'ACTIVE') === 'ACTIVE' && task.id !== undefined
   const assigned = task.assignee !== undefined
   return (
@@ -204,6 +216,15 @@ function TaskRow({ task, gate, deleteGate, onReassign, onReturn, onVerb }: RowPr
         {task.assignee ?? <span className="value-muted">(unassigned)</span>}
         {task.owner !== undefined && task.owner !== task.assignee && (
           <span className="value-muted"> · owner {task.owner}</span>
+        )}
+        {/* Open is not completed: a suspended task still has its candidates (#992). */}
+        {!assigned && task.state !== 'COMPLETED' && task.id !== undefined && (
+          <TaskCandidates
+            engineId={engineId}
+            taskId={task.id}
+            taskName={task.name}
+            scope={['instance', engineId, instanceId]}
+          />
         )}
       </td>
       <td>

@@ -598,7 +598,9 @@ gap here: [link]" is the ticket-handover primitive.
     never trusted from history), live assignee/owner, created / due / completed times with
     duration. Historic-first (an open task is a historic row without an end time) unioned
     with the runtime rows, so an engine with dialed-down task history still shows its open
-    tasks; list truncation carries the engine-exact total. Complete/reassign verbs per §5.
+    tasks; list truncation carries the engine-exact total. An open unassigned task names its
+    candidate users and groups, or says "No candidate user or group is set on this task."; a
+    failed read of them says "Candidates unavailable: …" (#992). Complete/reassign verbs per §5.
   - **Hierarchy** — call-activity parent/child tree (both directions); child failures
     surface here and on the parent's status. Tree resolution has a **max-depth limit**
     (default 10) with an explicit "depth limit reached — expand further" affordance —
@@ -941,7 +943,8 @@ PERSON have, across every engine" — the "Bob is on vacation" query. Search sta
   The page's filters and the table sort live in the URL query, so a reload or a pasted link
   shows the same list; a typed filter reaches the request after a 400 ms pause or at once on Enter or the Apply filters button.
   A bulk action holds only tasks that are ticked and in the current list; the task name links to
-  the Tasks tab of its process instance.
+  the Tasks tab of its process instance. An unassigned row has a *Candidates* button that reads
+  and shows the task's candidate users and groups on demand, in the words of the Tasks tab (#992).
   **Scope-filtered reads (R-SAFE-17, issue #747):** under `inspector.security.scope-reads-enforced`
   the browse (and the jobs explorer, `GET /api/jobs`) covers only the engines the caller may read,
   narrowed silently like an implicit all-engines search; a task's identity links on any other

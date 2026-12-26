@@ -242,8 +242,8 @@ tab-aware (`?tab=timeline`) — paste the link into a ticket.
     Per-job: retries, exception (stacktrace on expand), and the verbs — inline "Retry job
     8123?" confirm, "Fire timer for job 8123?", Delete (ADMIN, typed job id on prod), each
     with "Show as cURL".
-  - **Tasks** — completed AND open user tasks in one ledger, live assignee; Reassign /
-    Return to team (OPERATOR+).
+  - **Tasks** — completed AND open user tasks in one ledger, live assignee, and the
+    candidate users and groups of a task nobody holds; Reassign / Return to team (OPERATOR+).
   - **Hierarchy** — the call-activity tree, both directions, depth-capped (10) and
     breadth-capped (50/node, "+9,950 more") with exact totals; child failures roll up to the
     parent's chip ("FAILED — in subprocess *chargePayment*" deep-links to the failing child —
