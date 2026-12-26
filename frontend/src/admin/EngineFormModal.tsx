@@ -39,6 +39,10 @@ export function EngineFormModal({ existing, submitting, error, onSubmit, onClose
   const [oauthScope, setOauthScope] = useState(existing?.oauthScope ?? '')
   const [headerName, setHeaderName] = useState(existing?.headerName ?? '')
   const [headerSecretRef, setHeaderSecretRef] = useState(existing?.headerSecretRef ?? '')
+  const [telemetryUrlTemplate, setTelemetryUrlTemplate] = useState(
+    existing?.telemetryUrlTemplate ?? '',
+  )
+  const [traceUrlTemplate, setTraceUrlTemplate] = useState(existing?.traceUrlTemplate ?? '')
   // Admin CRUD, not verb-tiered: always required ≥10, regardless of environment.
   const guard = useProdGuard({ reasonRule: { required: true, minLength: 10 } })
   const { reason, setReason, reasonOk } = guard
@@ -68,6 +72,8 @@ export function EngineFormModal({ existing, submitting, error, onSubmit, onClose
       headerName: authType === 'custom-header' ? headerName.trim() || undefined : undefined,
       headerSecretRef:
         authType === 'custom-header' ? headerSecretRef.trim() || undefined : undefined,
+      telemetryUrlTemplate: telemetryUrlTemplate.trim() || undefined,
+      traceUrlTemplate: traceUrlTemplate.trim() || undefined,
       reason: reason.trim(),
     })
   }
@@ -261,6 +267,33 @@ export function EngineFormModal({ existing, submitting, error, onSubmit, onClose
             </label>
           </>
         )}
+        <label>
+          Log link template <span className="muted">(optional)</span>
+          <input
+            value={telemetryUrlTemplate}
+            aria-describedby="link-template-hint"
+            placeholder="https://logs.example.com/?q={instanceId}"
+            onChange={(e) => {
+              setTelemetryUrlTemplate(e.target.value)
+            }}
+          />
+        </label>
+        <label>
+          Trace link template <span className="muted">(optional)</span>
+          <input
+            value={traceUrlTemplate}
+            aria-describedby="link-template-hint"
+            placeholder="https://traces.example.com/?q={instanceId}&from={from}&to={to}"
+            onChange={(e) => {
+              setTraceUrlTemplate(e.target.value)
+            }}
+          />
+        </label>
+        <p className="strip-note" id="link-template-hint">
+          Placeholders: <code>{'{instanceId}'}</code>, <code>{'{businessKey}'}</code>,{' '}
+          <code>{'{failureTime}'}</code>, <code>{'{from}'}</code> and <code>{'{to}'}</code> (15
+          minutes before and after the failure). An empty field shows no link.
+        </p>
         <label>
           Reason <span className="muted">(≥10 chars, audited)</span>
           <input
