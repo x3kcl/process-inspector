@@ -174,8 +174,8 @@ class BulkFilterIT {
 
         // ---- the stream carried id-only bulk-job events for THIS job ----
         await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
-            assertThat(sseLines).anySatisfy(line -> assertThat(line).isIn("event:bulk-job", "event: bulk-job"));
-            assertThat(sseLines).anySatisfy(line -> assertThat(line).isIn("data:" + jobId, "data: " + jobId));
+            assertThat(sseLines).anySatisfy(line -> assertThat(line).isEqualTo("event:bulk-job"));
+            assertThat(sseLines).anySatisfy(line -> assertThat(line).isEqualTo("data:" + jobId));
         });
 
         // ---- envelope audit row: criteria + resolved member list recorded BEFORE dispatch ----
@@ -256,7 +256,8 @@ class BulkFilterIT {
                                 new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                             String line;
                             while ((line = in.readLine()) != null) {
-                                lines.add(line);
+                                // The SSE standard allows ONE space after the colon; the server may write it.
+                                lines.add(line.replaceFirst("^(event|data): ", "$1:"));
                             }
                         }
                     } catch (IOException e) {
