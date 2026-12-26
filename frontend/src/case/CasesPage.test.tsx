@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // P-36 (#905): /cases is the door to CMMN. It lists the case definitions of the engines that
-// offer CMMN, says which engines do not, and says how to open one case (the ID box), because
-// there is no case-instance list yet.
+// offer CMMN, says which engines do not, and leads to the cases themselves (#991): the running
+// count opens the list of the cases it counts, and one known case opens through the ID box.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -104,7 +104,7 @@ function cells(row: HTMLElement): (string | null)[] {
 }
 
 describe('CasesPage', () => {
-  it('lists only the case definitions, with links to the definition and its versions', async () => {
+  it('lists only the case definitions, with links to its cases, the definition and its versions', async () => {
     get.mockResolvedValue(ok([BPMN, CMMN]))
     await open()
 
@@ -128,9 +128,19 @@ describe('CasesPage', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
+      ['4', '/cases/instances?engine=engine-a&key=claim+file&definition=c0ffee-1'],
       ['Open', '/definitions/engine-a/c0ffee-1'],
       ['Versions', '/case-definitions/engine-a/claim%20file/versions'],
     ])
+  })
+
+  it('names what the running-count link opens', async () => {
+    get.mockResolvedValue(ok([CMMN]))
+    await open()
+
+    expect(screen.getByRole('link', { name: 'Running cases of claim file: 4' }).textContent).toBe(
+      '4',
+    )
   })
 
   it('names each engine that does not offer CMMN', async () => {
@@ -151,15 +161,18 @@ describe('CasesPage', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
-  it('says what the page lists and that one case opens through the ID box', async () => {
+  it('says what the page lists, how to reach a case, and links the list of all cases', async () => {
     get.mockResolvedValue(ok([CMMN]))
     await open()
 
     expect(
       screen.getByText(
-        'This page lists case definitions, not case instances. To open one case, paste its id into the ID box in the header.',
+        'This page lists case definitions. A running count opens the list of those cases. If you know the id of a case, paste its id into the ID box in the header.',
       ),
     ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'All case instances' }).getAttribute('href')).toBe(
+      '/cases/instances',
+    )
   })
 
   it('shows the same hint when no engine offers CMMN', async () => {

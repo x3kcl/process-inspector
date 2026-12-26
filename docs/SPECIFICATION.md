@@ -1087,8 +1087,17 @@ diagram and BPMN job lanes say so instead of pretending to be process definition
 `/cases` ("Cases" in the navigation, #905) is the CMMN entry point: the latest case
 definitions from the same catalog, on the engines with the `scopeType` capability, each with
 links to the definition and to its versions; an engine without CMMN is named, and with no
-such engine the page says so and asks for nothing. It lists case definitions, not case
-instances: one case opens through the ID box.
+such engine the page says so and asks for nothing. The running count of a definition opens
+`/cases/instances`, the list of the cases it counts (#991); one known case opens through the ID box.
+`/cases/instances` (`GET /api/cases`, VIEWER, read scope respected) lists case instances across
+engines, newest start first, 20 per page with "Load more cases": id (opens the case page), business
+key, state, start, definition, engine, and the end time of ended cases. The filters live in the URL:
+`state` (`running` default, `ended`), `engine`, `key` (case definition key, all versions),
+`definition` (one version, what the running count sets; "Show all versions" drops it),
+`businessKey` and `sort`; both keys match exactly, because Flowable 6.8 has no "contains" there. An
+engine without CMMN, one that was not read (with its error) and one that did not apply a filter are
+named and their cases left out, never counted as empty. An empty list says which filters and which
+engines it stands for.
 Uploading a deployment stays out (§11, decision #505).
 
 **Definition heat (#784 API, #785 Heat tab).** `GET

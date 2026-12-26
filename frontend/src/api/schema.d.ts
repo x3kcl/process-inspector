@@ -677,6 +677,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{engineId}/{caseInstanceId}": {
         parameters: {
             query?: never;
@@ -2499,6 +2515,33 @@ export interface components {
             type?: string;
             url?: string;
             user?: string;
+        };
+        CaseInstanceEngine: {
+            engineId?: string;
+            error?: string;
+            /** @enum {string} */
+            outcome?: "READ" | "NO_CMMN" | "FILTER_IGNORED" | "FAILED";
+            /** Format: int32 */
+            read?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        CaseInstanceList: {
+            engines?: components["schemas"]["CaseInstanceEngine"][];
+            nextCursor?: string;
+            rows?: components["schemas"]["CaseInstanceRow"][];
+        };
+        CaseInstanceRow: {
+            businessKey?: string;
+            caseDefinitionId?: string;
+            caseDefinitionKey?: string;
+            /** Format: int32 */
+            caseDefinitionVersion?: number;
+            caseInstanceId?: string;
+            endTime?: string;
+            engineId?: string;
+            startTime?: string;
+            state?: string;
         };
         CaseMigrationBatchView: {
             batchId?: string;
@@ -5414,6 +5457,34 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CaseCohortPreviewResponse"];
+                };
+            };
+        };
+    };
+    listCases: {
+        parameters: {
+            query?: {
+                state?: string;
+                caseDefinitionKey?: string;
+                caseDefinitionId?: string;
+                businessKey?: string;
+                engineId?: string;
+                size?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaseInstanceList"];
                 };
             };
         };

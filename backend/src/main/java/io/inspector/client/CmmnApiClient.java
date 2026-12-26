@@ -207,6 +207,36 @@ public class CmmnApiClient {
                         .body(CaseInstancePage.class));
     }
 
+    /**
+     * One window of the case instances, newest start first (#991): the runtime route for running
+     * cases, the history route with {@code finished=true} for ended ones. The engine drops a
+     * parameter it does not know in silence, so the caller checks the rows against {@code filters}.
+     * Callers capability-gate (≥ 6.8) first.
+     */
+    public CaseInstancePage listCaseInstances(
+            EngineConfig engine,
+            CallPriority priority,
+            boolean ended,
+            Map<String, String> filters,
+            int start,
+            int size) {
+        UriComponentsBuilder b = UriComponentsBuilder.fromUriString(cmmnApiBase(engine)
+                        + (ended ? "/cmmn-history/historic-case-instances" : "/cmmn-runtime/case-instances"))
+                .queryParam("sort", "startTime")
+                .queryParam("order", "desc")
+                .queryParam("start", start)
+                .queryParam("size", size);
+        if (ended) {
+            b.queryParam("finished", "true");
+        }
+        filters.keySet().forEach(name -> b.queryParam(name, "{" + name + "}"));
+        java.net.URI uri = b.encode().buildAndExpand(filters).toUri();
+        return guarded.call(
+                engine,
+                priority,
+                () -> guarded.readClient(engine).get().uri(uri).retrieve().body(CaseInstancePage.class));
+    }
+
     /** DELETE historic case. This route takes no delete reason. */
     public void deleteHistoricCase(EngineConfig engine, CallPriority priority, String caseInstanceId) {
         String id = GuardedCaller.safeId(caseInstanceId);
