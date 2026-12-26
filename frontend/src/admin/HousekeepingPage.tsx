@@ -11,6 +11,7 @@ import { useMe } from '../api/me'
 import { reasonRule } from '../actions/catalog'
 import { useProdGuard } from '../actions/guard'
 import { parseActionProblem, problemBanner } from '../actions/problem'
+import { DataTable } from '../components/DataTable'
 import { GuardFields } from '../components/GuardFields'
 import { ModalShell } from '../components/ModalShell'
 import { RoleHint } from '../components/RoleHint'
@@ -49,6 +50,7 @@ function HousekeepingForm() {
   const [definitionKey, setDefinitionKey] = useState('')
   const [version, setVersion] = useState('')
   const [businessKey, setBusinessKey] = useState('')
+  const [keyMatch, setKeyMatch] = useState<'exact' | 'prefix'>('exact')
   const [finishedBefore, setFinishedBefore] = useState('')
   // The preview is stored with the filter it answered: it counts only while that filter is
   // still the one on screen (this also drops an answer that arrives after a later edit).
@@ -60,6 +62,7 @@ function HousekeepingForm() {
     definitionKey: definitionKey.trim() || undefined,
     definitionVersion: version.trim() === '' ? undefined : Number(version),
     businessKey: businessKey.trim() || undefined,
+    businessKeyPrefix: businessKey.trim() !== '' && keyMatch === 'prefix' ? true : undefined,
     finishedBefore: finishedBefore === '' ? undefined : new Date(finishedBefore).toISOString(),
   }
   const filterKey = JSON.stringify(filter)
@@ -79,10 +82,10 @@ function HousekeepingForm() {
   const blocked =
     preview === null
       ? 'Preview the filter first.'
-      : count === 0
-        ? 'Nothing matches — nothing to delete.'
-        : preview.capped === true
-          ? 'Too many matches for one run — narrow the definition or the end date.'
+      : preview.capped === true
+        ? 'Too many matches for one run — narrow the definition or the end date.'
+        : count === 0
+          ? 'Nothing matches — nothing to delete.'
           : undefined
 
   return (
@@ -133,10 +136,23 @@ function HousekeepingForm() {
           Business key
           <input
             value={businessKey}
+            aria-describedby="key-match-help"
             onChange={(event) => {
               setBusinessKey(event.target.value)
             }}
           />
+        </label>
+        <label>
+          Key match
+          <select
+            value={keyMatch}
+            onChange={(event) => {
+              setKeyMatch(event.target.value === 'prefix' ? 'prefix' : 'exact')
+            }}
+          >
+            <option value="exact">is exactly</option>
+            <option value="prefix">starts with</option>
+          </select>
         </label>
         <label>
           Ended before
@@ -163,12 +179,12 @@ function HousekeepingForm() {
           Delete history…
         </button>
       </form>
-      {preview !== null && (
-        <p>
-          {preview.capped === true ? 'At least ' : ''}
-          {count} match{preview.prodInScope === true ? ' (includes production)' : ''}.
-        </p>
-      )}
+      <p id="key-match-help" className="strip-note">
+        The business key is compared in full, upper and lower case included. &quot;Starts with&quot;
+        takes every key that begins with the text. There are no wildcards: * and % count as normal
+        characters.
+      </p>
+      {preview !== null && <PreviewScope preview={preview} />}
       {blocked !== undefined && <p className="strip-note">{blocked}</p>}
       {previewM.isError && (
         <div className="error-banner" role="alert">
@@ -193,6 +209,63 @@ function HousekeepingForm() {
   )
 }
 
+/** Says PRODUCTION only when a production case matches; the guards follow `prodInScope` instead. */
+function prodMatchedIn(preview: Preview): boolean {
+  return preview.prodMatched ?? preview.prodInScope === true
+}
+
+/** The preview answer: matches per engine, and the first of them by name (#993). */
+function PreviewScope({ preview }: { preview: Preview }) {
+  const count = preview.count ?? 0
+  const atLeast = preview.capped === true
+  const engines = preview.perEngine ?? []
+  const sample = preview.sample ?? []
+  const engineName = (id: string | undefined) =>
+    engines.find((engine) => engine.engineId === id)?.engineName ?? id
+  const sampleTitle = `First ${String(sample.length)} of ${atLeast ? 'at least ' : ''}${String(count)} match${count === 1 ? '' : 'es'}`
+  return (
+    <>
+      <p>
+        {atLeast ? 'At least ' : ''}
+        {count} match{count === 1 ? '' : 'es'}
+        {prodMatchedIn(preview) ? ', including PRODUCTION' : ''}.
+      </p>
+      {engines.length > 0 && (
+        <ul aria-label="Matches per engine">
+          {engines.map((engine) => (
+            <li key={engine.engineId}>
+              {engine.engineName} ({engine.environment}): {engine.count ?? 0}
+            </li>
+          ))}
+        </ul>
+      )}
+      {sample.length > 0 && (
+        <>
+          <p>{sampleTitle}:</p>
+          <DataTable
+            caption={sampleTitle}
+            columns={[
+              { id: 'key', header: 'Business key', cell: (hit) => hit.businessKey ?? '(none)' },
+              { id: 'id', header: 'Instance', cell: (hit) => <code>{hit.instanceId}</code> },
+              { id: 'engine', header: 'Engine', cell: (hit) => engineName(hit.engineId) },
+            ]}
+            rows={sample}
+            rowKey={(hit) => `${hit.engineId ?? ''}:${hit.instanceId ?? ''}`}
+            empty="No matches."
+          />
+        </>
+      )}
+    </>
+  )
+}
+
+/** "A", "A and B", "A, B and C". */
+function nameList(names: string[]): string {
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 interface ConfirmProps {
   filter: Body
   preview: Preview
@@ -205,8 +278,13 @@ interface ConfirmProps {
 function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: ConfirmProps) {
   const toast = useToast()
   const prod = preview.prodInScope === true
-  // The preview only says "production or not", so a non-production scope gets the neutral band.
   const environment = prod ? 'prod' : undefined
+  const prodMatched = prodMatchedIn(preview)
+  const engines = preview.perEngine ?? []
+  const losing = engines.filter((engine) => (engine.count ?? 0) > 0)
+  const idleProd = engines.filter(
+    (engine) => engine.environment === 'prod' && (engine.count ?? 0) === 0,
+  )
   const count = preview.count ?? 0
   const expectedToken = String(count)
   const guard = useProdGuard({
@@ -274,15 +352,25 @@ function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: Confir
   return (
     <ModalShell
       title="Delete completed history"
-      environment={environment}
+      // The band names what loses data; the guard below stays strict for every production scope.
+      environment={prodMatched ? 'prod' : undefined}
       onClose={onClose}
       footer={footer}
     >
       <p className="modal-verb-badges">
         <span className="reversibility rev-irreversible">IRREVERSIBLE</span> the history of{' '}
-        <strong>{count}</strong> finished instance{count === 1 ? '' : 's'}
-        {prod && ' — including PRODUCTION'} is deleted. The count is resolved again at submit.
+        <strong>{count}</strong> finished instance{count === 1 ? '' : 's'} is deleted
+        {losing.length > 0 &&
+          ` on ${nameList(losing.map((e) => `${e.engineName ?? e.engineId ?? '?'} (${String(e.count)})`))}`}
+        {prodMatched && ' — including PRODUCTION'}. The count is resolved again at submit.
       </p>
+      {prod && !prodMatched && idleProd.length > 0 && (
+        <p className="strip-note">
+          {nameList(idleProd.map((e) => e.engineName ?? e.engineId ?? '?'))}{' '}
+          {idleProd.length === 1 ? 'is in scope and has' : 'are in scope and have'} no match now.
+          The scope is resolved again at submit, so the count is asked for.
+        </p>
+      )}
       {driftProblem !== undefined && (
         <div className="error-banner" role="alert">
           {problemBanner(driftProblem)}{' '}
@@ -304,7 +392,7 @@ function ConfirmDelete({ filter, preview, onRefresh, onClose, onQueued }: Confir
         tokenFieldLabel={
           <>
             Type <code>{expectedToken}</code> — the number of matching instances — to confirm
-            deleting on production
+            {prodMatched ? ' deleting on production' : ' the delete'}
           </>
         }
       />

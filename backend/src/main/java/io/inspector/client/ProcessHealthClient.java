@@ -5,7 +5,9 @@ import io.inspector.client.ProcessApiClient.JobLaneKind;
 import io.inspector.config.InspectorProperties.EngineConfig;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.web.client.HttpClientErrorException;
 
 /** Health-strip size=1 totals. Moved from ProcessApiClient (issue #475). */
@@ -185,12 +187,20 @@ final class ProcessHealthClient {
                                     .queryParam("size", size)
                                     .queryParam("start", start);
                             if (definitionKey != null && !definitionKey.isBlank()) {
-                                builder.queryParam("processDefinitionKey", definitionKey);
+                                builder.queryParam("processDefinitionKey", "{definitionKey}");
                             }
                             if (businessKey != null && !businessKey.isBlank()) {
-                                builder.queryParam("businessKey", businessKey);
+                                builder.queryParam("businessKey", "{businessKey}");
                             }
-                            return builder.build();
+                            if (businessKeyLike != null && !businessKeyLike.isBlank()) {
+                                builder.queryParam("businessKeyLike", "{businessKeyLike}");
+                            }
+                            // Template variables, so a '&' or '+' in a key cannot split or change the filter.
+                            Map<String, Object> vars = new HashMap<>();
+                            vars.put("definitionKey", definitionKey);
+                            vars.put("businessKey", businessKey);
+                            vars.put("businessKeyLike", businessKeyLike);
+                            return builder.build(vars);
                         })
                         .retrieve()
                         .body(ProcessInstancePage.class));
