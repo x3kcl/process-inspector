@@ -91,6 +91,10 @@ services:
     environment:
       - FLOWABLE_REST_APP_ADMIN_USER-ID=rest-admin
       - FLOWABLE_REST_APP_ADMIN_PASSWORD=test
+      # The image ships Java 8u102, which ignores container memory limits and sizes its heap
+      # from the host (about 30 GB on a big one), so a capped container is OOM-killed.
+      # The image runs plain `java -jar` and does not read JAVA_OPTS.
+      - JAVA_TOOL_OPTIONS=-Xmx512m
 
   engine-flap:
     # The BOOT-LAYOUT engine. Every engine above is the standalone `flowable-rest` war, which
