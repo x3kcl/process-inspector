@@ -19,7 +19,7 @@ runs:
   using: composite
   steps:
     - name: SBOM (CycloneDX) of the pushed ${{ inputs.image }} image
-      uses: anchore/sbom-action@62ad5284b8ced813296287a0b63906cb364b73ee # v0.22.0
+      uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
       with:
         image: ghcr.io/${{ github.repository }}-${{ inputs.image }}@${{ inputs.digest }}
         format: cyclonedx-json
