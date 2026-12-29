@@ -20,7 +20,7 @@
   <properties>
     <java.version>25</java.version>
     <resilience4j.version>2.4.0</resilience4j.version>
-    <springdoc.version>3.3.0</springdoc.version>
+    <springdoc.version>3.3.1</springdoc.version>
     <wiremock.version>3.13.3</wiremock.version>
     <archunit.version>1.5.1</archunit.version>
     <logstash-logback-encoder.version>8.1</logstash-logback-encoder.version>
