@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://inspector.io/demo">
+
+  <!-- Drill-down fixture: a COLLAPSED embedded sub-process whose steps live on a diagram plane
+       of their own, then a call activity (demoUserTask; deploy that definition first).
+       divisor=0: "charge" dead-letters inside the sub-process. divisor=1: the run waits on
+       "confirm" inside it; completing that task starts the child instance. -->
+  <process id="demoSubprocess" name="Demo Collapsed Sub-process" isExecutable="true">
+    <startEvent id="start"/>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="fulfil"/>
+    <subProcess id="fulfil" name="Fulfil order">
+      <startEvent id="fulfilStart"/>
+      <sequenceFlow id="inner1" sourceRef="fulfilStart" targetRef="prepare"/>
+      <serviceTask id="prepare" name="Prepare" flowable:expression="${amount}"/>
+      <sequenceFlow id="inner2" sourceRef="prepare" targetRef="charge"/>
+      <serviceTask id="charge" name="Charge" flowable:async="true"
+                   flowable:expression="${amount % divisor}">
+        <extensionElements>
+          <flowable:failedJobRetryTimeCycle>R1/PT1S</flowable:failedJobRetryTimeCycle>
+        </extensionElements>
+      </serviceTask>
+      <sequenceFlow id="inner3" sourceRef="charge" targetRef="confirm"/>
+      <userTask id="confirm" name="Confirm shipment" flowable:assignee="rest-admin"/>
+      <sequenceFlow id="inner4" sourceRef="confirm" targetRef="fulfilEnd"/>
+      <endEvent id="fulfilEnd"/>
+    </subProcess>
+    <sequenceFlow id="flow2" sourceRef="fulfil" targetRef="callReview"/>
+    <callActivity id="callReview" name="Review in child" calledElement="demoUserTask"/>
+    <sequenceFlow id="flow3" sourceRef="callReview" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_demoSubprocess">
+    <bpmndi:BPMNPlane id="BPMNPlane_demoSubprocess" bpmnElement="demoSubprocess">
+      <bpmndi:BPMNShape id="BPMNShape_start" bpmnElement="start">
+        <omgdc:Bounds x="100" y="100" width="30" height="30"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_fulfil" bpmnElement="fulfil" isExpanded="false">
+        <omgdc:Bounds x="180" y="85" width="100" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_callReview" bpmnElement="callReview">
+        <omgdc:Bounds x="330" y="85" width="100" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_end" bpmnElement="end">
+        <omgdc:Bounds x="480" y="101" width="28" height="28"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow1" bpmnElement="flow1">
+        <omgdi:waypoint x="130" y="115"/>
+        <omgdi:waypoint x="180" y="115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow2" bpmnElement="flow2">
+        <omgdi:waypoint x="280" y="115"/>
+        <omgdi:waypoint x="330" y="115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow3" bpmnElement="flow3">
+        <omgdi:waypoint x="430" y="115"/>
+        <omgdi:waypoint x="480" y="115"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_fulfil">
+    <bpmndi:BPMNPlane id="BPMNPlane_fulfil" bpmnElement="fulfil">
+      <bpmndi:BPMNShape id="BPMNShape_fulfilStart" bpmnElement="fulfilStart">
+        <omgdc:Bounds x="100" y="100" width="30" height="30"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_prepare" bpmnElement="prepare">
+        <omgdc:Bounds x="180" y="85" width="100" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_charge" bpmnElement="charge">
+        <omgdc:Bounds x="330" y="85" width="100" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_confirm" bpmnElement="confirm">
+        <omgdc:Bounds x="480" y="85" width="100" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_fulfilEnd" bpmnElement="fulfilEnd">
+        <omgdc:Bounds x="630" y="101" width="28" height="28"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_inner1" bpmnElement="inner1">
+        <omgdi:waypoint x="130" y="115"/>
+        <omgdi:waypoint x="180" y="115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_inner2" bpmnElement="inner2">
+        <omgdi:waypoint x="280" y="115"/>
+        <omgdi:waypoint x="330" y="115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_inner3" bpmnElement="inner3">
+        <omgdi:waypoint x="430" y="115"/>
+        <omgdi:waypoint x="480" y="115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_inner4" bpmnElement="inner4">
+        <omgdi:waypoint x="580" y="115"/>
+        <omgdi:waypoint x="630" y="115"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
