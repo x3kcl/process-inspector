@@ -556,6 +556,18 @@ gap here: [link]" is the ticket-handover primitive.
   the canvas (same outline style + glyph, none when unmarked); selecting an activity scrolls
   only when it is not fully in view; a marker change repaints the live canvas — no
   re-import, pan/zoom kept.
+- **Drill-down** (every bpmn-js mount): a **collapsed embedded sub-process** opens on its own
+  plane through the ↘ button on its box; breadcrumbs at the top left lead back, and each plane
+  is fitted when it opens. Markers, badges and the route are drawn on every plane. The box
+  shows the **worst state of the steps inside it**, nested boxes included: failed (`⚠`,
+  *dead-letter job inside this sub-process*), then active, then completed — the engine itself
+  reports such a box only as active. Selecting a step that is on another plane opens that plane
+  first. The failure banner (failing activity) and the "Waiting on" line (each current step)
+  carry a **show … on diagram** button, so a failed or waiting step is one click away.
+  On the instance diagram a **call activity** that started a child instance carries a `↗` link
+  to it — to the Hierarchy tab when it started several; the child's header links back
+  ("Called by"). The link comes from the timeline read; the Timeline and Hierarchy tabs are its
+  textual twins.
 - **Execution overlay** (instance diagram and change-state picker; #677): fed by the same
   timeline read (loaded with the page), the canvas shows the **route taken** (each traversed
   sequence flow, `×N` when taken more than once), **completed** nodes (ended and continued,

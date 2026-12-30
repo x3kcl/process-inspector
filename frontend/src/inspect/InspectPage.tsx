@@ -29,11 +29,13 @@ import { buildErrorTicketText, buildTicketText, distinctRootCause } from './tick
 import {
   useInstanceDiagram,
   useInstanceTasks,
+  useInstanceTimeline,
   useInstanceVitals,
   useNearestSibling,
   readTicketHistory,
 } from './useInstanceQueries'
 import { describeWaits } from './waitingOn'
+import { childLinks } from './diagram/drilldown'
 import { useExecutionOverlay } from './diagram/useExecutionOverlay'
 
 // Every tab is its own chunk AND mounts (= fetches) only when opened — IBM's slow-detail
@@ -105,6 +107,7 @@ export function InspectPage() {
 
   // Diagram↔tab selection sync (SPEC §4): one shared selection, driven from both sides.
   const [selectedActivityId, setSelectedActivityId] = useState<string>()
+  const [revealRequest, setRevealRequest] = useState(0)
   // Collapsible diagram: on a small process the fixed-height canvas starves the tab section
   // below it, so the operator can fold the diagram away and hand the full height to the tabs.
   // The choice is sticky across instances (one preference for the whole detail view).
@@ -129,11 +132,16 @@ export function InspectPage() {
   )
   const onShowOnDiagram = useCallback((activityId: string) => {
     setSelectedActivityId(activityId)
+    setRevealRequest((request) => request + 1)
     // "Show on diagram" only makes sense with the diagram visible — unfold it first.
     setDiagramCollapsed(false)
     writeDiagramCollapsed(false)
-    diagramSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [])
+  // An effect, so it runs after the job row's own scroll-to-selected, which would cancel it.
+  useEffect(() => {
+    if (revealRequest === 0) return
+    diagramSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [revealRequest])
 
   // Sibling-diff (SPEC §5.2, Option B): the Compare tab reports its path divergence UP so the
   // single always-on diagram carries the ▲/△ overlay — no second bpmn canvas. Cleared on the
@@ -277,6 +285,7 @@ export function InspectPage() {
             onOpenJobs={() => {
               selectTab('errors-jobs')
             }}
+            onShowOnDiagram={onShowOnDiagram}
           />
         )}
         {vitals.data !== undefined && (
@@ -311,6 +320,7 @@ export function InspectPage() {
             engineId={engineId}
             instanceId={instanceId}
             selectedActivityId={selectedActivityId}
+            revealRequest={revealRequest}
             onSelect={onDiagramSelect}
             divergence={divergence}
           />
@@ -412,12 +422,14 @@ function VitalsBody({
   vitals,
   onCompare,
   onOpenJobs,
+  onShowOnDiagram,
 }: {
   engineId: string
   instanceId: string
   vitals: InstanceDetail
   onCompare: () => void
   onOpenJobs: () => void
+  onShowOnDiagram: (activityId: string) => void
 }) {
   const definition =
     vitals.definitionName ?? vitals.definitionKey ?? vitals.processDefinitionId ?? '(unknown)'
@@ -506,6 +518,7 @@ function VitalsBody({
           vitals={vitals}
           onCompare={onCompare}
           onOpenJobs={onOpenJobs}
+          onShowOnDiagram={onShowOnDiagram}
         />
       )}
 
@@ -524,6 +537,19 @@ function VitalsBody({
               )}
             </span>
           ))}
+          {/* The box of a sub-process is no step to look for; the steps inside it are listed. */}
+          {currentActivities.map(
+            ({ activityId, activityName, activityType }) =>
+              activityId !== undefined &&
+              activityType !== 'subProcess' && (
+                <ShowStep
+                  key={activityId}
+                  activityId={activityId}
+                  name={activityName ?? activityId}
+                  onShow={onShowOnDiagram}
+                />
+              ),
+          )}
         </p>
       )}
 
@@ -554,6 +580,32 @@ function VitalsBody({
   )
 }
 
+/** One click to a step on the diagram; opens the collapsed sub-process it is in. */
+function ShowStep({
+  activityId,
+  name,
+  onShow,
+}: {
+  activityId: string
+  name: string
+  onShow: (activityId: string) => void
+}) {
+  return (
+    <>
+      {' '}
+      <button
+        type="button"
+        className="copy-btn"
+        onClick={() => {
+          onShow(activityId)
+        }}
+      >
+        show {name} on diagram
+      </button>
+    </>
+  )
+}
+
 /** SPEC §4: error class, exception first line, deepest cause, failing activity, retries state. */
 function WhyStuckStrip({
   engineId,
@@ -561,10 +613,12 @@ function WhyStuckStrip({
   vitals,
   onCompare,
   onOpenJobs,
+  onShowOnDiagram,
 }: {
   engineId: string
   instanceId: string
   vitals: InstanceDetail
+  onShowOnDiagram: (activityId: string) => void
   onCompare: () => void
   /** Selects the Errors & Jobs tab — where a retry's outcome line renders. */
   onOpenJobs: () => void
@@ -603,7 +657,13 @@ function WhyStuckStrip({
       <p className="why-stuck-meta">
         {whyStuck.failingActivityId !== undefined && (
           <>
-            at <code>{whyStuck.failingActivityId}</code> ·{' '}
+            at <code>{whyStuck.failingActivityId}</code>
+            <ShowStep
+              activityId={whyStuck.failingActivityId}
+              name={whyStuck.failingActivityId}
+              onShow={onShowOnDiagram}
+            />{' '}
+            ·{' '}
           </>
         )}
         {whyStuck.failureTime !== undefined && (
@@ -673,12 +733,14 @@ function DiagramSlot({
   engineId,
   instanceId,
   selectedActivityId,
+  revealRequest,
   onSelect,
   divergence,
 }: {
   engineId: string
   instanceId: string
   selectedActivityId?: string
+  revealRequest: number
   onSelect: (activityId: string, isDeadLetter: boolean) => void
   /** Present only while the Compare tab is active — overlays ▲/△ on this one canvas. */
   divergence?: DivergenceMarkerSet
@@ -700,6 +762,11 @@ function DiagramSlot({
     instanceId,
     diagram.data?.xml,
     markers.activeActivityIds,
+  )
+  const timeline = useInstanceTimeline(engineId, instanceId)
+  const links = useMemo(
+    () => childLinks(timeline.data?.activities ?? [], engineId, instanceId),
+    [timeline.data, engineId, instanceId],
   )
   const handleSelect = useCallback(
     (activityId: string) => {
@@ -724,6 +791,8 @@ function DiagramSlot({
       markers={markers}
       onSelectActivity={handleSelect}
       selectedActivityId={selectedActivityId}
+      revealRequest={revealRequest}
+      childLinks={links}
       execution={execution}
     />
   )

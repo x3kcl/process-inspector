@@ -45,6 +45,15 @@ export const MARKER_KINDS: MarkerKind[] = [
     label: 'dead-letter job on this activity',
     legend: 'dead-letter job',
   },
+  // Rolled up by DiagramCanvas: the failed step itself is drawn on the box's own plane.
+  {
+    key: 'deadLetterInsideActivityIds',
+    markerClass: 'marker-deadletter',
+    stroke: { color: 'var(--color-danger)', width: 2, fill: 'var(--color-danger-fill)' },
+    glyph: { text: '⚠', className: 'dlq-overlay', position: { top: -10, right: 10 } },
+    label: 'dead-letter job inside this sub-process',
+    legend: 'dead-letter job inside (open the sub-process with ↘)',
+  },
   {
     key: 'subjectOnlyActivityIds',
     markerClass: 'marker-diverge-subject',
