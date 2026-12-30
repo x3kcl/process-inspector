@@ -62,7 +62,8 @@ acknowledge** the exclusion.
 ### Stage 2 — Instance detail (`/inspect/{engineId}/{id}`)
 Full-page, deep-linkable, tab-aware (`?tab=timeline`). Vitals header (status, business key,
 and — when failed — the **"why stuck" strip**: exception first line, retries state, failing
-activity), read-only BPMN diagram with token/error markers, then lazy tabs:
+activity), read-only BPMN diagram with token/error markers (↘ on a collapsed sub-process
+opens its steps, ↗ on a call activity opens its child instance), then lazy tabs:
 **Variables · Errors & Jobs · Tasks · Hierarchy · Timeline · Audit & Notes**.
 
 Use **"Copy for ticket"** (composite ID, definition+version, status, exception, failure

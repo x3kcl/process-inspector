@@ -8,6 +8,14 @@ what an operator has to do or will see change; "none" means a plain image swap.
 Database schema changes are applied by the BFF at start (Flyway); take a backup of the
 `inspector` database before any upgrade (docs/RUNBOOK.md).
 
+## Unreleased
+
+- **Diagram drill-down**: a collapsed sub-process shows when a step inside it failed, one click
+  from the failure banner or the "Waiting on" line opens the step where it is drawn, and a call
+  activity links to its child instance.
+
+**Upgrade notes**: none.
+
 ## v0.13.0 — 2026-12-26
 
 v0.12.1 was not released; its fixes are part of this version.

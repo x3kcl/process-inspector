@@ -3,8 +3,11 @@ import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer'
 import type Canvas from 'diagram-js/lib/core/Canvas'
 import type ElementRegistry from 'diagram-js/lib/core/ElementRegistry'
 import type Overlays from 'diagram-js/lib/features/overlays/Overlays'
+import { useNavigate } from 'react-router'
 import { DiagramLegend } from './diagram/DiagramLegend'
 import { DiagramToolbar } from './diagram/DiagramToolbar'
+import { boxesAround, collapsedAncestors } from './diagram/drilldown'
+import type { ChildLink } from './diagram/drilldown'
 import type { ExecutionOverlay } from './diagram/executionOverlay'
 import { presentKinds } from './diagram/markerKinds'
 import type { GlyphTexts, MarkerKind, MarkerSets } from './diagram/markerKinds'
@@ -51,6 +54,10 @@ interface Props {
   onSelectActivity?: (activityId: string) => void
   /** The activity currently selected FROM the tabs — highlighted and scrolled to. */
   selectedActivityId?: string
+  /** Bumped per "show on diagram" click, so asking again re-opens a plane the operator left. */
+  revealRequest?: number
+  /** Call activity id → its child instance, drawn as a ↗ link on the shape. */
+  childLinks?: Map<string, ChildLink>
   /**
    * Issue #102 diagram-click picker: multi-select node sets a caller (e.g.
    * ChangeStateModal) maintains itself — clicks still report up via onSelectActivity
@@ -70,11 +77,15 @@ interface Props {
   glyphTexts?: GlyphTexts
 }
 
+type DiagramElement = NonNullable<ReturnType<ElementRegistry['get']>>
+
 interface SelectionEvent {
-  element?: { id?: string }
+  element?: DiagramElement
 }
 
 const ZOOM_STEP = 1.25
+/** After bpmn-js' own drill-down centering (default priority 1000). */
+const LOW_PRIORITY = 500
 
 /** Centred fit; returns the resulting viewbox key. diagram-js centres on any truthy second
  *  argument ('auto' in its docs); its typings only admit a Point. */
@@ -96,12 +107,17 @@ function viewboxKey(canvas: Canvas): string {
  *
  * Import and decoration are split: `importXML` runs only when `xml` changes; a marker or
  * picker change repaints on the live canvas (pan/zoom untouched, no flicker).
+ *
+ * A collapsed sub-process has a plane of its own; bpmn-js brings the button that opens it and the
+ * breadcrumbs back. Markers and badges are painted on every plane at once.
  */
 export function DiagramCanvas({
   xml,
   markers,
   onSelectActivity,
   selectedActivityId,
+  revealRequest,
+  childLinks,
   pickerSourceIds,
   pickerTargetIds,
   execution,
@@ -122,21 +138,44 @@ export function DiagramCanvas({
   // The viewbox of our last fit: while the operator has not panned/zoomed away from it, a
   // host resize (the page layout settling after import, full screen) re-fits.
   const fittedRef = useRef<string | null>(null)
+  // False while an import runs: the root it sets is fitted once, after the import.
+  const importedRef = useRef(false)
   // The click listener is bound ONCE with the viewer; the ref keeps it pointed at the
   // latest callback so a re-render (e.g. fresh marker data) never leaves it stale.
   const onSelectRef = useRef(onSelectActivity)
   onSelectRef.current = onSelectActivity
 
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+
   // "Path" on/off (#677): view-only, not persisted.
   const [showPath, setShowPath] = useState(true)
   const overlay = showPath ? execution : undefined
 
+  const ancestors = useMemo(() => collapsedAncestors(xml), [xml])
   const { sets, texts } = useMemo(() => {
-    const base: MarkerSets = { ...markers, pickerSourceIds, pickerTargetIds }
+    // A collapsed box shows the worst state of the steps it hides: failed, then active, then done.
+    const active = [
+      ...new Set([
+        ...markers.activeActivityIds,
+        ...boxesAround(markers.activeActivityIds, ancestors),
+      ]),
+    ]
+    const failedInside = boxesAround(markers.deadLetterActivityIds, ancestors).filter(
+      (id) => !markers.deadLetterActivityIds.includes(id),
+    )
+    const base: MarkerSets = {
+      ...markers,
+      activeActivityIds: active,
+      deadLetterInsideActivityIds: failedInside,
+      pickerSourceIds,
+      pickerTargetIds,
+    }
     const glyphTexts: GlyphTexts = { ...extraTexts }
     if (overlay === undefined) return { sets: base, texts: glyphTexts }
     // Active and dead-letter markers win over completed / armed on the same node.
-    const live = new Set([...markers.activeActivityIds, ...markers.deadLetterActivityIds])
+    const live = new Set([...active, ...markers.deadLetterActivityIds, ...failedInside])
     const repeated = [...overlay.takenFlows].filter(([, count]) => count > 1)
     glyphTexts.repeatedFlowIds = new Map(repeated.map(([id, count]) => [id, `×${String(count)}`]))
     glyphTexts.durationActivityIds = new Map(
@@ -156,7 +195,7 @@ export function DiagramCanvas({
       },
       texts: glyphTexts,
     }
-  }, [markers, pickerSourceIds, pickerTargetIds, overlay, extraTexts])
+  }, [markers, ancestors, pickerSourceIds, pickerTargetIds, overlay, extraTexts])
   const kinds = useMemo(() => presentKinds(sets), [sets])
 
   // One viewer per mount.
@@ -166,13 +205,23 @@ export function DiagramCanvas({
     const viewer = new NavigatedViewer({ container: host })
     viewerRef.current = viewer
     viewer.on('element.click', (event: SelectionEvent) => {
-      const id = event.element?.id
-      if (id !== undefined) onSelectRef.current?.(id)
+      const element = event.element
+      if (element === undefined) return
+      // The background of an opened sub-process is no step to select.
+      const isRoot = element === viewer.get<Canvas>('canvas').getRootElement()
+      if (isRoot && element.id.endsWith('_plane')) return
+      onSelectRef.current?.(element.id)
+    })
+    // Opening or leaving a sub-process: fit the plane, as a fresh import is.
+    viewer.on('root.set', LOW_PRIORITY, () => {
+      if (importedRef.current) fittedRef.current = fit(viewer.get<Canvas>('canvas'))
     })
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(() => {
+            // Hidden or already out of the page (a link to another instance): nothing to fit.
+            if (host.clientWidth === 0) return
             const canvas = viewer.get<Canvas>('canvas')
             const untouched = fittedRef.current === viewboxKey(canvas)
             canvas.resized()
@@ -191,10 +240,12 @@ export function DiagramCanvas({
     const viewer = viewerRef.current
     if (viewer === null) return
     let cancelled = false
+    importedRef.current = false
     void viewer
       .importXML(xml)
       .then(() => {
         if (cancelled) return
+        importedRef.current = true
         fittedRef.current = fit(viewer.get<Canvas>('canvas'))
         // #168 (lower-severity finding, mitigated but not fixed by the diagram already
         // having a plain-text twin elsewhere on the page): bpmn-js injects its own root
@@ -202,7 +253,8 @@ export function DiagramCanvas({
         // stop with no accessible name at all. aria-label only (not role — the element's
         // native interactive pan/zoom semantics stay intact, unlike role="img" which would
         // claim it's a static, non-interactive picture).
-        const svg = hostRef.current?.querySelector('svg')
+        // The canvas svg by its place: the icon of a drill-down button comes first in the DOM.
+        const svg = hostRef.current?.querySelector('.djs-container > svg')
         svg?.setAttribute('aria-label', 'BPMN process diagram — pannable and zoomable canvas')
         clearMarkersRef.current = null
         prevSelectedRef.current = undefined
@@ -224,8 +276,39 @@ export function DiagramCanvas({
     clearMarkersRef.current = paintMarkers(viewer, kinds, sets, texts)
   }, [kinds, sets, texts, importGeneration])
 
-  // Tab→diagram sync (SPEC §4): the selected activity gets its own marker and is scrolled
-  // into view only when it is not already fully visible.
+  // The child-instance links; they come from the timeline, which may arrive after the markers.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (viewer === null || importGeneration === 0 || childLinks === undefined) return
+    const overlays = viewer.get<Overlays>('overlays')
+    const added: string[] = []
+    for (const [id, { href, label }] of childLinks) {
+      const link = document.createElement('a')
+      link.className = 'diagram-child-link'
+      link.href = href
+      link.title = label
+      link.setAttribute('aria-label', label)
+      link.textContent = '↗'
+      link.addEventListener('click', (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return // new tab or window
+        event.preventDefault()
+        void navigateRef.current(href)
+      })
+      try {
+        added.push(
+          overlays.add(id, 'diagram-child', { position: { bottom: 4, right: 0 }, html: link }),
+        )
+      } catch {
+        // An id the diagram does not know must not kill the render.
+      }
+    }
+    return () => {
+      for (const overlayId of added) overlays.remove(overlayId)
+    }
+  }, [childLinks, importGeneration])
+
+  // Tab→diagram sync (SPEC §4): the selected activity gets its own marker, the plane it is drawn
+  // on is opened, and it is scrolled into view only when it is not already fully visible.
   useEffect(() => {
     const viewer = viewerRef.current
     if (viewer === null || importGeneration === 0) return
@@ -242,11 +325,13 @@ export function DiagramCanvas({
     if (selectedActivityId === undefined) return
     try {
       canvas.addMarker(selectedActivityId, 'marker-selected')
+      const root = canvas.findRoot(selectedActivityId)
+      if (root !== undefined && root !== canvas.getRootElement()) canvas.setRootElement(root)
       if (!fullyVisible(viewer, selectedActivityId)) canvas.scrollToElement(selectedActivityId)
     } catch {
       // An id the diagram does not know must not kill the render.
     }
-  }, [selectedActivityId, importGeneration])
+  }, [selectedActivityId, revealRequest, importGeneration])
 
   // Full screen changes the host size: tell the canvas, then re-fit. Only the canvas that
   // enters or leaves full screen reacts — a second canvas on the page keeps its pan/zoom.
@@ -333,8 +418,8 @@ function fullyVisible(viewer: NavigatedViewer, id: string): boolean {
 
 /**
  * Applies each present marker kind (class + optional role="img" glyph badge) and returns the
- * undo. Best-effort decoration: an id the diagram does not know (collapsed subprocess, stale
- * selection) must not kill the render.
+ * undo. Best-effort decoration: an id the diagram does not know (stale selection)
+ * must not kill the render.
  */
 function paintMarkers(
   viewer: NavigatedViewer,

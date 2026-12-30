@@ -1862,6 +1862,28 @@ button.primary:disabled {
   padding: 1px 5px;
   font-size: 12px;
 }
+/* bpmn-js' breadcrumbs and drill-down button in the app's own colours: its blue misses 4.5:1. */
+.diagram-canvas .bjs-container {
+  --breadcrumbs-item-color: var(--color-link);
+  --breadcrumbs-background-color: var(--color-page-bg);
+  --breadcrumbs-border-color: var(--color-border);
+  --drilldown-background-color: var(--color-link);
+  --drilldown-fill-color: var(--color-page-bg);
+}
+/* The ↗ on a call activity: opens the child instance it started. */
+.diagram-child-link {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin-left: -24px;
+  border-radius: 4px;
+  background: var(--color-link);
+  color: var(--color-page-bg);
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+  text-decoration: none;
+}
 .tab-bar {
   display: flex;
   gap: 2px;
