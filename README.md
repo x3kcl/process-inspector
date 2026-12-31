@@ -70,8 +70,9 @@ Facts only; check each project's own pages for its current state.
 
 ## Status
 
-Latest release: [v0.13.0](https://github.com/x3kcl/process-inspector/releases/tag/v0.13.0)
-(2026-12-26): production install, Jobs and Cases pages, signed incident webhook, log and trace
+Latest release: [v0.14.0](https://github.com/x3kcl/process-inspector/releases/tag/v0.14.0)
+(2026-12-31): drill-down into sub-processes and called instances in the diagram, on top of the
+production install, Jobs and Cases pages, signed incident webhook, log and trace
 links, and engine-side migration validation on Flowable 8.0. What changed per release:
 [CHANGELOG.md](CHANGELOG.md). Attention ordering is shipped and **flag-off**
 (`inspector.triage.attention-ordering`).

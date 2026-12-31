@@ -10,11 +10,20 @@ Database schema changes are applied by the BFF at start (Flyway); take a backup 
 
 ## Unreleased
 
+## v0.14.0 — 2026-12-31
+
+### Highlights
+
 - **Diagram drill-down**: a collapsed sub-process shows when a step inside it failed, one click
   from the failure banner or the "Waiting on" line opens the step where it is drawn, and a call
   activity links to its child instance.
+- **Security**: `js-yaml` and `minimatch` updated for GHSA-2xrw-5p2q-h55j, GHSA-p9q2-3w37-w9wr,
+  GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2. Both are used when the frontend is built, not in
+  the browser or the BFF.
 
-**Upgrade notes**: none.
+### Upgrade notes
+
+None. No schema change.
 
 ## v0.13.0 — 2026-12-26
 
